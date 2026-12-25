@@ -1,6 +1,6 @@
 {
 	"name": "@ronsanzone/pi-roam-plugin-projects",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"description": "A long-lived coordinator session for a project: it starts worker sessions, and the server wakes it when one finishes, fails or is stopped.",
 	"type": "module",
 	"license": "MIT",

@@ -381,6 +381,32 @@ it("keeps a goal through its workers, reminds once, and refuses to close what st
 	assert.equal((await entriesWith(worked!.session, "The project as the server has it now")).length, 0);
 });
 
+it("has the coordinator check on a worker that hangs", async () => {
+	process.env.LOCAL_PROJECTS_CHECK_MS = "3000";
+	try {
+		const worker = await model(waits("never"));
+		const lead = await coordinator(
+			await model(
+				calls(
+					["goal", { id: "login", title: "Login works", done: "Its test passes" }],
+					["start", { name: "Fixer", brief: "Go.", goal: "login", model: worker }],
+				),
+				"Handed out.",
+				"Looked at it.",
+			),
+		);
+		await say(lead, "Go");
+		await began("never");
+		await heard(lead, "Looked at it.");
+		const [check] = await entriesWith(lead, "Check on work that has gone quiet");
+		assert.match(check!, /Fixer/);
+		assert.equal((await board()).workers[0]?.awaiting, true, "it still counts as at work");
+	} finally {
+		delete process.env.LOCAL_PROJECTS_CHECK_MS;
+		await go("never");
+	}
+});
+
 it("asks the person with a question card, and takes the goal back once they answered", async () => {
 	const lead = await coordinator(
 		await model(
