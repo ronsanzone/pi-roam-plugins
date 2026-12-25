@@ -181,6 +181,10 @@ it("takes a board of the first version over, and shows it to its holders", () =>
 	assert.equal(plan.workers[0]?.last?.said, "Done");
 	assert.equal(plan.batch?.id, "b");
 	assert.deepEqual(boardOf(plan), { ...old, batch: { id: "b", text: "news" } });
+
+	const working = planOf(boardOf(board(worker("a"))), 5_000);
+	assert.equal(due(working, REST, 5_200, { ...PACE, check: 1_000 }), false, "not quiet since forever");
+	assert.equal(due(working, REST, 6_000, { ...PACE, check: 1_000 }), true);
 });
 
 it("shows a person the coordinator's words of a brief, not what every worker is told", () => {

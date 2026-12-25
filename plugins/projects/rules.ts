@@ -28,14 +28,17 @@ export const PACE: Pace = { gather: 5_000, gap: 60_000, stall: 3 * 60_000, check
 const LINES = 8;
 const SAID = 300;
 
-/** A board stored by version 0.1.0 as a plan. */
-export function planOf({ coordinator, limit, workers, batch, newsAt, batchedAt }: BoardV1): Plan {
+/** A board stored by version 0.1.0 as a plan. It kept no start of a worker's work: that counts from `now`. */
+export function planOf(
+	{ coordinator, limit, workers, batch, newsAt, batchedAt }: BoardV1,
+	now: number = Date.now(),
+): Plan {
 	return {
 		coordinator,
 		limit,
 		aim: "",
 		goals: [],
-		workers: workers.map((worker) => ({ ...worker, goal: null, note: "", startedAt: worker.last?.at ?? 0 })),
+		workers: workers.map((worker) => ({ ...worker, goal: null, note: "", startedAt: now })),
 		offers: [],
 		batch: batch && { ...batch, wake: { items: [], more: 0, stalled: [] } },
 		newsAt,

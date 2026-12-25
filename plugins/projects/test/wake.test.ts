@@ -512,6 +512,8 @@ it("takes over a coordinator of version 0.1.0 with its workers, and gives it tod
 	await until(t.plugins, ({ dirty }) => dirty.length > 0, within("the edit seen", context));
 	await t.apply(context);
 	first = false;
+	// Long enough for a wake-up nobody asked for to show.
+	await pause(3000);
 	const after = await board();
 	assert.equal(after.workers[0]?.session, before.workers[0]?.session);
 	assert.deepEqual([after.goals, after.offers, after.aim], [[], [], ""]);
