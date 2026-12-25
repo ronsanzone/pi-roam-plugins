@@ -1,0 +1,25 @@
+.instruction {
+	margin: 0;
+	padding: 0 var(--semantic-space-padding-medium, 12px);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.said {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	overflow-wrap: anywhere;
+}
+
+.woken {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.woken summary {
+	cursor: pointer;
+	color: var(--semantic-color-text-secondary);
+}

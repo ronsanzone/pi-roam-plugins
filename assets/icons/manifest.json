@@ -61,6 +61,34 @@
       "darkAssetPath": "assets/icons/dark/projects.svg"
     },
     {
+      "slug": "wake",
+      "title": "Wake",
+      "pluginName": "ronsanzone.wake",
+      "issueNumber": null,
+      "tier": "tier1",
+      "tierLabel": "CORE",
+      "roamManifestIcon": "calendar_month",
+      "subtitle": "Routines for a Session",
+      "summary": "Wakes a session’s agent with an instruction at the times you ask for, also after a restart.",
+      "assetPath": "assets/icons/wake.svg",
+      "lightAssetPath": "assets/icons/light/wake.svg",
+      "darkAssetPath": "assets/icons/dark/wake.svg"
+    },
+    {
+      "slug": "reach",
+      "title": "Reach",
+      "pluginName": "ronsanzone.reach",
+      "issueNumber": null,
+      "tier": "tier1",
+      "tierLabel": "CORE",
+      "roamManifestIcon": "bolt",
+      "subtitle": "Notifications on Your Devices",
+      "summary": "Notifications on your phone and other devices, sent from your own Roam.",
+      "assetPath": "assets/icons/reach.svg",
+      "lightAssetPath": "assets/icons/light/reach.svg",
+      "darkAssetPath": "assets/icons/dark/reach.svg"
+    },
+    {
       "slug": "homescreen",
       "title": "Home screen sign-in",
       "pluginName": "ronsanzone.homescreen",

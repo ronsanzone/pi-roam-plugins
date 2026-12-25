@@ -1,0 +1,9 @@
+.time {
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	/* A phone zooms into a field with smaller text. */
+	font-size: 16px;
+	text-align: end;
+}

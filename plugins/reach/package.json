@@ -1,0 +1,30 @@
+{
+	"name": "@ronsanzone/pi-roam-plugin-reach",
+	"version": "0.1.0",
+	"description": "Notifications on your phone and other devices, sent by your agents when you asked for them, with quiet hours.",
+	"type": "module",
+	"license": "MIT",
+	"homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/reach/",
+	"exports": {
+		"./contract": "./contract.ts"
+	},
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.11.0"
+	},
+	"devDependencies": {
+		"@earendil-works/pi-roam": "^1.11.0"
+	},
+	"roam": {
+		"owner": "ronsanzone",
+		"contributors": [],
+		"tags": [
+			"ios",
+			"mobile",
+			"notifications",
+			"push"
+		]
+	}
+}

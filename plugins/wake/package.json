@@ -1,0 +1,30 @@
+{
+	"name": "@ronsanzone/pi-roam-plugin-wake",
+	"version": "0.1.0",
+	"description": "Routines for a session: its agent is woken with an instruction at the times you ask for, once or again and again, also after a restart.",
+	"type": "module",
+	"license": "MIT",
+	"homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/wake/",
+	"exports": {
+		"./contract": "./contract.ts"
+	},
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.11.0"
+	},
+	"devDependencies": {
+		"@earendil-works/pi-roam": "^1.11.0"
+	},
+	"roam": {
+		"owner": "ronsanzone",
+		"contributors": [],
+		"tags": [
+			"agents",
+			"reminders",
+			"routines",
+			"schedule"
+		]
+	}
+}

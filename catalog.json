@@ -78,6 +78,45 @@
       "contributors": []
     },
     {
+      "slug": "reach",
+      "pluginName": "ronsanzone.reach",
+      "packageName": "@ronsanzone/pi-roam-plugin-reach",
+      "title": "Reach",
+      "version": "0.1.0",
+      "description": "Notifications on your phone and other devices, sent by your agents when you asked for them, with quiet hours.",
+      "icon": "bolt",
+      "iconSvg": "plugins/reach/icon.svg",
+      "default": "off",
+      "path": "plugins/reach",
+      "facets": [
+        "server",
+        "worker",
+        "web"
+      ],
+      "requires": [
+        "pi.harness",
+        "pi.preferences"
+      ],
+      "tags": [
+        "ios",
+        "mobile",
+        "notifications",
+        "push"
+      ],
+      "compatibleVersions": "^1.11.0",
+      "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/reach/",
+      "install": {
+        "source": "git:github.com/ronsanzone/pi-roam-plugins",
+        "enable": "pi-roam plugin on ronsanzone.reach"
+      },
+      "updatedAt": "2026-12-25",
+      "owner": {
+        "login": "ronsanzone",
+        "url": "https://github.com/ronsanzone"
+      },
+      "contributors": []
+    },
+    {
       "slug": "themes",
       "pluginName": "ronsanzone.themes",
       "packageName": "@ronsanzone/pi-roam-plugin-themes",
@@ -140,6 +179,45 @@
       "install": {
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
         "enable": "pi-roam plugin on ronsanzone.tldraw"
+      },
+      "updatedAt": "2026-12-25",
+      "owner": {
+        "login": "ronsanzone",
+        "url": "https://github.com/ronsanzone"
+      },
+      "contributors": []
+    },
+    {
+      "slug": "wake",
+      "pluginName": "ronsanzone.wake",
+      "packageName": "@ronsanzone/pi-roam-plugin-wake",
+      "title": "Wake",
+      "version": "0.1.0",
+      "description": "Routines for a session: its agent is woken with an instruction at the times you ask for, once or again and again, also after a restart.",
+      "icon": "calendar_month",
+      "iconSvg": "plugins/wake/icon.svg",
+      "default": "off",
+      "path": "plugins/wake",
+      "facets": [
+        "server",
+        "worker",
+        "web"
+      ],
+      "requires": [
+        "pi.harness",
+        "pi.sessions"
+      ],
+      "tags": [
+        "agents",
+        "reminders",
+        "routines",
+        "schedule"
+      ],
+      "compatibleVersions": "^1.11.0",
+      "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/wake/",
+      "install": {
+        "source": "git:github.com/ronsanzone/pi-roam-plugins",
+        "enable": "pi-roam plugin on ronsanzone.wake"
       },
       "updatedAt": "2026-12-25",
       "owner": {
