@@ -78,6 +78,43 @@
       "contributors": []
     },
     {
+      "slug": "reach",
+      "pluginName": "ronsanzone.reach",
+      "packageName": "@ronsanzone/pi-roam-plugin-reach",
+      "title": "Reach",
+      "version": "0.1.0",
+      "description": "Notifications on your phone and other devices: allow a device in your settings, and Roam can reach you there.",
+      "icon": "bolt",
+      "iconSvg": "plugins/reach/icon.svg",
+      "default": "off",
+      "path": "plugins/reach",
+      "facets": [
+        "server",
+        "web"
+      ],
+      "requires": [
+        "pi.preferences"
+      ],
+      "tags": [
+        "ios",
+        "mobile",
+        "notifications",
+        "push"
+      ],
+      "compatibleVersions": "^1.11.0",
+      "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/reach/",
+      "install": {
+        "source": "git:github.com/ronsanzone/pi-roam-plugins",
+        "enable": "pi-roam plugin on ronsanzone.reach"
+      },
+      "updatedAt": "2026-12-25",
+      "owner": {
+        "login": "ronsanzone",
+        "url": "https://github.com/ronsanzone"
+      },
+      "contributors": []
+    },
+    {
       "slug": "themes",
       "pluginName": "ronsanzone.themes",
       "packageName": "@ronsanzone/pi-roam-plugin-themes",

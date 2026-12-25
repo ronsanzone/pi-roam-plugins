@@ -121,6 +121,18 @@ export const ICON_ITEMS: readonly IconManifestItem[] = [
 		...itemPaths("wake"),
 	},
 	{
+		slug: "reach",
+		title: "Reach",
+		pluginName: "ronsanzone.reach",
+		issueNumber: null,
+		tier: "tier1",
+		tierLabel: "CORE",
+		roamManifestIcon: "bolt",
+		subtitle: "Notifications on Your Devices",
+		summary: "Notifications on your phone and other devices, sent from your own Roam.",
+		...itemPaths("reach"),
+	},
+	{
 		slug: "homescreen",
 		title: "Home screen sign-in",
 		pluginName: "ronsanzone.homescreen",
@@ -281,6 +293,16 @@ export const ICON_SPECS: Record<string, IconGeometrySpec> = {
 			{ originX: 21.5, originY: 36, cellSize: 5, cells: [[0, 0, "blue"], [0, 1, "cyan"], [1, 1, "blue"]] },
 			{ originX: 34.5, originY: 24, cellSize: 5, cells: [[0, 0, "yellow"]] },
 			{ originX: 33.5, originY: 41, cellSize: 5, cells: [[0, 0, "coral"]] },
+		],
+	},
+	reach: {
+		wire: [
+			`<rect x="17" y="13" width="22" height="38" rx="5"/>`,
+			`<path d="M25 46H31M44 24Q49 32 44 40M49 19Q57 32 49 45"/>`,
+		],
+		groups: [
+			{ originX: 20.5, originY: 19, cellSize: 5, cells: [[0, 0, "yellow"], [0, 1, "blue"], [0, 2, "blue"], [1, 0, "cyan"], [1, 1, "cyan"]] },
+			{ originX: 20.5, originY: 33, cellSize: 5, cells: [[0, 0, "coral"]] },
 		],
 	},
 	homescreen: {
