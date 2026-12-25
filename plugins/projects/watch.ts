@@ -34,6 +34,7 @@ const pace = () => ({
 	gather: ms("LOCAL_PROJECTS_GATHER_MS", PACE.gather),
 	gap: ms("LOCAL_PROJECTS_GAP_MS", PACE.gap),
 	stall: ms("LOCAL_PROJECTS_STALL_MS", PACE.stall),
+	check: ms("LOCAL_PROJECTS_CHECK_MS", PACE.check),
 });
 /** How much of a worker's answer the board keeps. */
 const KEPT = 2_000;
@@ -42,6 +43,7 @@ const KEPT = 2_000;
 const FORMER_RULES = new Set([
 	"913fc2393ed009699d5fbe5c214b0a8324bad49d48cd91345f38202d8967417b",
 	"79969db97119809d121064e9d257279ad2d63eead1d6c7e2f1da2ab5dc63be9c",
+	"1114991e8cfbe59615eada519445b7c192fe1304dc9f9001c786e50134c590d0",
 ]);
 
 /** Gives `session` today's rules where it has a former version's word for word; a person's own edits stay. */

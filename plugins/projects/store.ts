@@ -53,7 +53,12 @@ export const Coordinators = projectsPlugin.local("coordinators", {
 		takeNews: method(obj({ thing: CoordinatorId, session: SessionId, facts: FactsSchema, said: str(), now: int() })),
 		/** Puts the news into one batch, unless one is still being sent; answers the batch to send. */
 		batch: method(
-			obj({ thing: CoordinatorId, id: str(), now: int(), pace: obj({ gather: int(), gap: int(), stall: int() }) }),
+			obj({
+				thing: CoordinatorId,
+				id: str(),
+				now: int(),
+				pace: obj({ gather: int(), gap: int(), stall: int(), check: int() }),
+			}),
 			nullable(Batch),
 		),
 		/** Makes goal `id`, or changes the fields given. */
@@ -136,7 +141,12 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 						worker(moved(board, goalOf(board, session), now), session, (each) =>
 							each.outgoing.some(({ id }) => id === message.id)
 								? each
-								: { ...each, awaiting: true, outgoing: [...each.outgoing, message] },
+								: {
+										...each,
+										awaiting: true,
+										startedAt: each.awaiting ? each.startedAt : now,
+										outgoing: [...each.outgoing, message],
+									},
 						),
 						null,
 					],

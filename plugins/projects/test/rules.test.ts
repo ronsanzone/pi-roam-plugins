@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { ownWords, workerBrief } from "../brief.ts";
 import { EMPTY, type Goal, type Plan, type Session, type Worker } from "../contract.ts";
-import { batched, boardOf, due, type Facts, newsOf, planOf, stalled, stateText, withNews } from "../rules.ts";
+import { batched, boardOf, checkDue, due, type Facts, newsOf, planOf, stalled, stateText, withNews } from "../rules.ts";
 
-const PACE = { gather: 5, gap: 60, stall: 100 };
+const PACE = { gather: 5, gap: 60, stall: 100, check: 100_000 };
 const IDLE: Facts = { run: "idle", busy: 0, answeredAt: 0, touchedAt: 1 };
 const worker = (name: string, more: Partial<Worker> = {}): Worker => ({
 	session: name as Session,
@@ -121,6 +121,41 @@ it("reminds once of a goal nothing moves on, and again only after something move
 	assert.equal(after.goals[0]?.nudged, false, "its news makes it count anew");
 });
 
+it("checks after 1, 2, 4, 8 and 16 of its times, then daily, once each", () => {
+	const pace = { ...PACE, check: 10 };
+	/** When it is told over 80 times, looked at each moment, of something last heard of at 5. */
+	const told: number[] = [];
+	for (let now = 5; now <= 5 + 800; now++) if (checkDue(5, told.at(-1) ?? 0, now, pace)) told.push(now);
+	assert.deepEqual(
+		told.map((at) => (at - 5) / 10),
+		[1, 2, 4, 8, 16, 24, 48, 72],
+	);
+	assert.equal(checkDue(5, 0, 5 + 500, pace), true, "one missed while the computer slept comes late, not never");
+});
+
+it("has the coordinator check on work gone quiet: a goal's, a worker's on none, and a goal it left lying", () => {
+	const pace = { ...PACE, check: 1_000 };
+	const hung = {
+		...board(worker("a", { goal: "themes", note: "Mapping" }), worker("b", { startedAt: 100 })),
+		goals: [goal("themes"), goal("asked", { state: "waiting" })],
+	};
+	assert.equal(due(hung, REST, 999, pace), false, "not yet");
+	assert.equal(due(hung, { ...REST, run: "stopped" }, 5_000, pace), false, "stopped by a person");
+	assert.equal(due(hung, REST, 1_100, pace), true);
+	const woken = batched(hung, "b", 1_100, pace);
+	const text = woken.batch?.text ?? "";
+	assert.match(text, /Check on work that has gone quiet/);
+	assert.match(text, /- themes .*"a" \(a\) is at work, last said it does "Mapping"/);
+	assert.match(text, /- b · "b" · nothing heard/);
+	assert.doesNotMatch(text, /asked|Nothing moves/);
+	assert.equal(due({ ...woken, batch: null }, REST, 1_900, pace), false, "once");
+	assert.equal(due({ ...woken, batch: null }, REST, 2_000, pace), true, "again when it stays quiet");
+
+	const left = { ...board(), goals: [goal("themes", { nudged: true })] };
+	assert.equal(due(left, REST, 1_000, pace), true, "reminded before, and nothing came of it");
+	assert.match(batched(left, "b", 1_000, pace).batch?.text ?? "", /Nothing moves on this goal/);
+});
+
 it("shows the coordinator what each idle worker knows, and no passing notes", () => {
 	const plan = {
 		...board(
@@ -146,6 +181,10 @@ it("takes a board of the first version over, and shows it to its holders", () =>
 	assert.equal(plan.workers[0]?.last?.said, "Done");
 	assert.equal(plan.batch?.id, "b");
 	assert.deepEqual(boardOf(plan), { ...old, batch: { id: "b", text: "news" } });
+
+	const working = planOf(boardOf(board(worker("a"))), 5_000);
+	assert.equal(due(working, REST, 5_200, { ...PACE, check: 1_000 }), false, "not quiet since forever");
+	assert.equal(due(working, REST, 6_000, { ...PACE, check: 1_000 }), true);
 });
 
 it("shows a person the coordinator's words of a brief, not what every worker is told", () => {

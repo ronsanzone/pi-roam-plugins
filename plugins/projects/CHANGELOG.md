@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0]
+
+### Added
+
+- The coordinator is woken to check on open work nothing is heard of: after an hour, then ever less often, then daily.
+  A worker that hangs, or waits in your Inbox, is noticed, and a goal it was reminded of once is no longer forgotten.
+
+### Changed
+
+- A worker's time at work counts from its current work, not from its first.
+
 ## [0.2.0]
 
 ### Added

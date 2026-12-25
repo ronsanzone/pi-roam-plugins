@@ -17,7 +17,7 @@ sessions, but nothing wakes the coordinator any more.
 
 - **The model**, by its rules (`brief.ts`): where work goes, which way of working fits, whether a result is good enough.
 - **The server**: keeps goals with what done means and the next step; shows the coordinator its goals and what each idle
-  worker knows at every request; wakes it once; reminds it once of a goal nothing moves on; holds the limit of workers;
+  worker knows at every request; wakes it once; has it look at work nothing is heard of; holds the limit of workers;
   refuses to close a goal a worker still works on.
 
 Tools (`ronsanzone__projects__coordinator__<verb>`): `goal`, `start`, `tell`, `list`, `report`, `stop`, `offer`, for the
@@ -47,6 +47,9 @@ flowchart LR
 - Every 3 seconds the server compares each worker's run state with what it already took in (`watch.ts`). No model runs.
 - News gathers for 5 seconds. Batches are at least a minute apart; a failure or a stop breaks that gap (`rules.ts`).
 - It is never sent while the coordinator is in a turn, nor after a person stopped it, until they write to it again.
+- Open work always comes back to the coordinator. A goal no worker is on is brought up after 3 minutes. Any open goal, and
+  any worker at work, that nothing is heard of is brought up after an hour, then after 2, 4, 8 and 16, then daily: so a
+  worker that hangs, or waits for an answer in your Inbox, is noticed. A goal waiting for your answer is left alone.
 - Each message is stored with its id before it is sent. After a crash the same id is sent again, and a session takes an id
   once.
 
@@ -56,7 +59,6 @@ The pacing follows [Plannotator](https://github.com/backnotprop/plannotator)'s c
 
 - No project memory, adopting of existing sessions, or schedules yet.
 - Worktrees are the coordinator's judgement, by its rules: the server makes none and checks none.
-- A worker that hangs, or waits on a request in your Inbox without ending its turn, is not reported.
 - A person's Stop in the instant a batch is queued can drop that batch from the chat; the Overview still has the news.
 - A crash while the coordinator session or a worker session is being made can leave one session too many.
 
