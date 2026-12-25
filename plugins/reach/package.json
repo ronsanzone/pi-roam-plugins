@@ -1,6 +1,6 @@
 {
 	"name": "@ronsanzone/pi-roam-plugin-reach",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"description": "Your agents reach you, and you can answer: notifications, iMessage, and Hark on the lock screen, with quiet hours.",
 	"type": "module",
 	"license": "MIT",

@@ -4,7 +4,7 @@ import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createInterface } from "node:readline";
 
-const PATIENCE = 40_000;
+const PATIENCE = () => Number(process.env.RONSANZONE_REACH_PATIENCE_MS) || 40_000;
 const PLACES = ["/opt/homebrew/bin/imsg", "/usr/local/bin/imsg"];
 const program = () => process.env.RONSANZONE_REACH_IMSG || (PLACES.find((path) => existsSync(path)) ?? "imsg");
 
@@ -59,9 +59,11 @@ export function imsg<T>(method: string, params: object): Promise<T> {
 	return new Promise<T>((resolve, reject) => {
 		const timer = setTimeout(() => {
 			waiting.delete(id);
-			reject(new ImsgError("imsg didn't answer", -32001));
+			reject(
+				new Error("Messages didn't answer. This Mac may be asking, on its screen, to allow control of Messages"),
+			);
 			endImsg();
-		}, PATIENCE);
+		}, PATIENCE());
 		const over =
 			<A>(then: (value: A) => void) =>
 			(value: A) => {

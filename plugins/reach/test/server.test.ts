@@ -154,6 +154,8 @@ createInterface({ input: process.stdin }).on("line", (line) => {
 		return say({ result: { messages, next_rowid: messages.at(-1)?.id ?? params.since_rowid, has_more: false } });
 	}
 	if (params.text.includes("BROKEN")) return say({ error: { code: -32603, message: "Not allowed to control Messages" } });
+	// The Mac asks for permission, and nobody is there to give it.
+	if (params.text.includes("STUCK")) return;
 	appendFileSync(process.env.FAKE_IMSG + "/out", JSON.stringify(params) + "\\n");
 	say({ result: { ok: true } });
 });
@@ -221,12 +223,13 @@ it("takes the owner's texts into the session, nobody else's, and texts its answe
 		RONSANZONE_REACH_IMSG: file,
 		RONSANZONE_REACH_MESSAGES: join(folder, "chat.db"),
 		RONSANZONE_REACH_TICK_MS: "100",
+		RONSANZONE_REACH_PATIENCE_MS: "3000",
 	});
 	try {
 		await text(1, "+14155550123", "From before it was set up");
 		const say = `await tools.ronsanzone__reach__notices__say({ title: "Brief", text: "Calendar clear." })`;
 		const { session, change } = await sessionWith(
-			["It is noon.", callAnswer("codemode", { code: `return "WENT " + (${say}).by` }), "Done.", "BROKEN"],
+			["It is noon.", callAnswer("codemode", { code: `return "WENT " + (${say}).by` }), "Done.", "BROKEN", "STUCK"],
 			{ provider: "texts", from: ["+1 (415) 555-0123"] },
 		);
 		await assert.rejects(change({ provider: "texts", from: ["555-0123"] }), /starts with \+/);
@@ -258,6 +261,10 @@ it("takes the owner's texts into the session, nobody else's, and texts its answe
 		await text(9, "+14155550123", "Once more");
 		const notices = () => t.host.root(async (ctx) => (await ctx.get(Notices, {})).of({ session }, ctx), context);
 		await eventually("a notification instead", async () => (await notices()).some((each) => each.text === "BROKEN"));
+		await text(10, "+14155550123", "And again");
+		await eventually("a notification for one that hangs", async () =>
+			(await notices()).some((each) => each.text === "STUCK"),
+		);
 		assert.equal((await out()).length, 3);
 	} finally {
 		messages.close();

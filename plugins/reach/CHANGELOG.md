@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1]
+
+### Fixed
+
+- A text that hangs, as while the Mac asks to allow control of Messages, comes as a notification instead of counting as
+  sent, and the settings say why.
+
 ## [0.2.0]
 
 ### Added
