@@ -11,7 +11,7 @@ import {
 
 describe("Pi Mosaic & Wire dual-theme icon specification", () => {
 	test("every generated adaptive, light, and dark icon passes structural and palette rules", () => {
-		expect(ICON_ITEMS.length).toBe(5);
+		expect(ICON_ITEMS.length).toBe(6);
 		for (const item of ICON_ITEMS) {
 			const adaptive = renderMosaicIcon(item.slug, "adaptive");
 			const light = renderMosaicIcon(item.slug, "light");

@@ -1,0 +1,10 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "ronsanzone.wake",
+	"version": "0.1.0",
+	"title": "Wake",
+	"description": "Routines for a session: its agent is woken with an instruction at the times you ask for, once or again and again, also after a restart.",
+	"icon": "calendar_month",
+	"default": "off",
+	"requires": ["pi.harness", "pi.sessions"]
+}

@@ -109,6 +109,18 @@ export const ICON_ITEMS: readonly IconManifestItem[] = [
 		...itemPaths("projects"),
 	},
 	{
+		slug: "wake",
+		title: "Wake",
+		pluginName: "ronsanzone.wake",
+		issueNumber: null,
+		tier: "tier1",
+		tierLabel: "CORE",
+		roamManifestIcon: "calendar_month",
+		subtitle: "Routines for a Session",
+		summary: "Wakes a session’s agent with an instruction at the times you ask for, also after a restart.",
+		...itemPaths("wake"),
+	},
+	{
 		slug: "homescreen",
 		title: "Home screen sign-in",
 		pluginName: "ronsanzone.homescreen",
@@ -261,6 +273,14 @@ export const ICON_SPECS: Record<string, IconGeometrySpec> = {
 			{ originX: 12.5, originY: 40, cellSize: 5, cells: [[0, 0, "blue"], [0, 1, "blue"], [1, 0, "cyan"]] },
 			{ originX: 26.5, originY: 40, cellSize: 5, cells: [[0, 0, "blue"], [0, 1, "blue"], [1, 0, "cyan"], [1, 1, "cyan"]] },
 			{ originX: 40.5, originY: 40, cellSize: 5, cells: [[0, 0, "blue"], [0, 1, "blue"]] },
+		],
+	},
+	wake: {
+		wire: [`<circle cx="32" cy="34" r="17"/>`, `<path d="M32 23V34L39 38M17 16L12 21M47 16L52 21"/>`],
+		groups: [
+			{ originX: 21.5, originY: 36, cellSize: 5, cells: [[0, 0, "blue"], [0, 1, "cyan"], [1, 1, "blue"]] },
+			{ originX: 34.5, originY: 24, cellSize: 5, cells: [[0, 0, "yellow"]] },
+			{ originX: 33.5, originY: 41, cellSize: 5, cells: [[0, 0, "coral"]] },
 		],
 	},
 	homescreen: {
