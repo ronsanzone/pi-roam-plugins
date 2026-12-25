@@ -20,7 +20,7 @@ export type Texted = {
 };
 type Page = { readonly messages: readonly Texted[]; readonly next_rowid: number; readonly has_more: boolean };
 
-/** `imsg` can't tell whether it went out: sent again it might come twice. */
+/** `imsg` handed it over and can't tell what came of it: sent again it might come twice. */
 const MAYBE_SENT = -32001;
 const PAGES = 20;
 const TEXT_MAX = 6_000;

@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "ronsanzone.reach",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"title": "Reach",
 	"description": "Your agents reach you, and you can answer: notifications, iMessage, and Hark on the lock screen, with quiet hours.",
 	"icon": "bolt",
