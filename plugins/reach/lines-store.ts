@@ -71,6 +71,8 @@ export const Lines = reachPlugin.local("lines", {
 				cursor: nullable(int()),
 				/** From before the first of it was sent on. */
 				since: int(),
+				/** From before the last of it was. */
+				last: int(),
 				now: int(),
 			}),
 		),
@@ -134,7 +136,7 @@ export function serveLines(host: FacetHost<PiRoamPrincipal>): void {
 					}),
 					ctx,
 				),
-			took: ({ thing, sessions, settled, cursor, since, now }, ctx) =>
+			took: ({ thing, sessions, settled, cursor, since, last, now }, ctx) =>
 				change(
 					thing,
 					(line) => {
@@ -156,7 +158,7 @@ export function serveLines(host: FacetHost<PiRoamPrincipal>): void {
 								...sessions.map((session) => ({
 									session,
 									since: line.owed.find((each) => each.session === session)?.since ?? since,
-									last: now,
+									last,
 								})),
 							],
 						};

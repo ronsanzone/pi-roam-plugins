@@ -147,8 +147,6 @@ const all = () => readFileSync(process.env.FAKE_IMSG + "/in", "utf8").split("\\n
 createInterface({ input: process.stdin }).on("line", (line) => {
 	const { id, method, params } = JSON.parse(line);
 	const say = (more) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id, ...more }) + "\\n");
-	if (method === "chats.list") return say({ result: { chats: [{ id: 1 }] } });
-	if (method === "messages.history") return say({ result: { messages: all().slice(-1) } });
 	if (method === "messages.after") {
 		const messages = all().filter((each) => each.id > params.since_rowid);
 		return say({ result: { messages, next_rowid: messages.at(-1)?.id ?? params.since_rowid, has_more: false } });
@@ -199,18 +197,20 @@ async function eventually<T>(what: string, look: () => Promise<T | undefined | f
 		if (found !== undefined && found !== false) return found;
 		await new Promise((resolve) => setTimeout(resolve, 50));
 	}
-	throw new Error(`never: ${what}`);
+	// With how the ways stand: it says why.
+	const lines = await t.host.root(async (ctx) => (await ctx.get(Lines, {})).all({}, ctx), context);
+	throw new Error(`never: ${what} ${JSON.stringify(lines)}`);
 }
 
 it("takes the owner's texts into the session, nobody else's, and texts its answers back once", async () => {
 	const file = join(folder, "imsg.mjs");
 	await writeFile(file, FAKE_IMSG, { mode: 0o755 });
 	const messages = new DatabaseSync(join(folder, "chat.db"));
-	messages.exec("CREATE TABLE message (guid TEXT, service TEXT)");
+	messages.exec("CREATE TABLE message (id INTEGER PRIMARY KEY, guid TEXT, service TEXT)");
 	const text = (id: number, sender: string, words: string, service = "iMessage") => {
-		messages.prepare("INSERT INTO message VALUES (?, ?)").run(`g${id}`, service);
+		messages.prepare("INSERT INTO message VALUES (?, ?, ?)").run(id, `g${id}-${words}`, service);
 		const created_at = new Date().toISOString();
-		const message = { id, guid: `g${id}`, sender, is_from_me: false, text: words, created_at };
+		const message = { id, guid: `g${id}-${words}`, sender, is_from_me: false, text: words, created_at };
 		return appendFile(join(folder, "in"), `${JSON.stringify(message)}\n`);
 	};
 	const out = async () =>
@@ -227,9 +227,16 @@ it("takes the owner's texts into the session, nobody else's, and texts its answe
 	});
 	try {
 		await text(1, "+14155550123", "From before it was set up");
-		const say = `await tools.ronsanzone__reach__notices__say({ title: "Brief", text: "Calendar clear." })`;
+		const say = `await tools.ronsanzone__reach__notices__say({ title: "Brief", text: "Calendar clear.", urgency: "now" })`;
 		const { session, change } = await sessionWith(
-			["It is noon.", callAnswer("codemode", { code: `return "WENT " + (${say}).by` }), "Done.", "BROKEN", "STUCK"],
+			[
+				"It is noon.",
+				callAnswer("codemode", { code: `return "WENT " + (${say}).by` }),
+				"Done.",
+				"BROKEN",
+				"STUCK",
+				"Still here.",
+			],
 			{ provider: "texts", from: ["+1 (415) 555-0123"] },
 		);
 		await assert.rejects(change({ provider: "texts", from: ["555-0123"] }), /starts with \+/);
@@ -257,6 +264,9 @@ it("takes the owner's texts into the session, nobody else's, and texts its answe
 		});
 		assert.deepEqual(sent, ["Brief\nCalendar clear.", "Done."]);
 		assert.match(await seen(session), /WENT texts/);
+		await eventually("nothing more owed", () =>
+			t.host.root(async (ctx) => (await (await ctx.get(Lines, {})).all({}, ctx))[0]?.owed.length === 0, context),
+		);
 
 		await text(9, "+14155550123", "Once more");
 		const notices = () => t.host.root(async (ctx) => (await ctx.get(Notices, {})).of({ session }, ctx), context);
@@ -266,6 +276,15 @@ it("takes the owner's texts into the session, nobody else's, and texts its answe
 			(await notices()).some((each) => each.text === "STUCK"),
 		);
 		assert.equal((await out()).length, 3);
+
+		// Messages cleared: it counts from the start again.
+		await writeFile(join(folder, "in"), "");
+		messages.exec("DELETE FROM message");
+		await eventually("the fresh start", () =>
+			t.host.root(async (ctx) => (await (await ctx.get(Lines, {})).all({}, ctx))[0]?.cursor === 0, context),
+		);
+		await text(1, "+14155550123", "Still there?");
+		await eventually("an answer after it", async () => (await out()).some((each) => each.text === "Still here."));
 	} finally {
 		messages.close();
 		for (const name of Object.keys(process.env))
@@ -273,7 +292,7 @@ it("takes the owner's texts into the session, nobody else's, and texts its answe
 	}
 });
 
-it("asks on Hark, brings the answer back with its question, and shows its address to nobody", async () => {
+it("asks on Hark, brings the press back with its question, and sends Hark nothing else", async () => {
 	const asked: { path: string; body: { body?: string; response?: { type: string } } }[] = [];
 	let status = "pending";
 	const server = createServer(async (request, response) => {
@@ -318,7 +337,14 @@ it("asks on Hark, brings the answer back with its question, and shows its addres
 		status = "approved";
 		await eventually("the answer in the session", async () => (await seen(session)).includes("Approved"));
 		assert.match(await seen(session), /\[Hark\] To your question .*Merge PR 3\?.*: Approved/);
-		await eventually("what came of it", async () => asked.some(({ body }) => body.body === "Merged."));
+		await eventually("what came of it, another way", () =>
+			t.host.root(
+				async (ctx) =>
+					(await (await ctx.get(Notices, {})).of({ session }, ctx)).some((each) => each.text === "Merged."),
+				context,
+			),
+		);
+		assert.equal(asked.length, 1, "Hark got the question alone");
 		const shown = await asOwner(async (ctx) => {
 			const kind = await ctx.get(ChannelKind.contract, { workspace: session as never, thing });
 			return JSON.stringify(await until(withTicks(kind, "read")!.channel, () => true, ctx));

@@ -82,7 +82,7 @@
       "pluginName": "ronsanzone.reach",
       "packageName": "@ronsanzone/pi-roam-plugin-reach",
       "title": "Reach",
-      "version": "0.2.1",
+      "version": "0.3.0",
       "description": "Your agents reach you, and you can answer: notifications, iMessage, and Hark on the lock screen, with quiet hours.",
       "icon": "bolt",
       "iconSvg": "plugins/reach/icon.svg",

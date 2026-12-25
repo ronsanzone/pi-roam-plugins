@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.0]
+
+### Changed
+
+- Hark gets questions a press answers, and nothing else: what a session answers afterwards comes by iMessage or a
+  notification, and only a press comes back from Hark, never words. A question for a written answer goes by iMessage.
+- A text is yours only if its sender is letter for letter the one you saved.
+- Texting goes on by itself after Messages on the Mac was cleared.
+
 ## [0.2.1]
 
 ### Fixed

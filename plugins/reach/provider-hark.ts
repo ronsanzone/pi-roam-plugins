@@ -1,21 +1,18 @@
-// Hark, now called Sidetone (sidetone.page): notifications answered on the lock screen. Its server keeps what passes
-// through it, so what is sent here should hold nothing private. Only a person can answer: it has no way for an agent to.
+// Hark, now called Sidetone (sidetone.page): questions answered on the lock screen with a press. Its server keeps what
+// passes through it and could answer in the owner's name, so it gets questions alone, never what a session answers, and
+// only a press comes back, never words.
 import { Secrets, withSecret } from "@earendil-works/pi-roam/v1/server/secrets";
 import type { Ask } from "./contract.ts";
 import type { Line } from "./lines-store.ts";
 import { type Incoming, type Provider, type Root, wordsOf } from "./provider.ts";
 
-const TYPES = { approve: "approval", yes_no: "yes_no", reply: "text" } as const satisfies Record<
-	Exclude<Ask, "none">,
-	string
->;
+const TYPES: Readonly<Partial<Record<Ask, string>>> = { approve: "approval", yes_no: "yes_no" };
 /** How long a question can be answered: the longest it takes. */
 const OPEN_FOR = 24 * 60 * 60;
 const QUESTION_MAX = 2_000;
-const BODY_MAX = 8_000;
 const ANSWERS: Readonly<Record<string, string>> = { approved: "Approved", denied: "Denied", yes: "Yes", no: "No" };
 
-const HOOK = /^https:\/\/(www\.)?(sidetone\.page|hark\.fyi)\/hooks\/whk_[\w-]+$/;
+const HOOK = /^https:\/\/(www\.)?sidetone\.page\/hooks\/whk_[\w-]+$/;
 /** Whether `address` is a service's own: the server posts to nothing else. */
 export const isHook = (address: string): boolean =>
 	HOOK.test(address) ||
@@ -24,7 +21,7 @@ export const isHook = (address: string): boolean =>
 type Answered = {
 	readonly delivered?: number;
 	readonly eventId?: string;
-	readonly event?: { readonly response?: { readonly status: string; readonly text?: string | null } };
+	readonly event?: { readonly response?: { readonly status: string } };
 };
 
 async function call(
@@ -51,25 +48,26 @@ async function call(
 	return { status: response.status, body: ((await response.json().catch(() => ({}))) ?? {}) as Answered };
 }
 
-/** What the owner's answer says, or nothing while there is none; `over`: it can't be answered any more. */
-export function answerOf(response: { status: string; text?: string | null } | undefined): {
+/** What the owner pressed, or nothing while they haven't; `over`: it can't be answered any more. */
+export function answerOf(response: { status: string } | undefined): {
 	readonly over: boolean;
 	readonly words?: string;
 } {
 	const status = response?.status ?? "expired";
 	if (status === "pending") return { over: false };
-	const words = status === "replied" ? (response?.text ?? "") : ANSWERS[status];
-	return words === undefined || words === "" ? { over: true } : { over: true, words };
+	const words = Object.hasOwn(ANSWERS, status) ? ANSWERS[status] : undefined;
+	return words === undefined ? { over: true } : { over: true, words };
 }
 
 export const hark: Provider = {
 	every: 5_000,
 	send: async ({ id, session, title, text, ask }, line, root) => {
-		if (line === undefined || line.token === "") return { outcome: "nowhere" };
+		const type = TYPES[ask];
+		if (line === undefined || line.token === "" || type === undefined) return { outcome: "nowhere" };
 		const body = {
-			body: text.slice(0, ask === "none" ? BODY_MAX : QUESTION_MAX),
+			body: text.slice(0, QUESTION_MAX),
 			...(title === "" ? {} : { title }),
-			...(ask === "none" ? {} : { response: { type: TYPES[ask], expiresInSeconds: OPEN_FOR } }),
+			response: { type, expiresInSeconds: OPEN_FOR },
 		};
 		try {
 			const { status, body: answer } = await call(
@@ -86,7 +84,7 @@ export const hark: Provider = {
 			if (status === 429 || status >= 500) return { outcome: "again", problem: `Hark answered ${status}` };
 			if (status >= 400) return { outcome: "refused", problem: `Hark refused it (${status})` };
 			if (answer.delivered === 0) return { outcome: "nowhere", problem: "Hark has no iPhone to send to" };
-			return ask === "none" || answer.eventId === undefined
+			return answer.eventId === undefined
 				? { outcome: "sent" }
 				: { outcome: "sent", pending: { id: answer.eventId, session, question: text } };
 		} catch (error) {
