@@ -3,6 +3,22 @@ import { reachPlugin } from "./plugin.ts";
 
 export const messages = reachPlugin.messages({
 	en: {
+		kindTitle: "Notifications",
+		tickRead: "See what agents sent, and the quiet hours",
+		tickSay: "Send you notifications",
+		tickEdit: "Change the quiet hours",
+		quiet: "Quiet hours",
+		quietHint: "Notifications wait until they end, except what an agent marks as urgent.",
+		quietFrom: "From",
+		quietTo: "Until",
+		log: "Sent by agents",
+		logEmpty: "Agents haven't sent you anything yet.",
+		stateWaiting: (when: string) => `Waits until ${when}`,
+		stateSent: "Sent",
+		stateFailed: "Not delivered",
+		stateNowhere: "No device on",
+		cardSaid: "Sent you a notification",
+
 		section: "Notifications",
 		thisDevice: "This device",
 		turnOn: "Allow notifications here",

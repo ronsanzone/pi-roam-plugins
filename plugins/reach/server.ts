@@ -1,4 +1,5 @@
-// The devices of each person, sends to them, and the script that shows what arrives.
+// The devices of each person, what agents send to the owner's, and the script that shows what arrives.
+import { createHash } from "node:crypto";
 import {
 	allow,
 	BACKGROUND_CONTEXT,
@@ -7,14 +8,18 @@ import {
 	defineFacet,
 	deny,
 	type FacetHost,
+	forbidden,
 	invalid,
 	type PiRoamPrincipal,
 	uuidv7,
 } from "@earendil-works/pi-roam/v1";
-import { Http, ServerRuntime } from "@earendil-works/pi-roam/v1/server";
-import { MyDevices, WORKER_PATH } from "./contract.ts";
+import { Http, ServerRuntime, thingServer } from "@earendil-works/pi-roam/v1/server";
+import { MyDevices, type Notice, NoticesKind, WORKER_PATH } from "./contract.ts";
+import { DEFAULT_QUIET, Notices, SETTINGS, serveNotices } from "./notices-store.ts";
+import { attempt, serveOutbox } from "./outbox.ts";
 import { reachPlugin } from "./plugin.ts";
 import { sendPush, validateSubscription } from "./push.ts";
+import { dueAt, HOURLY } from "./rules.ts";
 import { Devices, SIGNING, serveStore } from "./store.ts";
 import { WORKER_SCRIPT } from "./worker-script.ts";
 
@@ -22,6 +27,50 @@ const NOT_PERSON = deny("reach: only a person has devices");
 
 export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 	serveStore(host);
+	serveNotices(host);
+	serveOutbox(host);
+	thingServer(host, NoticesKind, {
+		implement: ({ self, caller }) => {
+			const store = self.get(Notices, {});
+			const runtime = self.registry(ServerRuntime);
+			return {
+				quiet: () =>
+					self.derive(
+						[self.liveQuery(store.settings.one, { id: SETTINGS }, { first: 1 })],
+						([{ rows }]) => rows[0]?.quiet ?? DEFAULT_QUIET(),
+					),
+				log: () =>
+					self.derive([self.liveQuery(store.log.newest, { kind: "notice" }, { first: 30 })], ([{ rows }]) => [
+						...rows,
+					]),
+				setQuiet: (quiet, ctx) => store.setQuiet(quiet, ctx),
+				say: async ({ title, text, urgency, call }, ctx) => {
+					if (caller.kind !== "agent") throw forbidden("Only a session's agent sends these.");
+					const now = Date.now();
+					const notice: Notice = {
+						id: createHash("sha256").update(`${caller.session}:${call}`).digest("base64url").slice(0, 32),
+						session: caller.session,
+						title,
+						text,
+						urgency,
+						state: "waiting",
+						at: now,
+						due: dueAt(urgency, now, await store.quiet({}, ctx)),
+						tries: 0,
+						sent: null,
+					};
+					const kept = await store.add(notice, ctx);
+					if (kept === null)
+						throw invalid("args", `reach: this session sent ${HOURLY} notifications this hour, the most it may`);
+					// Known already, or for later: nothing to send now. A failure here is the outbox's to try again.
+					if (kept.state !== "waiting" || kept.due > now || kept.at !== now)
+						return { state: kept.state, due: kept.due };
+					const after = await runtime.value.host.root((root) => attempt(kept, root), ctx).catch(() => kept);
+					return { state: after.state, due: after.due };
+				},
+			};
+		},
+	});
 	contribute(host, reachPlugin.id("worker"), (self) => {
 		const store = self.get(Devices, {});
 		// Made before anyone asks: a phone allows notifications only right at a press.

@@ -3,8 +3,8 @@
 	"name": "ronsanzone.reach",
 	"version": "0.1.0",
 	"title": "Reach",
-	"description": "Notifications on your phone and other devices: allow a device in your settings, and Roam can reach you there.",
+	"description": "Notifications on your phone and other devices, sent by your agents when you asked for them, with quiet hours.",
 	"icon": "bolt",
 	"default": "off",
-	"requires": ["pi.preferences"]
+	"requires": ["pi.harness", "pi.preferences"]
 }

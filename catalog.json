@@ -83,16 +83,18 @@
       "packageName": "@ronsanzone/pi-roam-plugin-reach",
       "title": "Reach",
       "version": "0.1.0",
-      "description": "Notifications on your phone and other devices: allow a device in your settings, and Roam can reach you there.",
+      "description": "Notifications on your phone and other devices, sent by your agents when you asked for them, with quiet hours.",
       "icon": "bolt",
       "iconSvg": "plugins/reach/icon.svg",
       "default": "off",
       "path": "plugins/reach",
       "facets": [
         "server",
+        "worker",
         "web"
       ],
       "requires": [
+        "pi.harness",
         "pi.preferences"
       ],
       "tags": [
