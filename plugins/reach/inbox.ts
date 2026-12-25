@@ -78,10 +78,13 @@ async function lookAt(line: Line, root: Root): Promise<void> {
 	const got = await PROVIDERS[provider].receive?.(line, root);
 	if (got !== undefined) {
 		const since = Date.now();
+		// From before a message goes on: its answer may be there before the next line runs.
+		let last = since;
 		const reached = new Set<SessionId>();
 		for (const { id, session, text } of got.messages) {
 			// Moved away, or switched off there: what comes in is for nobody.
 			if (!(await linesAt(session, root)).some((each) => each.thing === thing)) continue;
+			last = Date.now();
 			await (await root.get(SessionControl, { session })).send(
 				{
 					text: `[${LABELS[provider]}] ${text}`,
@@ -100,7 +103,8 @@ async function lookAt(line: Line, root: Root): Promise<void> {
 				sessions: [...reached],
 				settled: [...(got.settled ?? [])],
 				cursor: got.cursor ?? line.cursor,
-				since,
+				since: since - 1,
+				last: last - 1,
 				now: Date.now(),
 			},
 			root,

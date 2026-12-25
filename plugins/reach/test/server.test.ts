@@ -197,7 +197,9 @@ async function eventually<T>(what: string, look: () => Promise<T | undefined | f
 		if (found !== undefined && found !== false) return found;
 		await new Promise((resolve) => setTimeout(resolve, 50));
 	}
-	throw new Error(`never: ${what}`);
+	// With how the ways stand: it says why.
+	const lines = await t.host.root(async (ctx) => (await ctx.get(Lines, {})).all({}, ctx), context);
+	throw new Error(`never: ${what} ${JSON.stringify(lines)}`);
 }
 
 it("takes the owner's texts into the session, nobody else's, and texts its answers back once", async () => {
@@ -225,7 +227,7 @@ it("takes the owner's texts into the session, nobody else's, and texts its answe
 	});
 	try {
 		await text(1, "+14155550123", "From before it was set up");
-		const say = `await tools.ronsanzone__reach__notices__say({ title: "Brief", text: "Calendar clear." })`;
+		const say = `await tools.ronsanzone__reach__notices__say({ title: "Brief", text: "Calendar clear.", urgency: "now" })`;
 		const { session, change } = await sessionWith(
 			[
 				"It is noon.",
@@ -262,6 +264,9 @@ it("takes the owner's texts into the session, nobody else's, and texts its answe
 		});
 		assert.deepEqual(sent, ["Brief\nCalendar clear.", "Done."]);
 		assert.match(await seen(session), /WENT texts/);
+		await eventually("nothing more owed", () =>
+			t.host.root(async (ctx) => (await (await ctx.get(Lines, {})).all({}, ctx))[0]?.owed.length === 0, context),
+		);
 
 		await text(9, "+14155550123", "Once more");
 		const notices = () => t.host.root(async (ctx) => (await ctx.get(Notices, {})).of({ session }, ctx), context);
