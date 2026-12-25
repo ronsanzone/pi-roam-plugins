@@ -1,5 +1,6 @@
 // The coordinator kind on the server: made in a project, it makes its session with the rules; that session's agents, and
 // no others, start workers and write to them.
+import { createHash } from "node:crypto";
 import {
 	defineFacet,
 	type FacetHost,
@@ -173,7 +174,8 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 				begin,
 				tell: async ({ session, message, call }, ctx) => {
 					const { coordinator } = await workerOf(session, ctx);
-					const outgoing = { id: `tell:${call}`, text: message };
+					// A call holds its whole message, and a session takes ids of 200 characters at most.
+					const outgoing = { id: `tell:${createHash("sha256").update(call).digest("hex")}`, text: message };
 					await store.queue({ thing, session, message: outgoing, now: Date.now() }, ctx);
 					await runtime.value.host
 						.root((root) => deliver(thing, session, coordinator, [outgoing], null, root), ctx)
