@@ -32,8 +32,7 @@ config:
     curve: step
 ---
 flowchart LR
-  You["You"] --> Chat["Coordinator session"]
-  Chat --> W1["Worker session"]
+  Chat["Coordinator"] --> W1["Worker session"]
   Chat --> W2["Worker session"]
   subgraph Server["Pi server"]
     Watch["Watches run states"]
@@ -42,7 +41,7 @@ flowchart LR
   W1 --> Watch
   W2 --> Watch
   Watch --> Batch
-  Batch --> Wake["Wakes the coordinator"]
+  Batch --> Wake["Wake-up"]
 ```
 
 - Every 3 seconds the server compares each worker's run state with what it already took in (`watch.ts`). No model runs.
