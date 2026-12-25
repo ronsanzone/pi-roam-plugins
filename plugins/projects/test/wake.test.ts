@@ -280,14 +280,14 @@ it("tells of a failed worker once", async () => {
 	assert.match((await entriesWith(lead, NEWS))[0]!, /failed · .*Broken/);
 });
 
-it("wakes again for the answer to a follow-up", async () => {
+it("wakes again for the answer to a follow-up, however long", async () => {
 	const worker = await model("First answer.", "Second answer.");
 	const lead = await coordinator(
 		await model(
 			calls(["start", { name: "Asked twice", brief: "Go.", model: worker }]),
 			"Handed out.",
 			callAnswer("codemode", {
-				code: `const { workers } = await tools.ronsanzone__projects__coordinator__list({}); await tools.ronsanzone__projects__coordinator__tell({ session: workers[0].session, message: "And the logout?" }); return JSON.stringify(await tools.ronsanzone__projects__coordinator__report({ session: workers[0].session }));`,
+				code: `const { workers } = await tools.ronsanzone__projects__coordinator__list({}); await tools.ronsanzone__projects__coordinator__tell({ session: workers[0].session, message: "And the logout?" + " It must work too.".repeat(50) }); return JSON.stringify(await tools.ronsanzone__projects__coordinator__report({ session: workers[0].session }));`,
 			}),
 			"Asked on.",
 			"All done.",
