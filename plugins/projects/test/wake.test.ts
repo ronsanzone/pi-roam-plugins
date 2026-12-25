@@ -300,6 +300,88 @@ it("wakes again for the answer to a follow-up, however long", async () => {
 	assert.equal((await entriesWith(worked!.session, "And the logout?")).length, 1);
 });
 
+it("delivers long messages once each, and still hears of the worker", async () => {
+	const worker = await model("First answer.", "Second answer.", "Third answer.");
+	const lead = await coordinator(
+		await model(
+			calls(["start", { name: "Asked at length", brief: "Go.", model: worker }]),
+			"Handed out.",
+			// Two that differ only at their end, in one script.
+			callAnswer("codemode", {
+				code: `const { workers: [{ session }] } = await tools.ronsanzone__projects__coordinator__list({}); for (const end of ["END-ONE", "END-TWO"]) await tools.ronsanzone__projects__coordinator__tell({ session, message: "All of it matters. ".repeat(300) + end }); return "told";`,
+			}),
+			"Asked on.",
+			"Heard it.",
+			"Heard the rest.",
+		),
+	);
+	await say(lead, "Go");
+	await heard(lead, "Asked on.");
+	const [worked] = (await boardWhen(({ workers }) => workers[0]?.outgoing.length === 0)).workers;
+	await heard(lead, "Third answer.");
+	await pause(1_000);
+	for (const end of ["END-ONE", "END-TWO"]) assert.equal((await entriesWith(worked!.session, end)).length, 1, end);
+});
+
+it("sends a long message left in the queue, once, also after a crash before its record", async () => {
+	const worker = await model("First answer.", "Second answer.", "Told once too often.");
+	const lead = await coordinator(
+		await model(
+			calls(["start", { name: "Left waiting", brief: "Go.", model: worker }]),
+			"Handed out.",
+			"Heard it.",
+			"Heard the rest.",
+		),
+	);
+	await say(lead, "Go");
+	await heard(lead, "Heard it.");
+	const text = `${"All of it matters. ".repeat(300)}LEFT-BEHIND`;
+	// The id as earlier versions stored it: the call's whole arguments.
+	const message = { id: `tell:7:${JSON.stringify({ session: "worker", message: text })}`, text };
+	const { session } = (await board()).workers[0]!;
+	const queue = () =>
+		server(async (ctx) => (await ctx.get(Coordinators, {})).queue({ thing, session, message, now: Date.now() }, ctx));
+	const sent = () => boardWhen(({ workers }) => workers[0]?.outgoing.length === 0);
+	await queue();
+	await sent();
+	await heard(lead, "Second answer.");
+	// Back in the queue, as if the server had gone before it wrote down that it was sent.
+	await queue();
+	t = await t.restart(context);
+	await sent();
+	await pause(1_000);
+	assert.equal((await entriesWith(session, "LEFT-BEHIND")).length, 1);
+	assert.equal((await entriesWith(session, "Told once too often.")).length, 0);
+});
+
+it("still hears of the others when one worker can't be reached", async () => {
+	const stuck = await model("Stuck is done.");
+	const other = await model(waits("go"), "Other is done.");
+	const lead = await coordinator(
+		await model(
+			calls(
+				["start", { name: "Stuck", brief: "1", model: stuck }],
+				["start", { name: "Other", brief: "2", model: other }],
+			),
+			"Handed out.",
+			"Heard one.",
+			"Heard the other.",
+		),
+	);
+	await say(lead, "Go");
+	await began("go");
+	await heard(lead, "Heard one.");
+	const { session } = (await board()).workers.find(({ name }) => name === "Stuck")!;
+	// A session refuses an empty text, however often it is sent.
+	const message = { id: "refused", text: "" };
+	await server(async (ctx) =>
+		(await ctx.get(Coordinators, {})).queue({ thing, session, message, now: Date.now() }, ctx),
+	);
+	await go("go");
+	await batches(lead, 2);
+	assert.match((await entriesWith(lead, NEWS))[1]!, /Other is done\./);
+});
+
 it("holds the limit, and takes no other session's word", async () => {
 	const slow = await model(waits("go"), "Done.");
 	const start = (name: string) => ["start", { name, brief: name, model: slow }] as const;

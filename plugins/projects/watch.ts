@@ -190,6 +190,12 @@ export async function deliver(
 type Sent = Parameters<Awaited<ReturnType<typeof control>>["send"]>[0];
 const control = (session: SessionId, root: Root) => root.get(SessionControl, { session });
 
+/** The most characters a session takes for a `requestId`. */
+const ID_MAX = 200;
+/** What `id` is sent as: itself, or its hash when it is too long, as a tell's holds its whole message. */
+const requestIdOf = (id: string) =>
+	id.length <= ID_MAX ? id : `sha256:${createHash("sha256").update(id).digest("hex")}`;
+
 /** Sends a stored message under its id; `entry`: how the transcript draws it. */
 export async function send(
 	session: SessionId,
@@ -199,7 +205,7 @@ export async function send(
 	entry?: Sent["entry"],
 ): Promise<void> {
 	await (await control(session, root)).send(
-		{ text, author, requestId: id, whenBusy: "followUp", ...(entry === undefined ? {} : { entry }) },
+		{ text, author, requestId: requestIdOf(id), whenBusy: "followUp", ...(entry === undefined ? {} : { entry }) },
 		root,
 	);
 }

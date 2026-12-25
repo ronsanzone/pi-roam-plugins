@@ -4,8 +4,8 @@
 
 ### Fixed
 
-- A message to a worker of more than about 190 characters reaches it. Before, it never did, and the coordinator heard of
-  no worker any more.
+- A message to a worker of more than about 100 characters arrives, once. Before, it never did, and the coordinator heard
+  of no worker any more. Messages stuck that way are sent after the update.
 - A worker that can't be reached no longer keeps the others' news from the coordinator.
 
 ## [0.3.0]
