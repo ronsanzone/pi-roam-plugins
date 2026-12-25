@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.0]
+
+### Added
+
+- iMessage: text a session from your phone, and its answers come back as texts. It works through Messages on this Mac,
+  signed in as the bot, and `imsg`.
+- Hark, now named Sidetone: an agent's question comes with Approve and Deny, Yes and No, or a reply on the lock screen,
+  and your answer goes back to the session that asked, with its question.
+- Each way is a provider, a file of its own. One that fails is followed by the next, and notifications come last.
+
 ## [0.1.0]
 
 ### Added

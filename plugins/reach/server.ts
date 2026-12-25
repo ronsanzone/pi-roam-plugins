@@ -1,8 +1,8 @@
 // The devices of each person, what agents send to the owner's, and the script that shows what arrives.
-import { createHash } from "node:crypto";
 import {
 	allow,
 	BACKGROUND_CONTEXT,
+	type Ctx,
 	constant,
 	contribute,
 	defineFacet,
@@ -11,15 +11,19 @@ import {
 	forbidden,
 	invalid,
 	type PiRoamPrincipal,
+	type Static,
 	uuidv7,
 } from "@earendil-works/pi-roam/v1";
 import { Http, ServerRuntime, thingServer } from "@earendil-works/pi-roam/v1/server";
-import { MyDevices, type Notice, NoticesKind, WORKER_PATH } from "./contract.ts";
+import { serveChannels } from "./channels.ts";
+import { MyDevices, NoticesKind, type Tell, WORKER_PATH } from "./contract.ts";
+import { serveInbox } from "./inbox.ts";
 import { DEFAULT_QUIET, Notices, SETTINGS, serveNotices } from "./notices-store.ts";
-import { attempt, serveOutbox } from "./outbox.ts";
+import { serveOutbox, tell } from "./outbox.ts";
 import { reachPlugin } from "./plugin.ts";
+import type { Root } from "./provider.ts";
 import { sendPush, validateSubscription } from "./push.ts";
-import { dueAt, HOURLY } from "./rules.ts";
+import { HOURLY } from "./rules.ts";
 import { Devices, SIGNING, serveStore } from "./store.ts";
 import { WORKER_SCRIPT } from "./worker-script.ts";
 
@@ -29,10 +33,23 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 	serveStore(host);
 	serveNotices(host);
 	serveOutbox(host);
+	serveInbox(host);
+	serveChannels(host);
 	thingServer(host, NoticesKind, {
 		implement: ({ self, caller }) => {
 			const store = self.get(Notices, {});
 			const runtime = self.registry(ServerRuntime);
+			const tellAs = async ({ call, ...said }: Static<typeof Tell>, ctx: Ctx<PiRoamPrincipal>) => {
+				if (caller.kind !== "agent") throw forbidden("Only a session's agent sends these.");
+				const { session } = caller;
+				const told = await runtime.value.host.root(
+					(root) => tell({ ...said, id: call, session }, root as Root),
+					ctx,
+				);
+				if (told === null)
+					throw invalid("args", `reach: this session sent ${HOURLY} notifications this hour, the most it may`);
+				return { state: told.notice.state, due: told.notice.due, by: told.by };
+			};
 			return {
 				quiet: () =>
 					self.derive(
@@ -44,30 +61,8 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 						...rows,
 					]),
 				setQuiet: (quiet, ctx) => store.setQuiet(quiet, ctx),
-				say: async ({ title, text, urgency, call }, ctx) => {
-					if (caller.kind !== "agent") throw forbidden("Only a session's agent sends these.");
-					const now = Date.now();
-					const notice: Notice = {
-						id: createHash("sha256").update(`${caller.session}:${call}`).digest("base64url").slice(0, 32),
-						session: caller.session,
-						title,
-						text,
-						urgency,
-						state: "waiting",
-						at: now,
-						due: dueAt(urgency, now, await store.quiet({}, ctx)),
-						tries: 0,
-						sent: null,
-					};
-					const kept = await store.add(notice, ctx);
-					if (kept === null)
-						throw invalid("args", `reach: this session sent ${HOURLY} notifications this hour, the most it may`);
-					// Known already, or for later: nothing to send now. A failure here is the outbox's to try again.
-					if (kept.state !== "waiting" || kept.due > now || kept.at !== now)
-						return { state: kept.state, due: kept.due };
-					const after = await runtime.value.host.root((root) => attempt(kept, root), ctx).catch(() => kept);
-					return { state: after.state, due: after.due };
-				},
+				say: (args, ctx) => tellAs({ ...args, ask: "none" }, ctx),
+				tell: tellAs,
 			};
 		},
 	});

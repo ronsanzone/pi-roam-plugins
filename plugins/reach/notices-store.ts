@@ -3,6 +3,7 @@
 import {
 	arr,
 	eq,
+	evolveTable,
 	type FacetHost,
 	int,
 	json,
@@ -15,7 +16,7 @@ import {
 	SessionId,
 	str,
 } from "@earendil-works/pi-roam/v1";
-import { Notice, Quiet } from "./contract.ts";
+import { Ask, Notice, Quiet } from "./contract.ts";
 import { reachPlugin } from "./plugin.ts";
 import { HOUR, HOURLY } from "./rules.ts";
 
@@ -28,6 +29,8 @@ export const SETTINGS = "settings";
 const zone = () => Temporal.Now.timeZoneId();
 export const DEFAULT_QUIET = (): Quiet => ({ on: true, from: "22:00", to: "07:00", zone: zone() });
 
+/** A notification with what it asks for. */
+const Kept = obj({ notice: Notice, ask: Ask });
 const Settings = obj({ id: str(), quiet: Quiet });
 
 export const Notices = reachPlugin.local("notices-store", {
@@ -39,20 +42,21 @@ export const Notices = reachPlugin.local("notices-store", {
 		quiet: method(obj({}), Quiet),
 		setQuiet: method(Quiet),
 		/** Keeps a new one; `null`: its session said too much this hour. One known already is answered as it is. */
-		add: method(Notice, nullable(Notice)),
-		waiting: method(obj({}), arr(Notice)),
+		add: method(Kept, nullable(Notice)),
+		waiting: method(obj({}), arr(Kept)),
 		put: method(Notice),
 		/** For tests: what a session said. */
 		of: method(obj({ session: SessionId }), arr(Notice)),
 	},
 });
 
-const Rows = reachPlugin.table("notices", {
+const RowsV1 = reachPlugin.table("notices", {
 	version: 1,
 	columns: { id: str(), kind: str(), at: int(), notice: json(Notice, { version: 1 }) },
 	key: ["id"],
 	indexes: { by_at: ["kind", "at"] },
 });
+const Rows = evolveTable(RowsV1, (t) => t.add("ask", str({ default: "none" })));
 const SettingRows = reachPlugin.table("settings", {
 	version: 1,
 	columns: { id: str(), quiet: json(Quiet, { version: 1 }) },
@@ -71,7 +75,7 @@ export function serveNotices(host: FacetHost<PiRoamPrincipal>): void {
 		const all = (ctx: Ctx) =>
 			self.tx(async (tx) => {
 				const found = [];
-				for await (const { notice } of tx.rows(rows, newest(NOTICE))) found.push(notice);
+				for await (const { notice, ask } of tx.rows(rows, newest(NOTICE))) found.push({ notice, ask: ask as Ask });
 				return found;
 			}, ctx);
 		return {
@@ -89,7 +93,7 @@ export function serveNotices(host: FacetHost<PiRoamPrincipal>): void {
 					else tx.update(settings, { id: SETTINGS }, { quiet });
 					return null;
 				}, ctx),
-			add: (notice, ctx) =>
+			add: ({ notice, ask }, ctx) =>
 				self.tx(async (tx) => {
 					const known = await tx.get(rows, { id: notice.id });
 					if (known !== undefined) return known.notice;
@@ -100,17 +104,18 @@ export function serveNotices(host: FacetHost<PiRoamPrincipal>): void {
 						if (++count >= KEPT && row.notice.state !== "waiting") tx.delete(rows, { id: row.id });
 					}
 					if (lately >= HOURLY) return null;
-					tx.put(rows, { id: notice.id, kind: "notice", at: notice.at, notice });
+					tx.put(rows, { id: notice.id, kind: "notice", at: notice.at, notice, ask });
 					return notice;
 				}, ctx),
-			waiting: async (_args, ctx) => (await all(ctx)).filter(({ state }) => state === "waiting"),
+			waiting: async (_args, ctx) => (await all(ctx)).filter(({ notice }) => notice.state === "waiting"),
 			put: (notice, ctx) =>
 				self.tx(async (tx) => {
 					if ((await tx.get(rows, { id: notice.id })) !== undefined)
 						tx.update(rows, { id: notice.id }, { notice });
 					return null;
 				}, ctx),
-			of: async ({ session }, ctx) => (await all(ctx)).filter((notice) => notice.session === session),
+			of: async ({ session }, ctx) =>
+				(await all(ctx)).flatMap(({ notice }) => (notice.session === session ? [notice] : [])),
 		};
 	});
 }

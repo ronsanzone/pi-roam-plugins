@@ -1,5 +1,5 @@
-// A person's own devices that take notifications (Web Push), as their pages hold them, and the notifications agents send
-// to the Pi's owner, with the hours they wait out.
+// A person's own devices that take notifications (Web Push), as their pages hold them, the notifications agents send to
+// the Pi's owner, with the hours they wait out, and the other ways to the owner a person sets up.
 import {
 	arr,
 	bool,
@@ -10,6 +10,7 @@ import {
 	nullable,
 	obj,
 	oneOf,
+	opt,
 	PersonId,
 	Server,
 	SessionId,
@@ -92,8 +93,13 @@ const SAID = {
 	urgency: oneOf("normal", "now"),
 };
 
-/** The Pi's notifications: one, at Global, for every session's agents. */
-export const NoticesKind = reachPlugin.thing("notices", {
+/** What the owner is asked for with it: nothing, or an answer they can give where it reaches them. */
+export const Ask = oneOf("none", "approve", "yes_no", "reply");
+export type Ask = Static<typeof Ask>;
+/** What an agent sends. `call`: the tool call that says it; the same one again sends nothing. */
+export const Tell = obj({ ...SAID, call: str(), ask: Ask });
+
+const NoticesKindV1 = reachPlugin.thing("notices", {
 	version: 1,
 	seed: { name: "Notifications", input: {} },
 	input: obj({}),
@@ -112,4 +118,67 @@ export const NoticesKind = reachPlugin.thing("notices", {
 		edit: { label: messages.message("tickEdit"), for: "people", gives: ["read", "setQuiet"], atLeast: editor },
 	},
 });
+
+/** The Pi's notifications: one, at Global, for every session's agents. */
+export const NoticesKind = NoticesKindV1.evolve((e) =>
+	e
+		.addMethod(
+			"tell",
+			Tell,
+			/** `by`: the way it went; empty while it waits. */
+			obj({ state: oneOf("waiting", "sent", "failed", "nowhere"), due: int(), by: str() }),
+		)
+		.changeTick("notify", { gives: ["say", "tell"] }),
+);
 export type NoticesId = IdOf<typeof NoticesKind>;
+
+/** The ways to the owner a person sets up; notifications on their devices are the one that needs none of this. */
+export const ProviderName = oneOf("texts", "hark");
+export type ProviderName = Static<typeof ProviderName>;
+/** What a session reads before a message that came in by each. */
+export const LABELS = { texts: "Text", hark: "Hark" } as const satisfies Record<ProviderName, string>;
+
+export const Channel = obj({
+	/** `null`: not set up yet. */
+	provider: nullable(ProviderName),
+	/** The owner's own numbers and addresses, by which their texts are known. */
+	from: arr(str()),
+	/** What is wrong with it now; empty: nothing. */
+	problem: str(),
+	/** When something last came in, and went out; 0: never. */
+	heard: int(),
+	sent: int(),
+});
+export type Channel = Static<typeof Channel>;
+
+/**
+ * A way to the owner, for the sessions at and below its place. One for texts lives in the session the texts are for.
+ * Only a person makes and sets one up: whose words come in by it count as theirs.
+ */
+export const ChannelKind = reachPlugin.thing("channel", {
+	version: 1,
+	make: { atLeast: editor, for: "people" },
+	input: obj({}),
+	state: { channel: Channel },
+	methods: {
+		/** `from`: for texts; `address`: Hark's secret one, kept in the vault. */
+		setUp: method(
+			obj({
+				provider: ProviderName,
+				from: opt(arr(str({ min: 3, max: 200 }), { min: 1, max: 5 })),
+				address: opt(str({ max: 500 })),
+			}),
+		),
+	},
+	ticks: {
+		read: { label: messages.message("tickChannelRead"), gives: ["channel"], atLeast: viewer },
+		edit: {
+			label: messages.message("tickChannelEdit"),
+			for: "people",
+			gives: ["read", "setUp"],
+			atLeast: editor,
+		},
+	},
+});
+export type ChannelId = IdOf<typeof ChannelKind>;
+export const ChannelId = str<ChannelId>();

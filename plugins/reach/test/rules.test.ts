@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ids } from "@earendil-works/pi-roam/v1/testing";
 import { type Notice, type Quiet, WORKER_PATH } from "../contract.ts";
-import { awakeAt, dueAt, triedAt } from "../rules.ts";
+import type { Line } from "../lines-store.ts";
+import { answerOf, isHook } from "../provider-hark.ts";
+import { outcomeOf } from "../provider-push.ts";
+import { isTheirs, type Texted } from "../provider-texts.ts";
+import { awakeAt, dueAt, orderOf, triedAt, worstOf } from "../rules.ts";
 import { WORKER_SCRIPT } from "../worker-script.ts";
 
 const LA = "America/Los_Angeles";
@@ -47,13 +51,15 @@ describe("a try", () => {
 		sent: null,
 	};
 	it("is enough with one device", () => {
-		assert.deepEqual(triedAt(notice, [410, 201], 5), { ...notice, state: "sent", sent: 5 });
+		assert.equal(outcomeOf([410, 201]), "sent");
+		assert.deepEqual(triedAt(notice, "sent", 5), { ...notice, state: "sent", sent: 5 });
 	});
-	it("is made again when the push service may take it later, and given up on in the end", () => {
+	it("is made again when it may go later, and given up on in the end", () => {
+		assert.equal(outcomeOf([400, 503]), "again");
 		let now: Notice = notice;
 		let tries = 0;
 		while (now.state === "waiting" && tries < 10) {
-			now = triedAt(now, [503], now.due);
+			now = triedAt(now, "again", now.due);
 			tries++;
 		}
 		assert.equal(now.state, "failed");
@@ -61,9 +67,59 @@ describe("a try", () => {
 		assert.ok(now.due > 2 * 3_600_000, "over hours");
 	});
 	it("is not made again after a refusal, or with no device", () => {
-		assert.equal(triedAt(notice, [400], 5).state, "failed");
-		assert.equal(triedAt(notice, [], 5).state, "nowhere");
+		assert.equal(triedAt(notice, outcomeOf([400]), 5).state, "failed");
+		assert.equal(triedAt(notice, outcomeOf([]), 5).state, "nowhere");
 	});
+});
+
+describe("a text", () => {
+	const line = { since: 1_000_000, channel: { from: ["+14155550123", "me@example.com"] } } as Line;
+	const text: Texted = {
+		id: 1,
+		guid: "g",
+		sender: "+1 (415) 555-0123",
+		is_from_me: false,
+		text: "hi",
+		created_at: new Date(2_000_000).toISOString(),
+	};
+	it("is taken from the owner's own number or address", () => {
+		assert.equal(isTheirs(text, line), true);
+		assert.equal(isTheirs({ ...text, sender: "Me@Example.com" }, line), true);
+	});
+	it("is not taken from anyone else, a group, the bot itself, or from before", () => {
+		for (const other of [
+			{ sender: "+14155550124" },
+			{ sender: "" },
+			{ is_group: true },
+			{ is_from_me: true },
+			{ created_at: new Date(900_000).toISOString() },
+		])
+			assert.equal(isTheirs({ ...text, ...other }, line), false, JSON.stringify(other));
+	});
+});
+
+describe("an answer on Hark", () => {
+	it("is what was pressed or written, and nothing when it ran out", () => {
+		assert.deepEqual(answerOf({ status: "pending" }), { over: false });
+		assert.deepEqual(answerOf({ status: "approved" }), { over: true, words: "Approved" });
+		assert.deepEqual(answerOf({ status: "replied", text: "Friday" }), { over: true, words: "Friday" });
+		for (const status of ["expired", "canceled", "new-one"]) assert.deepEqual(answerOf({ status }), { over: true });
+	});
+	it("is asked for at a service's own address only", () => {
+		assert.equal(isHook("https://sidetone.page/hooks/whk_abc-1"), true);
+		for (const other of [
+			"http://sidetone.page/hooks/whk_a",
+			"https://sidetone.page.evil.com/hooks/whk_a",
+			"https://sidetone.page/hooks/whk_a/../x",
+		])
+			assert.equal(isHook(other), false, other);
+	});
+});
+
+it("puts a question where it can be answered, and keeps the rest off Hark while it can", () => {
+	assert.deepEqual([orderOf("approve")[0], orderOf("none").at(-1)], ["hark", "hark"]);
+	assert.equal(worstOf(["nowhere", "refused", "again"]), "again");
+	assert.equal(worstOf([]), "nowhere");
 });
 
 it("serves a script that parses, under its own scope", () => {
