@@ -1,10 +1,10 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "ronsanzone.reach",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"title": "Reach",
-	"description": "Notifications on your phone and other devices, sent by your agents when you asked for them, with quiet hours.",
+	"description": "Your agents reach you, and you can answer: notifications, iMessage, and Hark on the lock screen, with quiet hours.",
 	"icon": "bolt",
 	"default": "off",
-	"requires": ["pi.harness", "pi.preferences"]
+	"requires": ["pi.harness", "pi.preferences", "pi.secrets", "pi.sessions"]
 }

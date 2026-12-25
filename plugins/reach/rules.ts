@@ -1,6 +1,7 @@
 /// <reference lib="esnext.temporal" />
 // When a notification goes out, pure.
-import type { Notice, Quiet } from "./contract.ts";
+import type { Ask, Notice, ProviderName, Quiet } from "./contract.ts";
+import type { Outcome } from "./provider.ts";
 
 const MINUTE = 60_000;
 /** How long after each failed try the next one is; after the last it is given up on. */
@@ -26,15 +27,22 @@ export const dueAt = (urgency: Notice["urgency"], now: number, quiet: Quiet): nu
 	urgency === "now" ? now : awakeAt(now, quiet);
 
 /**
- * `notice` after a try at `now`, by each device's answer from its push service (0: not reached). One device is enough;
- * a refusal that won't change is not tried again.
+ * The ways tried, first to last. A question goes where it can be answered; anything else stays off Hark, whose server
+ * keeps it, as long as another way is there.
  */
-export function triedAt(notice: Notice, statuses: readonly number[], now: number): Notice {
-	if (statuses.length === 0) return { ...notice, state: "nowhere" };
-	if (statuses.some((status) => status >= 200 && status < 300)) return { ...notice, state: "sent", sent: now };
-	const passing = statuses.some((status) => status === 0 || status === 429 || status >= 500);
+export const orderOf = (ask: Ask): readonly (ProviderName | "push")[] =>
+	ask === "none" ? ["texts", "push", "hark"] : ["hark", "texts", "push"];
+
+/** What came of a message that went out by none of the ways tried. */
+export const worstOf = (outcomes: readonly Outcome[]): Outcome =>
+	(["again", "refused"] as const).find((each) => outcomes.includes(each)) ?? "nowhere";
+
+/** `notice` after a try at `now`; a refusal that won't change is not tried again. */
+export function triedAt(notice: Notice, outcome: Outcome, now: number): Notice {
+	if (outcome === "nowhere") return { ...notice, state: "nowhere" };
+	if (outcome === "sent") return { ...notice, state: "sent", sent: now };
 	const wait = AGAIN[notice.tries];
-	return passing && wait !== undefined
+	return outcome === "again" && wait !== undefined
 		? { ...notice, tries: notice.tries + 1, due: now + wait }
 		: { ...notice, state: "failed" };
 }

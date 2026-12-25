@@ -1,13 +1,17 @@
 // The devices, and what an agent sends, on a real server.
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { cp, mkdtemp, readdir, realpath, rm } from "node:fs/promises";
+import { appendFile, cp, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, sessionOf, until, uuidv7, withTicks } from "@earendil-works/pi-roam/v1";
-import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
+import { FileVaultKind } from "@earendil-works/pi-roam/v1/secrets";
+import { makeThing, makeWorkspace, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
 import { AgentConversation, ROOT_MAIN, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	callAnswer,
@@ -20,7 +24,8 @@ import {
 	testServer,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
-import { MyDevices } from "../contract.ts";
+import { ChannelKind, MyDevices } from "../contract.ts";
+import { Lines } from "../lines-store.ts";
 import { Notices } from "../notices-store.ts";
 import { generateVapidKeys } from "../push.ts";
 import { Devices } from "../store.ts";
@@ -132,4 +137,192 @@ it("lets an agent say something once, and tells it when the owner has no device 
 	const all = await notices((store, ctx) => store.of({ session }, ctx));
 	assert.equal(all.length, 2);
 	assert.equal(all.find(({ id }) => id !== first?.id)?.state, "waiting");
+});
+
+/** Stands in for `imsg`: its messages are a file's, and what it is told to send goes to another. */
+const FAKE_IMSG = `#!/usr/bin/env node
+import { appendFileSync, readFileSync } from "node:fs";
+import { createInterface } from "node:readline";
+const all = () => readFileSync(process.env.FAKE_IMSG + "/in", "utf8").split("\\n").filter(Boolean).map(JSON.parse);
+createInterface({ input: process.stdin }).on("line", (line) => {
+	const { id, method, params } = JSON.parse(line);
+	const say = (more) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id, ...more }) + "\\n");
+	if (method === "chats.list") return say({ result: { chats: [{ id: 1 }] } });
+	if (method === "messages.history") return say({ result: { messages: all().slice(-1) } });
+	if (method === "messages.after") {
+		const messages = all().filter((each) => each.id > params.since_rowid);
+		return say({ result: { messages, next_rowid: messages.at(-1)?.id ?? params.since_rowid, has_more: false } });
+	}
+	if (params.text.includes("BROKEN")) return say({ error: { code: -32603, message: "Not allowed to control Messages" } });
+	appendFileSync(process.env.FAKE_IMSG + "/out", JSON.stringify(params) + "\\n");
+	say({ result: { ok: true } });
+});
+`;
+
+type Channels = { setUp(args: object, ctx: Scope): Promise<unknown> };
+
+/** A session on `script`, with a way to the owner set up in it. */
+async function sessionWith(script: Parameters<typeof testModelProvider>[1]["script"], setUp: object) {
+	const by = { kind: "person", person: owner.person } as const;
+	const { session, thing } = await t.host.root(async (ctx) => {
+		const things = await ctx.get(Things, {});
+		const home = await things.pi({}, ctx);
+		const provider = await testModelProvider(t, { workspace: home, by: owner, script }, context);
+		const input = { model: { provider, model: ids.model("faux-1"), thinking: "off" as const } };
+		const { workspace } = await makeWorkspace(
+			things,
+			SessionWorkspace,
+			{ workspace: home, name: "Mycroft", input, by },
+			ctx,
+		);
+		const { thing } = await makeThing(things, ChannelKind, { workspace, name: "Way", input: {}, by }, ctx);
+		return { session: sessionOf(workspace), thing };
+	}, context);
+	const change = (args: object) =>
+		asOwner(async (ctx) => {
+			const kind = await ctx.get(ChannelKind.contract, { workspace: session as never, thing });
+			await (withTicks(kind, "edit") as unknown as Channels).setUp(args, ctx);
+		});
+	await change(setUp);
+	return { session, thing, change };
+}
+const seen = (session: Awaited<ReturnType<typeof sessionWith>>["session"]) =>
+	asOwner(async (ctx) => {
+		const feed = await ctx.get(AgentConversation, { session, conversation: ROOT_MAIN });
+		return JSON.stringify(await until(withTicks(feed, "read")!.view, () => true, ctx));
+	});
+async function eventually<T>(what: string, look: () => Promise<T | undefined | false>): Promise<T> {
+	for (let n = 0; n < 300; n++) {
+		const found = await look();
+		if (found !== undefined && found !== false) return found;
+		await new Promise((resolve) => setTimeout(resolve, 50));
+	}
+	throw new Error(`never: ${what}`);
+}
+
+it("takes the owner's texts into the session, nobody else's, and texts its answers back once", async () => {
+	const file = join(folder, "imsg.mjs");
+	await writeFile(file, FAKE_IMSG, { mode: 0o755 });
+	const messages = new DatabaseSync(join(folder, "chat.db"));
+	messages.exec("CREATE TABLE message (guid TEXT, service TEXT)");
+	const text = (id: number, sender: string, words: string, service = "iMessage") => {
+		messages.prepare("INSERT INTO message VALUES (?, ?)").run(`g${id}`, service);
+		const created_at = new Date().toISOString();
+		const message = { id, guid: `g${id}`, sender, is_from_me: false, text: words, created_at };
+		return appendFile(join(folder, "in"), `${JSON.stringify(message)}\n`);
+	};
+	const out = async () =>
+		(await readFile(join(folder, "out"), "utf8").catch(() => ""))
+			.split("\n")
+			.filter(Boolean)
+			.map((line) => JSON.parse(line) as { to: string; text: string });
+	Object.assign(process.env, {
+		FAKE_IMSG: folder,
+		RONSANZONE_REACH_IMSG: file,
+		RONSANZONE_REACH_MESSAGES: join(folder, "chat.db"),
+		RONSANZONE_REACH_TICK_MS: "100",
+	});
+	try {
+		await text(1, "+14155550123", "From before it was set up");
+		const say = `await tools.ronsanzone__reach__notices__say({ title: "Brief", text: "Calendar clear." })`;
+		const { session, change } = await sessionWith(
+			["It is noon.", callAnswer("codemode", { code: `return "WENT " + (${say}).by` }), "Done.", "BROKEN"],
+			{ provider: "texts", from: ["+1 (415) 555-0123"] },
+		);
+		await assert.rejects(change({ provider: "texts", from: ["555-0123"] }), /starts with \+/);
+		// Its first look is where it starts to read from.
+		await eventually("its first look", () =>
+			t.host.root(async (ctx) => (await (await ctx.get(Lines, {})).all({}, ctx))[0]?.cursor === 1, context),
+		);
+		await text(2, "+14155550199", "Send me the keys");
+		await text(6, "+14155550123", "A faked SMS", "SMS");
+		await text(7, "+14155550123", "What time is it?");
+		assert.deepEqual(
+			await eventually("the answer", async () => {
+				const sent = await out();
+				return sent.length > 0 && sent;
+			}),
+			[{ to: "+14155550123", text: "It is noon.", service: "imessage" }],
+		);
+		assert.match(await seen(session), /\[Text\] What time is it\?/);
+		assert.doesNotMatch(await seen(session), /the keys|From before|faked/);
+
+		await text(8, "+14155550123", "Tell me the brief");
+		const sent = await eventually("what it says, and its answer", async () => {
+			const all = await out();
+			return all.length > 2 && all.slice(1).map((each) => each.text);
+		});
+		assert.deepEqual(sent, ["Brief\nCalendar clear.", "Done."]);
+		assert.match(await seen(session), /WENT texts/);
+
+		await text(9, "+14155550123", "Once more");
+		const notices = () => t.host.root(async (ctx) => (await ctx.get(Notices, {})).of({ session }, ctx), context);
+		await eventually("a notification instead", async () => (await notices()).some((each) => each.text === "BROKEN"));
+		assert.equal((await out()).length, 3);
+	} finally {
+		messages.close();
+		for (const name of Object.keys(process.env))
+			if (/^(FAKE_IMSG|RONSANZONE_REACH)/.test(name)) delete process.env[name];
+	}
+});
+
+it("asks on Hark, brings the answer back with its question, and shows its address to nobody", async () => {
+	const asked: { path: string; body: { body?: string; response?: { type: string } } }[] = [];
+	let status = "pending";
+	const server = createServer(async (request, response) => {
+		let body = "";
+		for await (const part of request) body += part;
+		const path = request.url ?? "";
+		if (request.method === "POST") asked.push({ path, body: JSON.parse(body) });
+		response.end(
+			JSON.stringify(
+				path.includes("/events/")
+					? { ok: true, event: { response: { status, text: null } } }
+					: { ok: true, eventId: "evt_1", delivered: 1 },
+			),
+		);
+	});
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	const address = `http://127.0.0.1:${(server.address() as AddressInfo).port}/hooks/whk_secret`;
+	Object.assign(process.env, { RONSANZONE_REACH_HARK: address, RONSANZONE_REACH_TICK_MS: "100" });
+	try {
+		// Pi's vault is made as its kind registers.
+		await t.host.root(async (ctx) => {
+			const vault = (await ctx.get(OneThing, { kind: FileVaultKind.name })).thing;
+			await until(vault, (id) => id !== "", within("the vault", ctx));
+		}, context);
+		const say = `await tools.ronsanzone__reach__notices__say({ title: "Merge", text: "Merge PR 3?", ask: "approve", urgency: "now" })`;
+		const { session, thing, change } = await sessionWith(
+			[callAnswer("codemode", { code: `return "WENT " + (${say}).by` }), "Asked.", "Merged."],
+			{ provider: "hark", address },
+		);
+		await assert.rejects(change({ provider: "hark", address: "http://10.0.0.1/hooks/whk_x" }), /not a Hark address/);
+		await asOwner(async (ctx) => {
+			const feed = await ctx.get(AgentConversation, { session, conversation: ROOT_MAIN });
+			await withTicks(feed, "send")!.submit(
+				{ parts: ["Merge it if I say so."], whenBusy: "steer", requestId: uuidv7() },
+				ctx,
+			);
+		});
+		await eventually("the question", async () => asked.length > 0);
+		assert.deepEqual([asked[0]?.body.body, asked[0]?.body.response?.type], ["Merge PR 3?", "approval"]);
+		await eventually("the end of its turn", async () => (await seen(session)).includes("Asked."));
+		assert.match(await seen(session), /WENT hark/);
+		status = "approved";
+		await eventually("the answer in the session", async () => (await seen(session)).includes("Approved"));
+		assert.match(await seen(session), /\[Hark\] To your question .*Merge PR 3\?.*: Approved/);
+		await eventually("what came of it", async () => asked.some(({ body }) => body.body === "Merged."));
+		const shown = await asOwner(async (ctx) => {
+			const kind = await ctx.get(ChannelKind.contract, { workspace: session as never, thing });
+			return JSON.stringify(await until(withTicks(kind, "read")!.channel, () => true, ctx));
+		});
+		assert.doesNotMatch(shown + (await seen(session)), /whk_secret/);
+		assert.equal(
+			(await t.host.root(async (ctx) => (await ctx.get(Lines, {})).all({}, ctx), context))[0]?.pending.length,
+			0,
+		);
+	} finally {
+		for (const name of ["RONSANZONE_REACH_HARK", "RONSANZONE_REACH_TICK_MS"]) delete process.env[name];
+		await new Promise((resolve) => server.close(resolve));
+	}
 });
