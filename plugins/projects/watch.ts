@@ -112,10 +112,10 @@ async function lookAt(thing: CoordinatorId, board: Plan, root: Root): Promise<vo
 	if (board.coordinator === null) return;
 	const store = await root.get(Coordinators, {});
 	const facts = await factsOf([board.coordinator, ...board.workers.map(({ session }) => session)], root);
-	for (const worker of board.workers) {
+	const lookAtWorker = async (worker: Plan["workers"][number], from: SessionId) => {
 		// Archived, or gone: nothing to say, and nothing reaches it until it is back.
 		const now = facts.get(worker.session);
-		if (now === undefined) continue;
+		if (now === undefined) return;
 		if (newsOf(worker.seen, now) !== undefined) {
 			const said = now.run === "idle" ? await lastAnswer(worker.session, root) : (now.reason ?? "");
 			await store.takeNews(
@@ -130,7 +130,13 @@ async function lookAt(thing: CoordinatorId, board: Plan, root: Root): Promise<vo
 			);
 		}
 		const goal = board.goals.find(({ id }) => id === worker.goal)?.title ?? null;
-		await deliver(thing, worker.session, board.coordinator, worker.outgoing, goal, root);
+		await deliver(thing, worker.session, from, worker.outgoing, goal, root);
+	};
+	for (const worker of board.workers) {
+		// One that can't be reached doesn't keep the others' news from the coordinator.
+		await lookAtWorker(worker, board.coordinator).catch((error: unknown) =>
+			console.error(`ronsanzone.projects: worker ${worker.session} waits for the next look`, error),
+		);
 	}
 	// A question the person answered or declined: the goal is the coordinator's again (Pi brings it their words).
 	for (const { id, state, request } of board.goals) {
@@ -184,6 +190,12 @@ export async function deliver(
 type Sent = Parameters<Awaited<ReturnType<typeof control>>["send"]>[0];
 const control = (session: SessionId, root: Root) => root.get(SessionControl, { session });
 
+/** The most characters a session takes for a `requestId`. */
+const ID_MAX = 200;
+/** What `id` is sent as: itself, or its hash when it is too long, as a tell's holds its whole message. */
+const requestIdOf = (id: string) =>
+	id.length <= ID_MAX ? id : `sha256:${createHash("sha256").update(id).digest("hex")}`;
+
 /** Sends a stored message under its id; `entry`: how the transcript draws it. */
 export async function send(
 	session: SessionId,
@@ -193,7 +205,7 @@ export async function send(
 	entry?: Sent["entry"],
 ): Promise<void> {
 	await (await control(session, root)).send(
-		{ text, author, requestId: id, whenBusy: "followUp", ...(entry === undefined ? {} : { entry }) },
+		{ text, author, requestId: requestIdOf(id), whenBusy: "followUp", ...(entry === undefined ? {} : { entry }) },
 		root,
 	);
 }

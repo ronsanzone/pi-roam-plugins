@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.1]
+
+### Fixed
+
+- A message to a worker of more than about 100 characters arrives, once. Before, it never did, and the coordinator heard
+  of no worker any more. Messages stuck that way are sent after the update.
+- A worker that can't be reached no longer keeps the others' news from the coordinator.
+
 ## [0.3.0]
 
 ### Added
