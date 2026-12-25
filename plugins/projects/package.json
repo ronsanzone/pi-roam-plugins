@@ -1,0 +1,30 @@
+{
+	"name": "@ronsanzone/pi-roam-plugin-projects",
+	"version": "0.2.0",
+	"description": "A long-lived coordinator session for a project: it starts worker sessions, and the server wakes it when one finishes, fails or is stopped.",
+	"type": "module",
+	"license": "MIT",
+	"homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/projects/",
+	"exports": {
+		"./contract": "./contract.ts"
+	},
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.11.0"
+	},
+	"devDependencies": {
+		"@earendil-works/pi-roam": "^1.11.0"
+	},
+	"roam": {
+		"owner": "ronsanzone",
+		"contributors": [],
+		"tags": [
+			"agents",
+			"coordinator",
+			"projects",
+			"workers"
+		]
+	}
+}

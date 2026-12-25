@@ -1,0 +1,156 @@
+import assert from "node:assert/strict";
+import { it } from "node:test";
+import { ownWords, workerBrief } from "../brief.ts";
+import { EMPTY, type Goal, type Plan, type Session, type Worker } from "../contract.ts";
+import { batched, boardOf, due, type Facts, newsOf, planOf, stalled, stateText, withNews } from "../rules.ts";
+
+const PACE = { gather: 5, gap: 60, stall: 100 };
+const IDLE: Facts = { run: "idle", busy: 0, answeredAt: 0, touchedAt: 1 };
+const worker = (name: string, more: Partial<Worker> = {}): Worker => ({
+	session: name as Session,
+	name,
+	call: name,
+	goal: null,
+	note: "",
+	startedAt: 0,
+	awaiting: true,
+	last: null,
+	unheard: false,
+	stopping: false,
+	seen: { answered: 0, ended: 0 },
+	outgoing: [],
+	...more,
+});
+const board = (...workers: Worker[]): Plan => ({ ...EMPTY, coordinator: "c" as Session, workers });
+const goal = (id: string, more: Partial<Goal> = {}): Goal => ({
+	id,
+	title: id,
+	done: "it works",
+	state: "active",
+	next: "split it",
+	ask: "",
+	request: "",
+	result: "",
+	createdAt: 0,
+	updatedAt: 0,
+	nudged: false,
+	...more,
+});
+/** A coordinator at rest since long ago. */
+const REST = { run: "idle", touchedAt: 0 } as const;
+
+it("takes an answer in once, and only when nothing works any more", () => {
+	const seen = { answered: 0, ended: 0 };
+	assert.equal(newsOf(seen, IDLE), undefined);
+	assert.equal(newsOf(seen, { ...IDLE, busy: 1, answeredAt: 9 }), undefined, "a subagent still works");
+	assert.deepEqual(newsOf(seen, { ...IDLE, answeredAt: 9 }), { kind: "finished", at: 9 });
+	const once = withNews(board(worker("a")), "a", { ...IDLE, answeredAt: 9 }, "Done", 100);
+	assert.equal(once.workers[0]?.awaiting, false);
+	assert.equal(withNews(once, "a", { ...IDLE, answeredAt: 9 }, "Done", 200), once, "the same answer again is no news");
+	assert.notEqual(withNews(once, "a", { ...IDLE, answeredAt: 10 }, "More", 200), once);
+});
+
+it("keeps the coordinator's own stop quiet, and tells a person's", () => {
+	const stop: Facts = { ...IDLE, run: "stopped", touchedAt: 5 };
+	const own = withNews(board(worker("a", { stopping: true })), "a", stop, "", 100);
+	assert.deepEqual([own.newsAt, own.workers[0]?.unheard, own.workers[0]?.awaiting], [null, false, false]);
+	assert.equal(withNews(board(worker("a")), "a", stop, "", 100).workers[0]?.unheard, true);
+});
+
+it("waits for the turn, the gathering and the gap; a failure breaks the gap", () => {
+	const done = { ...withNews(board(worker("a")), "a", { ...IDLE, answeredAt: 9 }, "Done", 100), batchedAt: 90 };
+	assert.equal(due(done, REST, 104, PACE), false, "gathers");
+	assert.equal(due(done, REST, 110, PACE), false, "keeps the gap");
+	assert.equal(due(done, REST, 150, PACE), true);
+	assert.equal(due(done, { ...REST, run: "busy" }, 150, PACE), false);
+	assert.equal(due(done, { ...REST, run: "stopped" }, 150, PACE), false);
+	const failed = {
+		...withNews(board(worker("a")), "a", { ...IDLE, run: "failed", touchedAt: 9 }, "x", 100),
+		batchedAt: 90,
+	};
+	assert.equal(due(failed, REST, 110, PACE), true);
+});
+
+it("is one bounded message however many workers there are, failures first", () => {
+	const many = Array.from({ length: 50 }, (_, n) =>
+		worker(`w${n}`, {
+			awaiting: false,
+			unheard: true,
+			last: { kind: n === 49 ? "failed" : "finished", at: n, said: 'He said "hi"\n'.repeat(500) },
+		}),
+	);
+	const next = batched({ ...board(...many), newsAt: 1 }, "b", 100);
+	const text = next.batch?.text ?? "";
+	assert.ok(text.length < 5_000, String(text.length));
+	assert.match(text, /^- failed · "w49"/m);
+	assert.match(text, /and 42 more/);
+	assert.equal(text.split("\n").length, 11, "a worker's line breaks stay in its line");
+	assert.deepEqual([next.batch?.wake.items.length, next.batch?.wake.more], [8, 42]);
+	assert.ok(next.workers.every(({ unheard }) => !unheard));
+});
+
+it("says a worker's goal and the saved next step with its news", () => {
+	const plan = { ...board(worker("a", { goal: "themes" })), goals: [goal("themes")] };
+	const next = batched(withNews(plan, "a", { ...IDLE, answeredAt: 9 }, "Slice works", 100), "b", 200, PACE);
+	assert.match(next.batch?.text ?? "", /goal themes, done means "it works", your next step was "split it"/);
+});
+
+it("reminds once of a goal nothing moves on, and again only after something moved", () => {
+	const plan = { ...board(), goals: [goal("themes"), goal("asked", { state: "waiting" })] };
+	assert.equal(due(plan, REST, 99, PACE), false, "not yet");
+	assert.equal(due(plan, { ...REST, touchedAt: 50 }, 120, PACE), false, "the coordinator just spoke");
+	assert.equal(due(plan, REST, 120, PACE), true);
+	const reminded = batched(plan, "b", 120, PACE);
+	assert.match(reminded.batch?.text ?? "", /Nothing moves on this goal/);
+	assert.deepEqual(
+		reminded.batch?.wake.stalled.map(({ id }) => id),
+		["themes"],
+	);
+	assert.equal(due({ ...reminded, batch: null }, REST, 10_000, PACE), false, "once");
+
+	const busy = { ...plan, workers: [worker("a", { goal: "themes" })] };
+	assert.deepEqual(stalled(busy, 1_000, PACE), []);
+	assert.deepEqual(stalled({ ...plan, workers: [worker("a")] }, 1_000, PACE), [], "one on no goal may be on it");
+	const after = withNews(
+		{ ...busy, goals: [goal("themes", { nudged: true })] },
+		"a",
+		{ ...IDLE, answeredAt: 9 },
+		"x",
+		500,
+	);
+	assert.equal(after.goals[0]?.nudged, false, "its news makes it count anew");
+});
+
+it("shows the coordinator what each idle worker knows, and no passing notes", () => {
+	const plan = {
+		...board(
+			worker("Researcher", {
+				awaiting: false,
+				last: { kind: "finished", at: 1, said: "Tokens can be overridden." },
+			}),
+			worker("Builder", { goal: "themes", note: "Mapping palettes" }),
+		),
+		goals: [goal("themes")],
+	};
+	const text = stateText(plan);
+	assert.match(text, /themes · "themes" · done means "it works" · next: "split it"/);
+	assert.match(text, /Working \(1 of 4\):\n- "Builder" \(Builder\) · goal themes/);
+	assert.match(text, /"Researcher" \(Researcher\) · finished · reported "Tokens can be overridden\."/);
+	assert.doesNotMatch(text, /Mapping palettes/);
+});
+
+it("takes a board of the first version over, and shows it to its holders", () => {
+	const old = boardOf(board(worker("a", { awaiting: false, last: { kind: "finished", at: 7, said: "Done" } })));
+	const plan = planOf({ ...old, batch: { id: "b", text: "news" } });
+	assert.deepEqual(plan.goals, []);
+	assert.equal(plan.workers[0]?.last?.said, "Done");
+	assert.equal(plan.batch?.id, "b");
+	assert.deepEqual(boardOf(plan), { ...old, batch: { id: "b", text: "news" } });
+});
+
+it("shows a person the coordinator's words of a brief, not what every worker is told", () => {
+	const text = workerBrief("Mapper", "Map the palettes.\n\nOne file each.", "Themes for Pi", goal("themes"));
+	assert.match(text, /You are the worker "Mapper"/);
+	assert.equal(ownWords(text), "Map the palettes.\n\nOne file each.");
+	assert.equal(ownWords("A message of its own"), "A message of its own");
+});

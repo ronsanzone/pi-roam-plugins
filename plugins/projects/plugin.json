@@ -1,0 +1,10 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "ronsanzone.projects",
+	"version": "0.2.0",
+	"title": "Project coordinator",
+	"description": "A long-lived coordinator session for a project: it starts worker sessions, and the server wakes it when one finishes, fails or is stopped.",
+	"icon": "group",
+	"default": "off",
+	"requires": ["pi.coding", "pi.harness", "pi.prompt", "pi.sessions"]
+}

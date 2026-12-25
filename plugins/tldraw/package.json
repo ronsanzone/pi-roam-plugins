@@ -1,0 +1,30 @@
+{
+	"name": "@ronsanzone/pi-roam-plugin-tldraw",
+	"version": "0.1.0",
+	"description": "Live tldraw office boards in Pi: open a .tldraw file in a pane beside a session, and let the session's agents read, draw on and screenshot it through the tldraw office desktop app on this Mac.",
+	"type": "module",
+	"license": "MIT",
+	"homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/tldraw/",
+	"exports": {
+		"./contract": "./contract.ts"
+	},
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.11.0"
+	},
+	"devDependencies": {
+		"@earendil-works/pi-roam": "^1.11.0"
+	},
+	"roam": {
+		"owner": "ronsanzone",
+		"contributors": [],
+		"tags": [
+			"canvas",
+			"diagrams",
+			"tldraw",
+			"whiteboard"
+		]
+	}
+}

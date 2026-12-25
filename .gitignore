@@ -1,0 +1,9 @@
+node_modules/
+docs/
+.DS_Store
+*.tsbuildinfo
+
+core
+core.*
+
+.drawio-dev/

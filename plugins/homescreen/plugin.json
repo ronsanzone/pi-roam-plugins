@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "ronsanzone.homescreen",
+	"version": "0.1.0",
+	"title": "Home screen sign-in",
+	"description": "A box on the signed-out page to paste a sign-in link into, for home screen apps, which have no address bar.",
+	"icon": "key",
+	"default": "off"
+}

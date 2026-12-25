@@ -1,0 +1,154 @@
+// The coordinator's parts on page stand-ins: what shows in its session alone, and what the presses call.
+import assert from "node:assert/strict";
+import { afterEach, it } from "node:test";
+import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { ids } from "@earendil-works/pi-roam/v1/testing";
+import { type PageStandIns, pageStandIns, standIn, standInValue } from "@earendil-works/pi-roam/v1/testing/page";
+import type { ReactElement } from "react";
+import { CoordinatorKind, EMPTY, type Plan, type Session } from "../contract.ts";
+import { OverviewView } from "../overview.tsx";
+import { boardOf } from "../rules.ts";
+import { StatusLine } from "../status.tsx";
+import { usePlan } from "../use-plan.ts";
+import web from "../web.tsx";
+
+const pi = ids.workspace("pi");
+const thing = ids.thing("c1", CoordinatorKind);
+const LEAD = "s-lead" as Session;
+
+let page: PageStandIns;
+afterEach(() => page.close(context));
+
+const PLAN: Plan = {
+	...EMPTY,
+	coordinator: LEAD,
+	goals: [
+		{
+			id: "themes",
+			title: "Pi has themes",
+			done: "You can switch",
+			state: "active",
+			next: "Split it",
+			ask: "",
+			request: "",
+			result: "",
+			createdAt: 1,
+			updatedAt: 1,
+			nudged: false,
+		},
+	],
+	workers: [
+		{
+			session: "s-one" as Session,
+			name: "Palettes",
+			call: "1",
+			goal: "themes",
+			awaiting: true,
+			note: "Mapping palette 17",
+			startedAt: 1,
+			last: null,
+			unheard: false,
+			stopping: false,
+			seen: { answered: 0, ended: 0 },
+			outgoing: [],
+		},
+	],
+	offers: [
+		{ id: "o1", title: "Shortcuts", why: "Small", state: "offered" },
+		{ id: "o2", title: "Density", why: "Asked", state: "offered" },
+	],
+};
+
+async function shown(plan: Plan, body: ReactElement) {
+	const calls: string[] = [];
+	const value = standInValue<Plan>(plan);
+	page = await pageStandIns(
+		{
+			tree: {
+				workspace: pi,
+				kind: ids.kind("pi.things.pi"),
+				name: "Root",
+				things: [{ thing, kind: CoordinatorKind.name, name: "Coordinator", ticks: ["edit", "steer", "read"] }],
+				children: ["s-lead", "s-other"].map((id) => ({
+					workspace: ids.workspace(id),
+					kind: SessionWorkspace.name,
+					name: id,
+				})),
+			},
+			serve: [
+				standIn(CoordinatorKind, ({ self }) => ({
+					board: () => self.derive([value.watch(self)], ([now]) => boardOf(now)),
+					plan: () => value.watch(self),
+					start: async () => ({ session: LEAD }),
+					begin: async () => ({ session: LEAD }),
+					tell: async () => null,
+					report: async () => ({ state: "idle" as const, text: "" }),
+					stop: async () => ({ stopped: false }),
+					setLimit: async () => null,
+					saveGoal: async () => null,
+					offer: async () => ({ ids: [] }),
+					note: async () => null,
+					setAim: async ({ aim }) => {
+						calls.push(`aim ${aim}`);
+						value.set({ ...value.value, aim });
+						return null;
+					},
+					takeOffers: async ({ ids: taken }) => {
+						calls.push(`start ${taken.join()}`);
+						return null;
+					},
+					dismissOffers: async ({ ids: gone }) => {
+						calls.push(`dismiss ${gone.join()}`);
+						return null;
+					},
+				})),
+			],
+			builtIns: ["things", "transcript", "mentions", "preferences"],
+			facets: [{ name: "ronsanzone.projects", facet: web }],
+			address: `/w/${pi}/t/${thing}`,
+		},
+		context,
+	);
+	page.render(body);
+	return calls;
+}
+
+function Overview() {
+	const planned = usePlan(LEAD);
+	return planned === undefined ? null : <OverviewView planned={planned} />;
+}
+
+it("says what moves in the coordinator's session alone", async () => {
+	await shown(
+		PLAN,
+		<>
+			<StatusLine session={LEAD} />
+			<StatusLine session={"s-other" as Session} />
+		</>,
+	);
+	assert.equal((await page.screen.findAllByRole("button", { name: "1 working" })).length, 1);
+	assert.deepEqual(page.errors, []);
+});
+
+it("shows goals over their workers, and starts and dismisses what is offered", async () => {
+	const calls = await shown(PLAN, <Overview />);
+	await page.screen.findByText("Next: Split it");
+	await page.screen.findByText("Mapping palette 17");
+	await page.screen.findByRole("button", { name: "Palettes, Working" });
+	await page.user.click(await page.screen.findByRole("button", { name: "Start: Shortcuts" }));
+	await page.user.click(await page.screen.findByRole("button", { name: "Dismiss: Density" }));
+	await page.user.click(await page.screen.findByRole("button", { name: "Start both" }));
+	assert.deepEqual(calls, ["start o1", "dismiss o2", "start o1,o2"]);
+	assert.deepEqual(page.errors, []);
+});
+
+it("takes the project's goal in a new coordinator's Overview", async () => {
+	const calls = await shown({ ...EMPTY, coordinator: LEAD }, <Overview />);
+	await page.screen.findByText("Nothing started yet");
+	await page.user.type(await page.screen.findByRole("textbox", { name: "Goal" }), "Make Pi themeable");
+	await page.user.click(await page.screen.findByRole("button", { name: "Save" }));
+	await page.screen.findByRole("button", { name: /^Make Pi themeable/ });
+	assert.deepEqual(calls, ["aim Make Pi themeable"]);
+	assert.deepEqual(page.errors, []);
+});

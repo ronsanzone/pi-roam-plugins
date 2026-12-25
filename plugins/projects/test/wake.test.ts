@@ -1,0 +1,506 @@
+// The wake-up on a real server with real session workers and scripted models.
+import assert from "node:assert/strict";
+import { access, cp, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import {
+	BACKGROUND_CONTEXT as context,
+	type JsonValue,
+	Request,
+	type RequestId,
+	type SessionId,
+	sessionOf,
+	until,
+	uuidv7,
+	type WorkspaceId,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
+import { Project } from "@earendil-works/pi-roam/v1/coding";
+import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
+import { AgentConversation, ROOT_MAIN, SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import {
+	callAnswer,
+	ids,
+	owner as machineOwner,
+	type PagePerson,
+	TEST_MODEL_PROVIDER,
+	type TestServer,
+	testModelProvider,
+	testServer,
+	within,
+} from "@earendil-works/pi-roam/v1/testing";
+import { type Plan as Board, type CoordinatorId, CoordinatorKind, type Wake } from "../contract.ts";
+import { projectsPlugin } from "../plugin.ts";
+import { Coordinators } from "../store.ts";
+import { Coordinators as CoordinatorsV1 } from "./fixtures/v0.1.0/store.ts";
+
+const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const NEWS = "Worker news (";
+
+process.env.LOCAL_PROJECTS_TICK_MS = "100";
+process.env.LOCAL_PROJECTS_GATHER_MS = "300";
+process.env.LOCAL_PROJECTS_GAP_MS = "300";
+process.env.LOCAL_PROJECTS_STALL_MS = "2000";
+
+let t: TestServer;
+let folder: string;
+let owner: PagePerson;
+let home: WorkspaceId;
+let thing: CoordinatorId;
+/** The server runs version 0.1.0. */
+let first = false;
+
+type Scope = Parameters<Parameters<TestServer["host"]["root"]>[0]>[0];
+const server = <T>(fn: (ctx: Scope) => Promise<T>) => t.host.root(fn, context);
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** A server with the plugin as `from` has it, and an empty project. */
+async function serve(from: string): Promise<void> {
+	folder = await realpath(await mkdtemp(join(tmpdir(), "projects-")));
+	// A copy without node_modules: the Pi Roam in there holds plugins of its own, and none may lie inside another.
+	await install(from);
+	t = await testServer({ plugins: [join(folder, "plugin"), TEST_MODEL_PROVIDER] }, context);
+	owner = await machineOwner(t, context);
+	home = await server(async (ctx) => {
+		const things = await ctx.get(Things, {});
+		const by = { kind: "person", person: owner.person } as const;
+		const input = { folder: ids.folder(folder) };
+		return (
+			await makeWorkspace(things, Project, { workspace: await things.pi({}, ctx), name: "repo", input, by }, ctx)
+		).workspace;
+	});
+}
+beforeEach(() => serve(ROOT));
+afterEach(async () => {
+	await t?.close(context);
+	await rm(folder, { recursive: true, force: true });
+});
+
+/** Puts the plugin's files from `from` where the test's server loads them. */
+async function install(from: string): Promise<void> {
+	for (const name of await readdir(join(folder, "plugin")).catch(() => [])) await rm(join(folder, "plugin", name));
+	for (const name of await readdir(from)) {
+		if (/\.(tsx?|json)$/.test(name)) await cp(join(from, name), join(folder, "plugin", name));
+	}
+}
+
+/** A model that says `script`, an answer a request. */
+async function model(...script: string[]): Promise<ModelChoice> {
+	const provider = await testModelProvider(t, { workspace: home, by: owner, script }, context);
+	return { provider, model: ids.model("faux-1"), thinking: "off" };
+}
+const calls = (...tools: readonly (readonly [string, JsonValue])[]) =>
+	callAnswer("codemode", {
+		code: `const out = []; for (const [tool, args] of ${JSON.stringify(tools)}) { try { out.push(await tools["ronsanzone__projects__coordinator__" + tool](args)); } catch (e) { out.push("REFUSED " + e.message); } } return JSON.stringify(out);`,
+	});
+/** A model's turn that ends only once `file` is there. */
+const waits = (file: string) =>
+	callAnswer("codemode", {
+		code: `return await tools.bash({ command: "touch ${folder}/${file}.began; while [ ! -e ${folder}/${file} ]; do sleep 0.1; done" })`,
+	});
+const began = async (file: string) => {
+	while (
+		!(await access(join(folder, `${file}.began`)).then(
+			() => true,
+			() => false,
+		))
+	)
+		await pause(50);
+};
+const go = (file: string) => writeFile(join(folder, file), "");
+
+/** The project's coordinator, on `choice`; its session. */
+async function coordinator(choice: ModelChoice, limit = 4): Promise<SessionId> {
+	thing = await server(async (ctx) => {
+		const by = { kind: "person", person: owner.person } as const;
+		const input = { model: choice, limit };
+		return (
+			await makeThing(
+				await ctx.get(Things, {}),
+				CoordinatorKind,
+				{ workspace: home, name: "Coordinator", input, by },
+				ctx,
+			)
+		).thing;
+	});
+	return (await boardWhen(({ coordinator }) => coordinator !== null)).coordinator!;
+}
+const board = (): Promise<Board> =>
+	server(async (ctx) => {
+		const store = first ? await ctx.get(CoordinatorsV1, {}) : await ctx.get(Coordinators, {});
+		return (await store.read({ thing }, ctx))!.board as Board;
+	});
+async function boardWhen(is: (board: Board) => boolean): Promise<Board> {
+	for (let n = 0; n < 400; n++) {
+		const now = await board();
+		if (is(now)) return now;
+		await pause(50);
+	}
+	throw new Error(`the board never came to it: ${JSON.stringify(await board())}`);
+}
+
+const asOwner = async <T>(fn: (ctx: Scope) => Promise<T>): Promise<T> =>
+	(await t.client(owner, context)).root(fn as never, context) as Promise<T>;
+const conversation = (session: SessionId, ctx: Scope) =>
+	ctx.get(AgentConversation, { session, conversation: ROOT_MAIN });
+const say = (session: SessionId, text: string) =>
+	asOwner(async (ctx) => {
+		await withTicks(await conversation(session, ctx), "send")!.submit(
+			{ parts: [text], whenBusy: "steer", requestId: uuidv7() },
+			ctx,
+		);
+	});
+const heard = (session: SessionId, text: string) =>
+	asOwner(async (ctx) => {
+		const feed = withTicks(await conversation(session, ctx), "read")!;
+		await until(feed.view, (view) => JSON.stringify(view).includes(text), within(`"${text}"`, ctx));
+	});
+/** The entries of `session` that hold `text`. */
+const entriesWith = (session: SessionId, text: string) =>
+	asOwner(async (ctx) => {
+		const { items } = await withTicks(await conversation(session, ctx), "read")!.entries(
+			{ limit: 100, order: "ascending" },
+			ctx,
+		);
+		return (items as unknown[]).map((entry) => JSON.stringify(entry)).filter((entry) => entry.includes(text));
+	});
+/** That `session` got `count` batches, also a good while later. */
+async function batches(session: SessionId, count: number): Promise<void> {
+	for (let n = 0; n < 200 && (await entriesWith(session, NEWS)).length < count; n++) await pause(50);
+	await pause(1_500);
+	assert.equal((await entriesWith(session, NEWS)).length, count);
+}
+
+it("wakes the coordinator once with a worker's report, also after a restart", async () => {
+	const worker = await model("The login works again.");
+	const lead = await coordinator(
+		await model(
+			calls(["start", { name: "Fix the login", brief: "Login is broken.", model: worker }]),
+			"Handed out.",
+			"The login is fixed.",
+			"Woken once too often.",
+		),
+	);
+	await say(lead, "Fix the login");
+	await heard(lead, "The login is fixed.");
+	await batches(lead, 1);
+	const [news] = await entriesWith(lead, NEWS);
+	assert.match(news!, /finished · .*Fix the login.*The login works again\./);
+	const now = await board();
+	assert.deepEqual(
+		now.workers.map(({ name, awaiting, unheard, outgoing }) => ({ name, awaiting, unheard, outgoing })),
+		[{ name: "Fix the login", awaiting: false, unheard: false, outgoing: [] }],
+	);
+	assert.equal((await entriesWith(now.workers[0]!.session, "Login is broken.")).length, 1, "one brief");
+
+	t = await t.restart(context);
+	await batches(lead, 1);
+	assert.equal((await entriesWith(lead, "Woken once too often.")).length, 0);
+});
+
+it("tells of a worker that finishes only after a restart, once", async () => {
+	const worker = await model(waits("go"), "Done after the restart.", "Done after the restart.");
+	const lead = await coordinator(
+		await model(
+			calls(["start", { name: "Slow", brief: "Take your time.", model: worker }]),
+			"Handed out.",
+			"Heard it.",
+		),
+	);
+	await say(lead, "Go");
+	await began("go");
+	await heard(lead, "Handed out.");
+	t = await t.restart(context);
+	await go("go");
+	await batches(lead, 1);
+	assert.match((await entriesWith(lead, NEWS))[0]!, /Slow/);
+});
+
+it("sends a batch again after a crash between the send and its record, and the session takes it once", async () => {
+	const lead = await coordinator(await model("Heard.", "Woken once too often."));
+	const wake: Wake = { items: [], more: 0, stalled: [] };
+	const batch = { id: "crash-1", text: `${NEWS}1). As it was sent before the crash.`, wake };
+	const author = { kind: "plugin", plugin: projectsPlugin.name, name: "Worker news" } as const;
+	// Sent, and the server gone before it wrote that down.
+	await server(async (ctx) =>
+		(await ctx.get(SessionControl, { session: lead })).send(
+			{ text: batch.text, author, requestId: batch.id, whenBusy: "followUp" },
+			ctx,
+		),
+	);
+	await heard(lead, "Heard.");
+	const store = async (ctx: Scope) => ctx.get(Coordinators, {});
+	const kept = await board();
+	await server(async (ctx) => {
+		await (await store(ctx)).clear({ thing }, ctx);
+		await (await store(ctx)).put({ thing, workspace: home, board: { ...kept, batch } }, ctx);
+	});
+	t = await t.restart(context);
+	await boardWhen((now) => now.batch === null);
+	await batches(lead, 1);
+	assert.equal((await entriesWith(lead, "Woken once too often.")).length, 0);
+});
+
+it("never comes into a turn: two workers' news waits for its end, in one batch", async () => {
+	const one = await model("One is done.");
+	const two = await model("Two is done.");
+	const lead = await coordinator(
+		await model(
+			calls(["start", { name: "One", brief: "1", model: one }], ["start", { name: "Two", brief: "2", model: two }]),
+			waits("typing"),
+			"Answered the person.",
+			"Heard both.",
+		),
+	);
+	// It is still in the turn that started them when the workers finish.
+	await say(lead, "Go");
+	await began("typing");
+	await boardWhen(({ workers }) => workers.length === 2 && workers.every(({ awaiting }) => !awaiting));
+	await pause(1_000);
+	const during = await entriesWith(lead, NEWS);
+	await go("typing");
+	await heard(lead, "Answered the person.");
+	assert.equal(during.length, 0, "nothing in the turn");
+	await batches(lead, 1);
+	const [news] = await entriesWith(lead, NEWS);
+	assert.match(news!, /One is done\./);
+	assert.match(news!, /Two is done\./);
+});
+
+it("tells of a failed worker once", async () => {
+	const broken = await model(`${callAnswer("codemode", {}).replace(/ .*$/s, "")} nonsense`);
+	const lead = await coordinator(
+		await model(calls(["start", { name: "Broken", brief: "Break.", model: broken }]), "Handed out.", "Saw it."),
+	);
+	await say(lead, "Go");
+	await batches(lead, 1);
+	assert.match((await entriesWith(lead, NEWS))[0]!, /failed · .*Broken/);
+});
+
+it("wakes again for the answer to a follow-up", async () => {
+	const worker = await model("First answer.", "Second answer.");
+	const lead = await coordinator(
+		await model(
+			calls(["start", { name: "Asked twice", brief: "Go.", model: worker }]),
+			"Handed out.",
+			callAnswer("codemode", {
+				code: `const { workers } = await tools.ronsanzone__projects__coordinator__list({}); await tools.ronsanzone__projects__coordinator__tell({ session: workers[0].session, message: "And the logout?" }); return JSON.stringify(await tools.ronsanzone__projects__coordinator__report({ session: workers[0].session }));`,
+			}),
+			"Asked on.",
+			"All done.",
+		),
+	);
+	await say(lead, "Go");
+	await batches(lead, 2);
+	assert.match((await entriesWith(lead, NEWS))[1]!, /Second answer\./);
+	const [worked] = (await board()).workers;
+	assert.equal((await entriesWith(worked!.session, "And the logout?")).length, 1);
+});
+
+it("holds the limit, and takes no other session's word", async () => {
+	const slow = await model(waits("go"), "Done.");
+	const start = (name: string) => ["start", { name, brief: name, model: slow }] as const;
+	const lead = await coordinator(
+		await model(callAnswer("codemode", { code: twoAtOnce(start("A")[1], start("B")[1]) }), "Handed out.", "Heard."),
+		1,
+	);
+	await say(lead, "Go");
+	await heard(lead, "Handed out.");
+	assert.equal((await board()).workers.length, 1);
+	assert.ok((await entriesWith(lead, "1 workers are at work, the limit")).length > 0);
+
+	const other = await server(async (ctx) => {
+		const by = { kind: "person", person: owner.person } as const;
+		const input = { model: await model(calls(start("C")), "Tried.") };
+		const made = await makeWorkspace(
+			await ctx.get(Things, {}),
+			SessionWorkspace,
+			{ workspace: home, name: "Other", input, by },
+			ctx,
+		);
+		return sessionOf(made.workspace);
+	});
+	await say(other, "Go");
+	await heard(other, "Tried.");
+	assert.ok((await entriesWith(other, "REFUSED")).length > 0);
+	assert.equal((await board()).workers.length, 1);
+	await go("go");
+	await batches(lead, 1);
+});
+
+it("stays quiet once a person stopped the coordinator, until they write to it again", async () => {
+	const worker = await model("Finished meanwhile.");
+	const lead = await coordinator(
+		await model(calls(["start", { name: "Quick", brief: "Go.", model: worker }]), waits("never"), "Back.", "Heard."),
+	);
+	await say(lead, "Go");
+	await began("never");
+	await asOwner(async (ctx) => withTicks(await conversation(lead, ctx), "stop")!.abort(ctx));
+	await boardWhen(({ workers }) => workers[0]?.unheard === true);
+	await batches(lead, 0);
+	await say(lead, "Go on");
+	await batches(lead, 1);
+});
+
+it("keeps a goal through its workers, reminds once, and refuses to close what still works", async () => {
+	const worker = await model("The slice works.");
+	const lead = await coordinator(
+		await model(
+			calls(
+				["start", { name: "Slice", brief: "Go.", goal: "themes", model: worker }],
+				[
+					"goal",
+					{ id: "themes", title: "Themes switch", done: "A person can switch themes", next: "Split the palettes" },
+				],
+				["start", { name: "Slice", brief: "Go.", goal: "themes", model: worker }],
+				["goal", { id: "themes", state: "done", result: "They switch" }],
+				["goal", { id: "themes", state: "waiting" }],
+			),
+			"Handed out.",
+			"Heard it.",
+			"Reminded.",
+			"Woken once too often.",
+		),
+	);
+	await say(lead, "Themes please");
+	await heard(lead, "Handed out.");
+	for (const why of ["no goal themes: make it", "still works on themes", "waiting needs ask"])
+		assert.ok((await entriesWith(lead, why)).length > 0, why);
+	await batches(lead, 1);
+	assert.match((await entriesWith(lead, NEWS))[0]!, /done means .*A person can switch themes.*Split the palettes/);
+	await heard(lead, "Reminded.");
+	await pause(3_000);
+	assert.equal((await entriesWith(lead, "Nothing moves on this goal")).length, 1, "one reminder");
+	assert.equal((await entriesWith(lead, "Woken once too often.")).length, 0);
+	assert.ok((await entriesWith(lead, "The project as the server has it now")).length > 0, "it sees the state");
+	const [worked] = (await board()).workers;
+	assert.match((await entriesWith(worked!.session, "Done means: A person can switch themes"))[0]!, /Themes switch/);
+	assert.equal((await entriesWith(worked!.session, "The project as the server has it now")).length, 0);
+});
+
+it("asks the person with a question card, and takes the goal back once they answered", async () => {
+	const lead = await coordinator(
+		await model(
+			calls([
+				"goal",
+				{
+					id: "mint",
+					title: "A mint theme",
+					done: "It is picked",
+					state: "waiting",
+					ask: "Mint or Everforest?",
+					choices: ["Mint", "Everforest"],
+				},
+			]),
+			"Asked.",
+			"Mint it is.",
+		),
+	);
+	await say(lead, "Go");
+	await heard(lead, "Asked.");
+	const { request, state } = (await board()).goals[0]!;
+	assert.equal(state, "waiting");
+	await asOwner(async (ctx) =>
+		(await ctx.get(Request, { request: request as RequestId })).answer!({ answer: { text: "Mint" } }, ctx),
+	);
+	await heard(lead, "Mint it is.");
+	const goal = (await boardWhen(({ goals }) => goals[0]?.state === "active")).goals[0]!;
+	assert.deepEqual([goal.ask, goal.request], ["", ""]);
+});
+
+it("starts what a person pressed, as their words, and remembers what they dismissed", async () => {
+	const lead = await coordinator(
+		await model(
+			calls([
+				"offer",
+				{
+					offers: [
+						{ title: "Session shortcuts", why: "Small and useful" },
+						{ title: "Density", why: "Asked twice" },
+					],
+				},
+			]),
+			"Offered.",
+			"Starting.",
+		),
+	);
+	await say(lead, "Go");
+	await heard(lead, "Offered.");
+	const [first, second] = (await board()).offers;
+	const press = (fn: (kind: Steer, ctx: Scope) => Promise<unknown>) =>
+		asOwner(async (ctx) =>
+			fn(withTicks(await ctx.get(CoordinatorKind.contract, { workspace: home, thing }), "steer")!, ctx),
+		);
+	await press((kind, ctx) => kind.dismissOffers({ ids: [second!.id] }, ctx));
+	await press((kind, ctx) => kind.takeOffers({ ids: [first!.id, second!.id] }, ctx));
+	await heard(lead, "Starting.");
+	const [said] = await entriesWith(lead, "Start what you suggested");
+	assert.match(said!, /"kind":"person"/);
+	assert.doesNotMatch(said!, /Density/);
+	assert.deepEqual(
+		(await board()).offers.map(({ state }) => state),
+		["started", "dismissed"],
+	);
+});
+
+it("shows a worker's note until it reports, and takes one from nobody else", async () => {
+	const worker = await model(calls(["note", { text: "Mapping the palettes" }]), waits("go"), "Done.");
+	const lead = await coordinator(
+		await model(
+			calls(["start", { name: "Mapper", brief: "Map.", model: worker }], ["note", { text: "Not a worker" }]),
+			"Handed out.",
+			"Heard.",
+		),
+	);
+	await say(lead, "Go");
+	await boardWhen(({ workers }) => workers[0]?.note === "Mapping the palettes");
+	await heard(lead, "Handed out.");
+	assert.equal((await entriesWith(lead, "Only a worker of this project")).length > 0, true);
+	await go("go");
+	await boardWhen(({ workers }) => workers[0]?.awaiting === false && workers[0].note === "");
+});
+
+it("takes over a coordinator of version 0.1.0 with its workers, and gives it today's rules", async () => {
+	await t.close(context);
+	await rm(folder, { recursive: true, force: true });
+	await serve(join(ROOT, "test/fixtures/v0.1.0"));
+	first = true;
+	const worker = await model(waits("go"), "Built it.");
+	const lead = await coordinator(
+		await model(
+			calls(["start", { name: "Builder", brief: "Build.", model: worker }]),
+			"Handed out.",
+			calls(["goal", { id: "themes", title: "Themes switch", done: "They do" }]),
+			"Heard it.",
+		),
+	);
+	await say(lead, "Go");
+	await began("go");
+	await heard(lead, "Handed out.");
+	const before = await board();
+	// Applied while the coordinator and its worker run, as on a person's Pi.
+	await install(ROOT);
+	await until(t.plugins, ({ dirty }) => dirty.length > 0, within("the edit seen", context));
+	await t.apply(context);
+	first = false;
+	const after = await board();
+	assert.equal(after.workers[0]?.session, before.workers[0]?.session);
+	assert.deepEqual([after.goals, after.offers, after.aim], [[], [], ""]);
+	await go("go");
+	await batches(lead, 1);
+	await boardWhen(({ goals }) => goals.length === 1);
+	assert.ok((await entriesWith(lead, "you keep choosing the next move")).length > 0, "today's rules");
+});
+
+type Steer = {
+	takeOffers(args: { ids: string[] }, ctx: Scope): Promise<unknown>;
+	dismissOffers(args: { ids: string[] }, ctx: Scope): Promise<unknown>;
+};
+
+function twoAtOnce(a: JsonValue, b: JsonValue): string {
+	const start = "tools.ronsanzone__projects__coordinator__start";
+	return `return JSON.stringify((await Promise.allSettled([${start}(${JSON.stringify(a)}), ${start}(${JSON.stringify(b)})])).map((r) => r.status === "fulfilled" ? r.value : r.reason.message));`;
+}

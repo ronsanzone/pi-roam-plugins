@@ -1,0 +1,219 @@
+// The watcher: every few seconds the server looks at each coordinator's workers, takes in what they came to, and sends
+// what is due. No model takes part in a look. Everything it sends is stored first and sent under a stored id, which a
+// session takes once: a crash anywhere between leads to the same send again, never to a second message or a lost one.
+import { createHash } from "node:crypto";
+import {
+	BACKGROUND_CONTEXT,
+	type Ctx,
+	contribute,
+	type FacetHost,
+	idOf,
+	type PiRoamPrincipal,
+	type RequestId,
+	type SessionId,
+	ThingsList,
+	until,
+	uuidv7,
+	type WorkspaceId,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
+import { InstructionsKind } from "@earendil-works/pi-roam/v1/prompt";
+import { RequestOutcomeOf, ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
+import { SessionControl, type SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
+import { COORDINATOR_RULES, ownWords, RULES_NAME } from "./brief.ts";
+import { BriefEntry, type CoordinatorId, type Outgoing, type Plan, WakeEntry } from "./contract.ts";
+import { projectsPlugin } from "./plugin.ts";
+import { due, type Facts, newsOf, PACE } from "./rules.ts";
+import { Coordinators } from "./store.ts";
+
+type Root = Ctx<PiRoamPrincipal>;
+
+const ms = (name: string, fallback: number) => Number(process.env[name]) || fallback;
+const TICK = () => ms("LOCAL_PROJECTS_TICK_MS", 3_000);
+const pace = () => ({
+	gather: ms("LOCAL_PROJECTS_GATHER_MS", PACE.gather),
+	gap: ms("LOCAL_PROJECTS_GAP_MS", PACE.gap),
+	stall: ms("LOCAL_PROJECTS_STALL_MS", PACE.stall),
+});
+/** How much of a worker's answer the board keeps. */
+const KEPT = 2_000;
+
+/** The rules earlier versions gave, by their SHA-256: a coordinator that still has one gets today's. */
+const FORMER_RULES = new Set([
+	"913fc2393ed009699d5fbe5c214b0a8324bad49d48cd91345f38202d8967417b",
+	"79969db97119809d121064e9d257279ad2d63eead1d6c7e2f1da2ab5dc63be9c",
+]);
+
+/** Gives `session` today's rules where it has a former version's word for word; a person's own edits stay. */
+async function renewRules(session: SessionId, root: Root): Promise<void> {
+	const workspace = session as string as WorkspaceId;
+	const things = await root.get(ThingsList, { workspace, kind: InstructionsKind.name, from: "" });
+	const listed = await things.list.watch(root);
+	const row = listed.value.rows.find((each) => each.name === RULES_NAME);
+	await listed.stop();
+	const thing = row && idOf(InstructionsKind, row);
+	if (thing === undefined) return;
+	const rules = withTicks(await root.get(InstructionsKind.contract, { workspace, thing }), "edit");
+	if (rules === undefined) return;
+	const text = await until(rules.text, () => true, root);
+	if (FORMER_RULES.has(createHash("sha256").update(text).digest("hex")))
+		await rules.set({ text: COORDINATOR_RULES }, root);
+}
+
+export function serveWatch(host: FacetHost<PiRoamPrincipal>): void {
+	contribute(host, projectsPlugin.id("watch"), (self) => {
+		const runtime = self.registry(ServerRuntime);
+		let looking = false;
+		/** The coordinators whose rules this server looked at. */
+		const renewed = new Set<SessionId>();
+		let ended = false;
+		const look = async () => {
+			if (looking) return;
+			looking = true;
+			try {
+				await runtime.value.host.root((root) => lookOnce(root as Root, renewed), BACKGROUND_CONTEXT);
+			} catch (error) {
+				if (!ended && (error as { code?: unknown }).code !== "released")
+					console.error("ronsanzone.projects: a look failed; the next one tries again", error);
+			} finally {
+				looking = false;
+			}
+		};
+		self.open(
+			async () => setInterval(() => void look(), TICK()),
+			(timer) => {
+				ended = true;
+				clearInterval(timer);
+			},
+		);
+	});
+}
+
+/** One look at every coordinator; one that fails doesn't hold up the others. */
+async function lookOnce(root: Root, renewed: Set<SessionId>): Promise<void> {
+	const store = await root.get(Coordinators, {});
+	const rows = await store.all({}, root);
+	for (const { thing, board } of rows) {
+		try {
+			if (board.coordinator !== null && !renewed.has(board.coordinator)) {
+				renewed.add(board.coordinator);
+				await renewRules(board.coordinator, root);
+			}
+			await lookAt(thing, board, root);
+		} catch (error) {
+			console.error(`ronsanzone.projects: coordinator ${thing} waits for the next look`, error);
+		}
+	}
+}
+
+async function lookAt(thing: CoordinatorId, board: Plan, root: Root): Promise<void> {
+	if (board.coordinator === null) return;
+	const store = await root.get(Coordinators, {});
+	const facts = await factsOf([board.coordinator, ...board.workers.map(({ session }) => session)], root);
+	for (const worker of board.workers) {
+		// Archived, or gone: nothing to say, and nothing reaches it until it is back.
+		const now = facts.get(worker.session);
+		if (now === undefined) continue;
+		if (newsOf(worker.seen, now) !== undefined) {
+			const said = now.run === "idle" ? await lastAnswer(worker.session, root) : (now.reason ?? "");
+			await store.takeNews(
+				{
+					thing,
+					session: worker.session,
+					facts: { run: now.run, busy: now.busy, answeredAt: now.answeredAt, touchedAt: now.touchedAt },
+					said: said.slice(0, KEPT),
+					now: Date.now(),
+				},
+				root,
+			);
+		}
+		const goal = board.goals.find(({ id }) => id === worker.goal)?.title ?? null;
+		await deliver(thing, worker.session, board.coordinator, worker.outgoing, goal, root);
+	}
+	// A question the person answered or declined: the goal is the coordinator's again (Pi brings it their words).
+	for (const { id, state, request } of board.goals) {
+		if (state !== "waiting" || request === "") continue;
+		const asked = await root.get(RequestOutcomeOf, { request: request as RequestId });
+		try {
+			if ((await until(asked.outcome, () => true, root)).kind === "open") continue;
+		} finally {
+			asked.release();
+		}
+		await store.saveGoal({ thing, goal: { id, state: "active" }, now: Date.now() }, root);
+	}
+	const own = facts.get(board.coordinator);
+	if (own === undefined) return;
+	const latest = (await store.read({ thing }, root))?.board;
+	if (latest === undefined) return;
+	// One left from a send that never answered goes first, under its own id.
+	if (latest.batch === null && !due(latest, own, Date.now(), pace())) return;
+	const batch = await store.batch({ thing, id: uuidv7(), now: Date.now(), pace: pace() }, root);
+	if (batch === null) return;
+	await send(board.coordinator, batch, { kind: "plugin", plugin: projectsPlugin.name, name: "Workers" }, root, {
+		kind: WakeEntry.kind,
+		data: batch.wake,
+	});
+	await store.batchSent({ thing, id: batch.id }, root);
+}
+
+/** What a brief's id starts with. */
+export const BRIEF = "brief:";
+
+/** Sends worker `session` what waits for it, in order, as the coordinator's agent. */
+export async function deliver(
+	thing: CoordinatorId,
+	session: SessionId,
+	from: SessionId,
+	outgoing: readonly Outgoing[],
+	/** The title of the goal it works on. */
+	goal: string | null,
+	root: Root,
+): Promise<void> {
+	const store = await root.get(Coordinators, {});
+	for (const message of outgoing) {
+		const entry = message.id.startsWith(BRIEF)
+			? { kind: BriefEntry.kind, data: { brief: ownWords(message.text), goal } }
+			: undefined;
+		await send(session, message, { kind: "agent", session: from, name: "Coordinator" }, root, entry);
+		await store.sent({ thing, session, id: message.id }, root);
+	}
+}
+
+type Sent = Parameters<Awaited<ReturnType<typeof control>>["send"]>[0];
+const control = (session: SessionId, root: Root) => root.get(SessionControl, { session });
+
+/** Sends a stored message under its id; `entry`: how the transcript draws it. */
+export async function send(
+	session: SessionId,
+	{ id, text }: Outgoing,
+	author: Sent["author"],
+	root: Root,
+	entry?: Sent["entry"],
+): Promise<void> {
+	await (await control(session, root)).send(
+		{ text, author, requestId: id, whenBusy: "followUp", ...(entry === undefined ? {} : { entry }) },
+		root,
+	);
+}
+
+export async function lastAnswer(session: SessionId, root: Root): Promise<string> {
+	const { answers } = await (await control(session, root)).answer({ entries: 20 }, root);
+	return answers.at(-1)?.text ?? "";
+}
+
+async function factsOf(sessions: readonly SessionId[], root: Root): Promise<ReadonlyMap<string, Facts>> {
+	const things = await root.get(Things, {});
+	const found = await things.factsOf(
+		{ rows: sessions as readonly string[] as readonly WorkspaceId[] as WorkspaceId[] },
+		root,
+	);
+	return new Map(
+		found.map(({ row, touchedAt, summary }): readonly [string, Facts] => {
+			const known = summary as SessionSummary | null;
+			// Never ran: it has said nothing yet.
+			if (known === null) return [row, { run: "idle", busy: 0, answeredAt: 0, touchedAt }];
+			const { run, reason, busy, answeredAt } = known;
+			return [row, { run, reason, busy, answeredAt, touchedAt }];
+		}),
+	);
+}

@@ -1,0 +1,92 @@
+{
+  "version": 2,
+  "designSystem": "pi-mosaic-wire",
+  "themes": {
+    "light": {
+      "tileBg": "#F7F7F5",
+      "tileStroke": "#D4D7DF",
+      "wireStroke": "#1D2330",
+      "cells": {
+        "coral": "#E26B63",
+        "blue": "#3683AA",
+        "yellow": "#DC9D26",
+        "cyan": "#45A3AE",
+        "green": "#469B6E",
+        "violet": "#8471BE",
+        "claw": "#D64D3B"
+      }
+    },
+    "dark": {
+      "tileBg": "#16181F",
+      "tileStroke": "#2B3240",
+      "wireStroke": "#B8C4D6",
+      "cells": {
+        "coral": "#F08F88",
+        "blue": "#4D9ABF",
+        "yellow": "#F1BE58",
+        "cyan": "#83CCD2",
+        "green": "#6AB98E",
+        "violet": "#A798D6",
+        "claw": "#E05A47"
+      }
+    }
+  },
+  "icons": [
+    {
+      "slug": "brand",
+      "title": "pi-roam-plugins",
+      "pluginName": null,
+      "issueNumber": null,
+      "tier": "brand",
+      "tierLabel": "BRAND",
+      "roamManifestIcon": null,
+      "subtitle": "Catalog & Suite Mark",
+      "summary": "Suite emblem pairing a plugin socket wireframe with Pi Roam’s 4×4 intro-blocks mosaic.",
+      "assetPath": "assets/icons/brand.svg",
+      "lightAssetPath": "assets/icons/light/brand.svg",
+      "darkAssetPath": "assets/icons/dark/brand.svg"
+    },
+    {
+      "slug": "projects",
+      "title": "Project coordinator",
+      "pluginName": "ronsanzone.projects",
+      "issueNumber": null,
+      "tier": "tier1",
+      "tierLabel": "CORE",
+      "roamManifestIcon": "group",
+      "subtitle": "Goals & Worker Sessions",
+      "summary": "A long-lived coordinator session that starts workers and is woken when one finishes, fails or is stopped.",
+      "assetPath": "assets/icons/projects.svg",
+      "lightAssetPath": "assets/icons/light/projects.svg",
+      "darkAssetPath": "assets/icons/dark/projects.svg"
+    },
+    {
+      "slug": "homescreen",
+      "title": "Home screen sign-in",
+      "pluginName": "ronsanzone.homescreen",
+      "issueNumber": null,
+      "tier": "tier1",
+      "tierLabel": "CORE",
+      "roamManifestIcon": "key",
+      "subtitle": "Paste a Sign-in Link",
+      "summary": "A box on the signed-out page to paste a sign-in link into, for home screen apps.",
+      "assetPath": "assets/icons/homescreen.svg",
+      "lightAssetPath": "assets/icons/light/homescreen.svg",
+      "darkAssetPath": "assets/icons/dark/homescreen.svg"
+    },
+    {
+      "slug": "tldraw",
+      "title": "tldraw boards",
+      "pluginName": "ronsanzone.tldraw",
+      "issueNumber": null,
+      "tier": "tier3",
+      "tierLabel": "STUDIO",
+      "roamManifestIcon": "draw",
+      "subtitle": "Live tldraw Canvas",
+      "summary": "Live tldraw office boards beside a session, which its agents read, draw on and screenshot.",
+      "assetPath": "assets/icons/tldraw.svg",
+      "lightAssetPath": "assets/icons/light/tldraw.svg",
+      "darkAssetPath": "assets/icons/dark/tldraw.svg"
+    }
+  ]
+}

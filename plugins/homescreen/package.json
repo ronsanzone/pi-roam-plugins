@@ -1,0 +1,27 @@
+{
+	"name": "@ronsanzone/pi-roam-plugin-homescreen",
+	"version": "0.1.0",
+	"description": "A box on the signed-out page to paste a sign-in link into, for home screen apps, which have no address bar.",
+	"type": "module",
+	"license": "MIT",
+	"homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/homescreen/",
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.11.0"
+	},
+	"devDependencies": {
+		"@earendil-works/pi-roam": "^1.11.0"
+	},
+	"roam": {
+		"owner": "ronsanzone",
+		"contributors": [],
+		"tags": [
+			"ios",
+			"mobile",
+			"pwa",
+			"sign-in"
+		]
+	}
+}

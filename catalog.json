@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "source": "git:github.com/ronsanzone/pi-roam-plugins",
+  "plugins": [
+    {
+      "slug": "homescreen",
+      "pluginName": "ronsanzone.homescreen",
+      "packageName": "@ronsanzone/pi-roam-plugin-homescreen",
+      "title": "Home screen sign-in",
+      "version": "0.1.0",
+      "description": "A box on the signed-out page to paste a sign-in link into, for home screen apps, which have no address bar.",
+      "icon": "key",
+      "iconSvg": "plugins/homescreen/icon.svg",
+      "default": "off",
+      "path": "plugins/homescreen",
+      "facets": [
+        "server"
+      ],
+      "requires": [],
+      "tags": [
+        "ios",
+        "mobile",
+        "pwa",
+        "sign-in"
+      ],
+      "compatibleVersions": "^1.11.0",
+      "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/homescreen/",
+      "install": {
+        "source": "git:github.com/ronsanzone/pi-roam-plugins",
+        "enable": "pi-roam plugin on ronsanzone.homescreen"
+      },
+      "updatedAt": "2026-12-25",
+      "owner": {
+        "login": "ronsanzone",
+        "url": "https://github.com/ronsanzone"
+      },
+      "contributors": []
+    },
+    {
+      "slug": "projects",
+      "pluginName": "ronsanzone.projects",
+      "packageName": "@ronsanzone/pi-roam-plugin-projects",
+      "title": "Project coordinator",
+      "version": "0.2.0",
+      "description": "A long-lived coordinator session for a project: it starts worker sessions, and the server wakes it when one finishes, fails or is stopped.",
+      "icon": "group",
+      "iconSvg": "plugins/projects/icon.svg",
+      "default": "off",
+      "path": "plugins/projects",
+      "facets": [
+        "server",
+        "worker",
+        "web"
+      ],
+      "requires": [
+        "pi.coding",
+        "pi.harness",
+        "pi.prompt",
+        "pi.sessions"
+      ],
+      "tags": [
+        "agents",
+        "coordinator",
+        "projects",
+        "workers"
+      ],
+      "compatibleVersions": "^1.11.0",
+      "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/projects/",
+      "install": {
+        "source": "git:github.com/ronsanzone/pi-roam-plugins",
+        "enable": "pi-roam plugin on ronsanzone.projects"
+      },
+      "updatedAt": "2026-12-25",
+      "owner": {
+        "login": "ronsanzone",
+        "url": "https://github.com/ronsanzone"
+      },
+      "contributors": []
+    },
+    {
+      "slug": "tldraw",
+      "pluginName": "ronsanzone.tldraw",
+      "packageName": "@ronsanzone/pi-roam-plugin-tldraw",
+      "title": "tldraw boards",
+      "version": "0.1.0",
+      "description": "Live tldraw office boards in Pi: open a .tldraw file in a pane beside a session, and let the session's agents read, draw on and screenshot it through the tldraw office desktop app on this Mac.",
+      "icon": "draw",
+      "iconSvg": "plugins/tldraw/icon.svg",
+      "default": "off",
+      "path": "plugins/tldraw",
+      "facets": [
+        "server",
+        "worker",
+        "web"
+      ],
+      "requires": [],
+      "tags": [
+        "canvas",
+        "diagrams",
+        "tldraw",
+        "whiteboard"
+      ],
+      "compatibleVersions": "^1.11.0",
+      "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/tldraw/",
+      "install": {
+        "source": "git:github.com/ronsanzone/pi-roam-plugins",
+        "enable": "pi-roam plugin on ronsanzone.tldraw"
+      },
+      "updatedAt": "2026-12-25",
+      "owner": {
+        "login": "ronsanzone",
+        "url": "https://github.com/ronsanzone"
+      },
+      "contributors": []
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+# <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icons/dark/brand.svg" /><img src="assets/icons/light/brand.svg" width="36" height="36" align="top" alt="" /></picture> pi-roam-plugins
+
+Ron Sanzone's plugins for **Pi Roam** (`@earendil-works/pi-roam`). Every plugin ships with `"default": "off"`: add this repository once, then switch on the ones you want under **Settings → This Pi → Plugins → Yours**.
+
+Browse the catalogue at **[ronsanzone.github.io/pi-roam-plugins](https://ronsanzone.github.io/pi-roam-plugins/)**.
+
+## Install
+
+From the **Plugins** view in Pi Roam (**Add plugin**), enter `git:github.com/ronsanzone/pi-roam-plugins`, or install from the CLI:
+
+```sh
+pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes
+pi-roam plugin on ronsanzone.projects ronsanzone.tldraw
+```
+
+For declarative configuration in `pi.json`:
+
+```json
+{
+  "plugins": {
+    "sources": ["git:github.com/ronsanzone/pi-roam-plugins"],
+    "on": ["ronsanzone.projects", "ronsanzone.tldraw"]
+  }
+}
+```
+
+## Available Plugins
+
+| Icon | Plugin | ID | Version | Description |
+|---|---|---|---|---|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icons/dark/projects.svg" /><img src="assets/icons/light/projects.svg" width="32" height="32" alt="Project coordinator" /></picture> | [`projects`](plugins/projects/) | `ronsanzone.projects` | `0.2.0` | A long-lived coordinator session for a project: it starts worker sessions, and the server wakes it when one finishes, fails or is stopped. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icons/dark/tldraw.svg" /><img src="assets/icons/light/tldraw.svg" width="32" height="32" alt="tldraw boards" /></picture> | [`tldraw`](plugins/tldraw/) | `ronsanzone.tldraw` | `0.1.0` | Live tldraw office boards in Pi: open a .tldraw file in a pane beside a session, and let the session's agents read, draw on and screenshot it through the tldraw office desktop app on this Mac. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icons/dark/homescreen.svg" /><img src="assets/icons/light/homescreen.svg" width="32" height="32" alt="Home screen sign-in" /></picture> | [`homescreen`](plugins/homescreen/) | `ronsanzone.homescreen` | `0.1.0` | A box on the signed-out page to paste a sign-in link into, for home screen apps, which have no address bar. |
+
+## Development
+
+Needs [Bun](https://bun.sh) (`BUN_VERSION`) and Node (`NODE_VERSION`).
+
+```sh
+bun install --frozen-lockfile --ignore-scripts
+bun run check && bun run test
+bun run build:site
+```
+
+Visual and icon conventions are in [`DESIGN.md`](DESIGN.md), the rules for plugins in [`AGENTS.md`](AGENTS.md).
+
+## Credits
+
+The catalog site, its scripts, workflows and the Pi Mosaic & Wire design system are adapted from [rcarmo/pi-roam-plugins](https://github.com/rcarmo/pi-roam-plugins) by Rui Carmo, under the MIT License.

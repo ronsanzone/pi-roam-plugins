@@ -1,0 +1,559 @@
+/* The coordinator on the page: the worker's row, plain and boxed; the Overview; offers; the news; the
+ * status line; a worker's pane. Elanor's tokens only, so a person's theme applies. Below 48rem everything is a type step
+ * up and a finger high, as the rail's rows are. */
+
+.mark {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--semantic-dimension-size-x-small);
+	block-size: 1lh;
+	color: var(--semantic-color-icon-secondary);
+	font-size: var(--semantic-dimension-size-x-small);
+}
+.mark svg {
+	inline-size: var(--semantic-dimension-size-x-small);
+	block-size: var(--semantic-dimension-size-x-small);
+}
+.mark[data-state="failed"] {
+	color: var(--semantic-color-icon-negative);
+}
+.mark[data-state="done"] {
+	color: var(--semantic-color-icon-positive);
+}
+
+/* ---- a worker's row ---- */
+.row,
+.goalCard {
+	position: relative;
+	display: grid;
+	grid-template-columns: var(--semantic-dimension-size-x-small) minmax(0, 1fr) auto;
+	column-gap: var(--semantic-dimension-space-gap-small);
+	align-items: start;
+	inline-size: 100%;
+	padding: var(--semantic-dimension-space-control-padding-block-small) var(--semantic-dimension-space-padding-medium);
+	border-radius: var(--semantic-dimension-radius-small);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+}
+/* The whole row is the press, under what it shows; Open in full lies over it. */
+.press {
+	position: absolute;
+	inset: 0;
+	border: 0;
+	border-radius: inherit;
+	background: none;
+	cursor: pointer;
+}
+.press:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+.row > :not(.press, .full) {
+	pointer-events: none;
+}
+.name {
+	overflow: hidden;
+	color: var(--semantic-color-text-primary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.when {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+	line-height: 1.25rem;
+	white-space: nowrap;
+}
+.line {
+	grid-column: 2 / -1;
+	overflow: hidden;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	font-weight: 400;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.line[data-tone="negative"] {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	color: var(--semantic-color-text-negative);
+	white-space: normal;
+}
+/* Under a pointer the time gives way to Open in full; a touch screen has it in the worker's pane. */
+.full {
+	display: none;
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-end: var(--semantic-dimension-space-padding-x-small);
+}
+@media (hover: hover) {
+	.row:hover .full,
+	.row:focus-within .full {
+		display: inline-flex;
+	}
+	.row:hover .when,
+	.row:focus-within .when {
+		visibility: hidden;
+	}
+}
+
+.row[data-boxed],
+.goalCard,
+.card {
+	max-inline-size: var(--semantic-dimension-size-max-width-content-small);
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-canvas);
+}
+.row[data-boxed],
+.goalCard {
+	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-large)
+		var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-x-large);
+	font: var(--semantic-typography-ui-primary);
+}
+.row[data-boxed] .line,
+.goalCard .line {
+	font: var(--semantic-typography-ui-secondary);
+}
+.row[data-boxed] .when {
+	line-height: 1.5rem;
+}
+.goalCard {
+	cursor: pointer;
+}
+.goalCard:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+.goalCard .name,
+.goalCard .line {
+	grid-column: 2 / -1;
+	white-space: normal;
+}
+
+/* ---- the Overview ---- */
+.overview {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-large);
+	min-block-size: 0;
+	/* The pane has a margin of its own: the words start where the pane's do. */
+	margin-inline: calc(-1 * var(--semantic-dimension-space-padding-medium));
+	padding-block: var(--semantic-dimension-space-padding-medium) var(--semantic-dimension-space-padding-xx-large);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	color: var(--semantic-color-text-primary);
+}
+.section {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+.head {
+	display: flex;
+	align-items: center;
+	min-block-size: var(--semantic-dimension-size-small);
+	padding-inline: var(--semantic-dimension-space-padding-medium);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+.head [data-tone="warning"] {
+	color: var(--semantic-color-text-warning);
+}
+.fact {
+	flex: 1;
+	font-variant-numeric: tabular-nums;
+}
+.fact::before {
+	content: "·" / "";
+	padding-inline: var(--semantic-dimension-space-gap-x-small);
+}
+.blocks {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+}
+.quietButton,
+.more {
+	border: 0;
+	background: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	cursor: pointer;
+}
+.quietButton {
+	padding: 0;
+}
+.more {
+	align-self: flex-start;
+	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-medium);
+}
+.quietButton:hover,
+.more:hover {
+	color: var(--semantic-color-text-primary);
+}
+.goal {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	column-gap: var(--semantic-dimension-space-gap-small);
+	inline-size: 100%;
+	padding: var(--semantic-dimension-space-control-padding-block-small) var(--semantic-dimension-space-padding-medium);
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: inherit;
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+	cursor: pointer;
+}
+.goal:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+.goalTitle {
+	font-weight: var(--semantic-font-weight-ui-selected);
+}
+[data-goal="dropped"] .goalTitle {
+	color: var(--semantic-color-text-secondary);
+	font-weight: 400;
+}
+.goalSub {
+	grid-column: 1 / -1;
+	color: var(--semantic-color-text-secondary);
+}
+.goal[aria-expanded="false"] .goalSub {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow: hidden;
+}
+.ask,
+.question {
+	margin: 0;
+	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-medium)
+		var(--semantic-dimension-space-padding-medium);
+	font: var(--semantic-typography-ui-secondary);
+}
+.empty,
+.aim {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	padding-inline: var(--semantic-dimension-space-padding-medium);
+}
+.empty h2 {
+	margin: 0;
+	font: var(--semantic-typography-ui-label);
+}
+.empty p,
+.quiet {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+.quiet {
+	padding: var(--semantic-dimension-space-padding-x-large);
+}
+.label {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+.aimText {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-label);
+	text-align: start;
+}
+button.aimText {
+	cursor: pointer;
+}
+button.aimText:hover {
+	color: var(--semantic-color-text-secondary);
+}
+.actions {
+	display: flex;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.question {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+.words {
+	margin: 0;
+}
+/* A button as small as the rows it stands in. */
+.small {
+	min-block-size: var(--semantic-dimension-size-small);
+	padding: 0 var(--semantic-dimension-space-control-padding-inline-small);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+/* ---- offers ---- */
+.offer {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	column-gap: var(--semantic-dimension-space-gap-medium);
+	align-items: start;
+	padding: var(--semantic-dimension-space-control-padding-block-small) var(--semantic-dimension-space-padding-x-small)
+		var(--semantic-dimension-space-control-padding-block-small) var(--semantic-dimension-space-padding-medium);
+	font: var(--semantic-typography-ui-secondary);
+}
+.offerWhy {
+	grid-column: 1;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	font-weight: 400;
+}
+.offerActs {
+	display: inline-flex;
+	grid-row: 1 / span 2;
+	grid-column: 2;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+}
+.chosen {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+.offer:is([data-state="dismissed"], [data-state="replaced"]) :is(.offerTitle, .offerWhy) {
+	opacity: var(--semantic-number-opacity-message-pending);
+}
+.card .offer {
+	padding: var(--semantic-dimension-space-padding-medium) var(--semantic-dimension-space-padding-large)
+		var(--semantic-dimension-space-padding-medium) var(--semantic-dimension-space-padding-x-large);
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+	font: var(--semantic-typography-ui-primary);
+}
+.card .offerWhy {
+	font: var(--semantic-typography-ui-secondary);
+}
+.cardHead,
+.cardFoot {
+	padding: var(--semantic-dimension-space-padding-medium) var(--semantic-dimension-space-padding-x-large);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+.cardFoot {
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+
+/* Beside the chat's card, the invitation of the moment, the pane's are quiet: Needs you comes first there. */
+.overview .offer .small {
+	--button-fill-hover: var(--semantic-color-background-fill-ghost-neutral-hover);
+	--button-fill-active: var(--semantic-color-background-fill-ghost-neutral-active);
+	box-shadow: inset 0 0 0 var(--semantic-dimension-border-width-default) var(--semantic-color-border-secondary);
+	color: var(--semantic-color-text-primary);
+}
+@media (width >= 48rem) {
+	.question :is(label, label *, button, textarea) {
+		font: var(--semantic-typography-ui-secondary);
+	}
+	.question button {
+		font-weight: var(--semantic-font-weight-ui-selected);
+	}
+}
+
+/* ---- a worker's brief, inside the transcript's message ---- */
+.brief {
+	margin: 0;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+.brief[data-cut] {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 8;
+	overflow: hidden;
+}
+.briefGoal {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+.briefMore {
+	align-self: flex-start;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	cursor: pointer;
+}
+.briefMore:hover {
+	color: var(--semantic-color-text-primary);
+}
+
+/* ---- the workers' news, inside the transcript's message ---- */
+.news {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+.newsItem {
+	display: grid;
+	grid-template-columns: var(--semantic-dimension-size-x-small) minmax(0, 1fr);
+	column-gap: var(--semantic-dimension-space-gap-small);
+}
+.newsHead {
+	display: flex;
+	align-items: baseline;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+}
+.newsName {
+	overflow: hidden;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-weight: var(--semantic-font-weight-ui-selected);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.newsName:hover {
+	text-decoration: underline;
+}
+.newsState {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+.newsState[data-tone="negative"] {
+	color: var(--semantic-color-text-negative);
+}
+.newsSaid {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	grid-column: 2;
+	overflow: hidden;
+	font: var(--semantic-typography-ui-secondary);
+}
+
+/* ---- the status line ---- */
+.status {
+	display: inline-flex;
+	align-items: center;
+	align-self: center;
+	padding: 0 var(--semantic-dimension-space-padding-medium) 0 0;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	white-space: nowrap;
+	cursor: pointer;
+}
+.status:hover {
+	color: var(--semantic-color-text-primary);
+}
+.status > :first-child {
+	flex: none;
+	margin-inline-end: var(--semantic-dimension-space-gap-small);
+}
+.status > svg {
+	inline-size: var(--semantic-dimension-size-x-small);
+	block-size: var(--semantic-dimension-size-x-small);
+}
+.statusFact + .statusFact::before {
+	content: "·" / "";
+	padding-inline: var(--semantic-dimension-space-gap-x-small);
+	color: var(--semantic-color-text-secondary);
+}
+.statusFact[data-tone="warning"] {
+	color: var(--semantic-color-text-warning);
+	font-weight: var(--semantic-font-weight-ui-selected);
+}
+.statusFact[data-tone="negative"] {
+	color: var(--semantic-color-text-negative);
+}
+
+/* ---- a worker's pane ---- */
+.peek,
+.peekChat {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-inline-size: 0;
+	min-block-size: 0;
+}
+.peekChat {
+	gap: var(--semantic-dimension-space-gap-small);
+	contain: size;
+}
+.peekHead {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	min-block-size: var(--semantic-dimension-size-large);
+	padding-inline: var(--semantic-dimension-space-padding-x-large) var(--semantic-dimension-space-padding-x-small);
+	border-block-end: 1px solid var(--semantic-color-border-secondary);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	white-space: nowrap;
+}
+.dotted::before,
+.peekGoal::before {
+	content: "·" / "";
+	padding-inline-end: var(--semantic-dimension-space-gap-x-small);
+}
+.peekHead > .mark {
+	margin-inline-end: var(--semantic-dimension-space-gap-x-small);
+}
+.peekGoal {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.peekOpen {
+	margin-inline-start: auto;
+}
+
+@media (width < 48rem) {
+	.row,
+	.goal,
+	.offer,
+	.ask,
+	.question {
+		font: var(--semantic-typography-ui-primary);
+	}
+	.row {
+		align-content: center;
+		min-block-size: var(--semantic-dimension-size-x-large);
+		padding-block: var(--semantic-dimension-space-padding-small);
+	}
+	.line,
+	.offerWhy,
+	.goalSub,
+	.when,
+	.head,
+	.label,
+	.quietButton,
+	.more {
+		font: var(--semantic-typography-ui-secondary);
+	}
+	.when {
+		line-height: 1.5rem;
+	}
+	.quietButton,
+	.more {
+		min-block-size: var(--semantic-dimension-size-medium);
+	}
+	.small {
+		min-block-size: var(--semantic-dimension-size-medium);
+	}
+	/* No margin of the pane's here. */
+	.overview {
+		margin-inline: 0;
+		padding-block-start: var(--semantic-dimension-space-padding-large);
+		padding-inline: var(--semantic-dimension-space-padding-x-small);
+	}
+}
