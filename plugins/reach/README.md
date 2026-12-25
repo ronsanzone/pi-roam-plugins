@@ -6,9 +6,9 @@ Reach is how your agents get to you when you aren't looking, and how you answer.
 | --- | --- | --- |
 | **Notifications** | Anything, privately: only your device can read them | In Roam, which a tap opens |
 | **iMessage** | Talking with one session, such as your assistant | By texting back |
-| **Hark** ([Sidetone](https://sidetone.page)) | Quick questions | On the lock screen: Approve or Deny, Yes or No, or a few words |
+| **Hark** ([Sidetone](https://sidetone.page)) | Quick questions | On the lock screen: Approve or Deny, Yes or No |
 
-A question goes to Hark first, then iMessage, then notifications. Anything else goes to iMessage first, then notifications, and to Hark only if neither works, because its server keeps what passes through it. When one way fails, the next is tried.
+A question goes to Hark first, then iMessage, then notifications. Anything else goes to iMessage first, then notifications. Hark gets nothing but those questions, because its server keeps what passes through it. When one way fails, the next is tried.
 
 ## Allow a device
 
@@ -34,14 +34,14 @@ The bot needs an Apple Account of its own, and this Mac's Messages must be signe
 4. In the session that should get your texts, choose **⋯**, **New in…**, **Way to reach you**. Under **iMessage**, write your own number and email, as your iPhone sends from them.
 5. Text the bot. The first time it answers, the Mac asks whether Pi Roam may control Messages: allow it, on the Mac's own screen.
 
-Your texts count as your own words in that session. Texts from anyone else, group chats and SMS never reach it. Attachments arrive as files the agent can open.
+Your texts count as your own words in that session. Texts from anyone else, group chats and SMS never reach it, and nobody else gets an answer. Whoever can text from an address you list can speak as you, so list only what you text from: your number is enough. Attachments arrive as files the agent can open.
 
 ## Answer on the lock screen
 
 1. Install [Sidetone for iPhone](https://apps.apple.com/us/app/id6794121509), sign in at [sidetone.page](https://sidetone.page), and make a service.
 2. In the place whose sessions may ask you, choose **⋯**, **New in…**, **Way to reach you**. Under **Hark**, paste the service's secret address.
 
-A question can be answered for a day. Your answer goes to the session that asked, together with the question, so a yes is never taken for something else.
+A question can be answered for a day. Your answer goes to the session that asked, together with the question, so a yes is never taken for something else. Only a press comes back, never words, and what the agent answers to it reaches you by iMessage or a notification.
 
 ## Add another way
 

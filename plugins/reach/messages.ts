@@ -25,8 +25,8 @@ export const messages = reachPlugin.messages({
 		texts: "iMessage",
 		textsHint:
 			"For one session: text it from your phone and it texts back. Messages on this Mac must be signed in as the bot, not as you.",
-		from: "Your number and email",
-		fromHint: "As your iPhone sends from them, with commas between. Only texts from these reach the session.",
+		from: "Your number",
+		fromHint: "What your iPhone texts from: whoever has it can speak as you here. Commas between more than one.",
 		saveTexts: "Use iMessage here",
 		hark: "Hark",
 		harkHint:

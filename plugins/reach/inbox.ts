@@ -1,5 +1,5 @@
 // The inbox: every few seconds the server asks each way that can be answered on what came in, puts it before the
-// session it is for, as the person's own message, and sends the session's answer back the same way. No model takes part.
+// session it is for, as the person's own message, and sends the session's answer back. No model takes part.
 import { createHash } from "node:crypto";
 import {
 	BACKGROUND_CONTEXT,
@@ -118,9 +118,9 @@ async function answer(line: Line, { session, since, last }: Line["owed"][number]
 	const { answers } = await (await root.get(SessionControl, { session })).answer({ entries: 50 }, root);
 	const back = async (text: string, at: number) => {
 		const message = { id: `answer:${session}:${at}`, session, title: "", text, urgency: "now", ask: "none" } as const;
-		const { outcome } = await deliver(message, root, [provider]);
-		// It couldn't go back that way: it goes as any other notification.
-		if (outcome !== "sent") await tell({ ...message, title: "Your answer", text: text.slice(0, 500) }, root);
+		if (provider === "texts" && (await deliver(message, root, ["texts"])).outcome === "sent") return;
+		// After an answer on Hark, or when a text couldn't go: as any other message, and so never by Hark.
+		await tell({ ...message, title: "Your answer", text: text.length > 500 ? `${text.slice(0, 499)}…` : text }, root);
 	};
 	for (const { text, at, author } of answers) {
 		// What it said to a worker or a routine isn't for the phone.

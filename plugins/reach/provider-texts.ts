@@ -33,25 +33,33 @@ export function handleOf(typed: string): string {
 
 const database = () => process.env.RONSANZONE_REACH_MESSAGES || join(homedir(), "Library/Messages/chat.db");
 
-/**
- * Whether message `guid` came as an iMessage: Apple vouches for its sender, while anyone can put any number on an SMS.
- * `imsg` doesn't say, and newer chats' names don't either.
- */
-export function isImessage(guid: string): boolean {
+/** Asks this Mac's Messages one thing, reading only. */
+function lookup(sql: string, ...values: string[]): Record<string, unknown> | undefined {
 	const messages = new DatabaseSync(database(), { readOnly: true });
 	try {
-		return messages.prepare("SELECT service FROM message WHERE guid = ?").get(guid)?.service === "iMessage";
+		return messages.prepare(sql).get(...values);
 	} finally {
 		messages.close();
 	}
 }
+
+/**
+ * Whether message `guid` came as an iMessage: Apple vouches for its sender, while anyone can put any number on an SMS.
+ * `imsg` doesn't say, and newer chats' names don't either.
+ */
+export const isImessage = (guid: string): boolean =>
+	lookup("SELECT service FROM message WHERE guid = ?", guid)?.service === "iMessage";
+
+/** The newest message there is: what came before the line isn't read. */
+const newest = (): number => Number(lookup("SELECT max(ROWID) AS id FROM message")?.id ?? 0);
 
 /** A text of the owner's own, one to one, since the line was set up: nobody else's reaches a session. */
 export function isTheirs(message: Texted, { channel, since }: Pick<Line, "channel" | "since">): boolean {
 	return (
 		!message.is_from_me &&
 		message.is_group !== true &&
-		channel.from.includes(handleOf(message.sender ?? "")) &&
+		// Letter for letter, as Messages writes it: nothing is read into a sender that only looks like theirs.
+		channel.from.includes((message.sender ?? "").toLowerCase()) &&
 		Date.parse(message.created_at) >= since - 5_000
 	);
 }
@@ -62,15 +70,6 @@ function wordsIn({ text = "", attachments = [] }: Texted): string {
 	);
 	// Messages puts this in the text where a picture is.
 	return [text.replaceAll("\uFFFC", "").trim(), ...files].filter((part) => part !== "").join("\n");
-}
-
-/** The newest message there is: what came before the line isn't read. */
-async function newest(): Promise<number> {
-	const { chats } = await imsg<{ chats: readonly { id: number }[] }>("chats.list", { limit: 1 });
-	const chat = chats[0];
-	if (chat === undefined) return 0;
-	const { messages } = await imsg<Page>("messages.history", { chat_id: chat.id, limit: 1 });
-	return messages[0]?.id ?? 0;
 }
 
 export const texts: Provider = {
@@ -89,7 +88,8 @@ export const texts: Provider = {
 		}
 	},
 	receive: async (line) => {
-		let cursor = line.cursor ?? (await newest());
+		// Behind where it had read to: Messages was cleared, and counts from the start again.
+		let cursor = Math.min(line.cursor ?? Number.POSITIVE_INFINITY, newest());
 		const messages: Incoming[] = [];
 		for (let page = 0; page < PAGES; page++) {
 			const got = await imsg<Page>("messages.after", { since_rowid: cursor, limit: 100, attachments: true });

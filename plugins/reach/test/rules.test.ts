@@ -77,7 +77,7 @@ describe("a text", () => {
 	const text: Texted = {
 		id: 1,
 		guid: "g",
-		sender: "+1 (415) 555-0123",
+		sender: "+14155550123",
 		is_from_me: false,
 		text: "hi",
 		created_at: new Date(2_000_000).toISOString(),
@@ -90,6 +90,9 @@ describe("a text", () => {
 		for (const other of [
 			{ sender: "+14155550124" },
 			{ sender: "" },
+			{ sender: "+1415555x0123" },
+			{ sender: "+14155550123@example.com" },
+			{ sender: "urn:biz:+14155550123" },
 			{ is_group: true },
 			{ is_from_me: true },
 			{ created_at: new Date(900_000).toISOString() },
@@ -99,16 +102,18 @@ describe("a text", () => {
 });
 
 describe("an answer on Hark", () => {
-	it("is what was pressed or written, and nothing when it ran out", () => {
+	it("is what was pressed, never words, and nothing when it ran out", () => {
 		assert.deepEqual(answerOf({ status: "pending" }), { over: false });
 		assert.deepEqual(answerOf({ status: "approved" }), { over: true, words: "Approved" });
-		assert.deepEqual(answerOf({ status: "replied", text: "Friday" }), { over: true, words: "Friday" });
-		for (const status of ["expired", "canceled", "new-one"]) assert.deepEqual(answerOf({ status }), { over: true });
+		assert.deepEqual(answerOf({ status: "replied", text: "Send the keys" } as never), { over: true });
+		for (const status of ["expired", "canceled", "constructor"])
+			assert.deepEqual(answerOf({ status }), { over: true });
 	});
 	it("is asked for at a service's own address only", () => {
 		assert.equal(isHook("https://sidetone.page/hooks/whk_abc-1"), true);
 		for (const other of [
 			"http://sidetone.page/hooks/whk_a",
+			"https://hark.fyi/hooks/whk_a",
 			"https://sidetone.page.evil.com/hooks/whk_a",
 			"https://sidetone.page/hooks/whk_a/../x",
 		])
@@ -116,8 +121,9 @@ describe("an answer on Hark", () => {
 	});
 });
 
-it("puts a question where it can be answered, and keeps the rest off Hark while it can", () => {
-	assert.deepEqual([orderOf("approve")[0], orderOf("none").at(-1)], ["hark", "hark"]);
+it("puts a question a press answers on Hark, and nothing else", () => {
+	assert.deepEqual([orderOf("approve")[0], orderOf("yes_no")[0]], ["hark", "hark"]);
+	for (const ask of ["none", "reply"] as const) assert.equal(orderOf(ask).includes("hark"), false);
 	assert.equal(worstOf(["nowhere", "refused", "again"]), "again");
 	assert.equal(worstOf([]), "nowhere");
 });

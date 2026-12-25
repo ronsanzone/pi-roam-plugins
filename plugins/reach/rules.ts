@@ -27,11 +27,11 @@ export const dueAt = (urgency: Notice["urgency"], now: number, quiet: Quiet): nu
 	urgency === "now" ? now : awakeAt(now, quiet);
 
 /**
- * The ways tried, first to last. A question goes where it can be answered; anything else stays off Hark, whose server
- * keeps it, as long as another way is there.
+ * The ways tried, first to last. Hark, whose server keeps what it gets, is for questions a press answers, and for
+ * nothing else.
  */
 export const orderOf = (ask: Ask): readonly (ProviderName | "push")[] =>
-	ask === "none" ? ["texts", "push", "hark"] : ["hark", "texts", "push"];
+	ask === "approve" || ask === "yes_no" ? ["hark", "texts", "push"] : ["texts", "push"];
 
 /** What came of a message that went out by none of the ways tried. */
 export const worstOf = (outcomes: readonly Outcome[]): Outcome =>
