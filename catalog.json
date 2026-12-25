@@ -78,6 +78,41 @@
       "contributors": []
     },
     {
+      "slug": "themes",
+      "pluginName": "ronsanzone.themes",
+      "packageName": "@ronsanzone/pi-roam-plugin-themes",
+      "title": "Roam Themes",
+      "version": "0.3.0",
+      "description": "Themes and looks for Pi: a color theme for light and one for dark, tried on live and readable everywhere, and a look that reshapes Pi whatever the theme.",
+      "icon": "visibility",
+      "iconSvg": "plugins/themes/icon.svg",
+      "default": "off",
+      "path": "plugins/themes",
+      "facets": [
+        "server",
+        "web"
+      ],
+      "requires": [],
+      "tags": [
+        "appearance",
+        "colors",
+        "looks",
+        "themes"
+      ],
+      "compatibleVersions": "^1.11.0",
+      "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/themes/",
+      "install": {
+        "source": "git:github.com/ronsanzone/pi-roam-plugins",
+        "enable": "pi-roam plugin on ronsanzone.themes"
+      },
+      "updatedAt": "2026-12-25",
+      "owner": {
+        "login": "ronsanzone",
+        "url": "https://github.com/ronsanzone"
+      },
+      "contributors": []
+    },
+    {
       "slug": "tldraw",
       "pluginName": "ronsanzone.tldraw",
       "packageName": "@ronsanzone/pi-roam-plugin-tldraw",

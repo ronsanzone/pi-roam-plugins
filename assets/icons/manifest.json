@@ -87,6 +87,20 @@
       "assetPath": "assets/icons/tldraw.svg",
       "lightAssetPath": "assets/icons/light/tldraw.svg",
       "darkAssetPath": "assets/icons/dark/tldraw.svg"
+    },
+    {
+      "slug": "themes",
+      "title": "Roam Themes",
+      "pluginName": "ronsanzone.themes",
+      "issueNumber": null,
+      "tier": "tier3",
+      "tierLabel": "STUDIO",
+      "roamManifestIcon": "visibility",
+      "subtitle": "44 Themes & 3 Looks",
+      "summary": "A color theme for light and one for dark, tried on live, and a look that reshapes Pi whatever the theme.",
+      "assetPath": "assets/icons/themes.svg",
+      "lightAssetPath": "assets/icons/light/themes.svg",
+      "darkAssetPath": "assets/icons/dark/themes.svg"
     }
   ]
 }

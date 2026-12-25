@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "ronsanzone.themes",
+	"version": "0.3.0",
+	"title": "Roam Themes",
+	"description": "Themes and looks for Pi: a color theme for light and one for dark, tried on live and readable everywhere, and a look that reshapes Pi whatever the theme.",
+	"icon": "visibility",
+	"default": "off"
+}

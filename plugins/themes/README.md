@@ -1,0 +1,105 @@
+# Roam Themes
+
+Gives Pi 44 color themes and three looks. The themes are the 41 of the Rex terminal app, Waffle Cat and the two greys of
+Threads; you choose one for light and one for dark. A look reshapes Pi itself and goes with every theme. Your choices are
+saved with your account and follow you to every device.
+
+## Use it
+
+- **Your settings, Themes** (your name in the title bar, then Themes):
+  - **Color scheme**: Auto, Light or Dark. This is Pi's own Theme preference, the same one as under Preferences.
+  - **Look**: Original, Ledger or Threads; see [Looks](#looks).
+  - **Tint with theme**: on, the whole interface takes the theme's colors. Off, Pi keeps its own backgrounds and text, and
+    the theme colors only links, buttons, focus, status and code.
+  - **Light Mode** and **Dark Mode**: a strip of themes each. Rest the pointer on a card, or move with the arrow keys, to
+    see the page in that theme; press it, or Enter, to keep it. The strip of the appearance not showing changes nothing
+    until that appearance shows.
+- **Change Theme…** in the command menu (⌘K): type part of a name and move with the arrow keys; the page wears the
+  highlighted theme. Enter keeps it; Escape, Back or a press outside gives your theme back. On a phone, tap to try and press
+  Use to keep.
+- **Switch Appearance Mode** in the command menu goes from dark to light and back.
+- **Switch Look** in the command menu goes to the next look, the first after the last.
+
+Each command takes a key of your own under Keyboard shortcuts.
+
+## Looks
+
+A look changes how Pi is shaped and leaves its colors to the theme, so any theme goes with any look.
+
+- **Original**: Pi as it comes. Nothing of the plugin's shapes the page.
+- **Ledger**: dense and quiet. Sidebar rows are 28px. The row in use and your own messages carry a rule down their side
+  instead of a fill. Tabs stand on a hairline, the one in use underlined. The composer is a hairline box. Times, the
+  summary of a run, tab names and the composer's footer are in the code font.
+- **Threads**: the sidebar lies on the window and the session is a card raised from it, 4px in. Tabs are pills. Your own
+  messages are a faint box the width of the column. Corners are rounder everywhere. With Tint with theme on, the window
+  takes the theme's sidebar color; off, the page's own, a step darker. The themes Threads Dark and Threads Light are its greys, with no accent color; the look doesn't need them.
+
+What a look reshapes so far: the sidebar, the tabs, your messages, the summary of a run, and the composer. It adds
+nothing Pi doesn't draw: no marks for a session's state, no figures on a sidebar row. On a phone a look keeps Pi's own
+frame and touch sizes, and reshapes the transcript and the composer only.
+
+### How a look is made
+
+`skins.module.css` holds every rule, each starting at the look's name on `<html>` (`data-ronsanzone-themes-skin`), which
+`skins.ts` sets and the head script puts there before the first paint. Two kinds of rule:
+
+- **Sizes and shapes by token**: Elanor's radius and size tokens set anew, on the page or on one part.
+- **Rules on Pi's own parts**, found by the attributes Pi's plugins mark them with (`data-coding-*`, `data-pane-*`,
+  `data-transcript-*`, `data-composer-*`), never by a generated class name. Three reach a part Pi marks with nothing by
+  its place: a message's bubble (`article[data-transcript-user] > div:first-child`), the sidebar row's line
+  (`[data-coding-item] > div`) and a tab's button (`[data-pane-tab] > button`).
+
+If Pi renames an attribute or moves one of those children, that rule stops matching and the part shows as Pi draws it.
+Nothing else breaks, and no test here catches it: the tests have no real Pi page. After a Pi Roam update, look at both
+looks once.
+
+## What it doesn't color
+
+- **Terminal colors.** A terminal takes the theme's background and text, but Pi works out its 16 colors, cursor and
+  selection itself, and offers plugins no way to give them. Pi's `pi.terminals` would need to read them from tokens or a
+  registry.
+- **HTML widgets**, which run apart from the page, and Pi's logos.
+
+## Where the colors come from
+
+The 41 Rex palettes are those of the Rex terminal app, by Superlogical.
+
+### Threads Dark and Threads Light
+
+The neutrals, hairlines and status colors follow Amp's pages: near-black on near-white and back, with no accent color. The
+terminal's other colors were chosen to sit with them.
+
+### Waffle Cat
+
+The owner's own theme. Its palette is the same in their Ghostty, Zed, theme picker and pi files; the files differ on the
+interface around it:
+
+| Role | The files say | Used here |
+| --- | --- | --- |
+| Raised surfaces | Zed `#422f26`; pi `#4c3426`; the picker's Neovim theme `#362d30` | `#362d30`: Pi draws its top bar and menus in one color, and the browns are too loud across every page |
+| Sidebar | Zed: the page's own; Neovim `dark_bg` `#1f181c` | `#1f181c`, so the sidebar is a layer of its own |
+| Information | Zed `#c87d2a`, the accent; its `hint` `#9eb8b2` | `#9eb8b2`, so information isn't mistaken for a warning |
+| Links | Zed the accent; pi `#9eb8b2` | the accent |
+| Hairlines | Zed `#a58c82`; pi the accent | `#4a3d3f`, between Zed's and the background: theirs outline a few panes, Pi's are everywhere |
+| Text on the cursor | none | the background |
+
+## How a theme becomes Pi's colors
+
+`tokens.ts` maps a theme to Pi's `--semantic-color-*` tokens, which `page-colors.ts` sets on `<html>`. The page and
+terminals use the theme's own background, the sidebar and menus Rex's sidebar and raised surfaces. Hover, pressed and
+tinted fills are derived. A head script puts the last look on the page before its first paint.
+
+Text reaches 4.5:1 on every background Pi draws it on (also hovered rows and a diff's lines), and what a control is told by
+3:1. A color that misses is made lighter or darker by the least that does; [docs/contrast.md](docs/contrast.md) lists each.
+The two Silver Point themes are all greys, so their status colors get a muted hue to tell a failure from a success.
+
+The sidebar's own background is the one thing not done by tokens: Pi has a single token for both, so one CSS rule finds the
+sidebar by the coding app's `data-coding-sidebar` and `data-coding-drawer-kept`. If Pi renames them, the sidebar takes the
+page's background.
+
+## Installation
+
+```sh
+pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes
+pi-roam plugin on ronsanzone.themes
+```

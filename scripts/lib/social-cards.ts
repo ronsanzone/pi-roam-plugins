@@ -179,7 +179,7 @@ export async function writeSocialCards(dir: string, cards: ReadonlyMap<string, S
 			writeFileSync(file, await decompress(readFileSync(join(NIPHRA_ROOT, "files", `${name}.woff2`))));
 			fontFiles.push(file);
 		}
-		const options: ResvgRenderOptions = { font: { fontFiles, loadSystemFonts: true } };
+		const options: ResvgRenderOptions = { font: { fontFiles, loadSystemFonts: false } };
 		for (const [slug, card] of cards) {
 			const placed = layout(card, options);
 			writeFileSync(join(dir, `${slug}.svg`), svg(card, placed, "adaptive", options));

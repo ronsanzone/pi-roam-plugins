@@ -136,5 +136,6 @@ When implementing `plugins/<slug>/`:
 | Shipped | `projects` | `ronsanzone.projects` | `CORE` | `assets/icons/{light,dark}/projects.svg` | `"group"` |
 | Shipped | `homescreen` | `ronsanzone.homescreen` | `CORE` | `assets/icons/{light,dark}/homescreen.svg` | `"key"` |
 | Shipped | `tldraw` | `ronsanzone.tldraw` | `STUDIO` | `assets/icons/{light,dark}/tldraw.svg` | `"draw"` |
+| Shipped | `themes` | `ronsanzone.themes` | `STUDIO` | `assets/icons/{light,dark}/themes.svg` | `"visibility"` |
 
 This design system comes from [rcarmo/pi-roam-plugins](https://github.com/rcarmo/pi-roam-plugins) by Rui Carmo (MIT).

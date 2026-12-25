@@ -132,6 +132,18 @@ export const ICON_ITEMS: readonly IconManifestItem[] = [
 		summary: "Live tldraw office boards beside a session, which its agents read, draw on and screenshot.",
 		...itemPaths("tldraw"),
 	},
+	{
+		slug: "themes",
+		title: "Roam Themes",
+		pluginName: "ronsanzone.themes",
+		issueNumber: null,
+		tier: "tier3",
+		tierLabel: "STUDIO",
+		roamManifestIcon: "visibility",
+		subtitle: "44 Themes & 3 Looks",
+		summary: "A color theme for light and one for dark, tried on live, and a look that reshapes Pi whatever the theme.",
+		...itemPaths("themes"),
+	},
 ];
 
 export const TIER_COLOR_TOKEN: Record<TierId, CellColor> = {
@@ -278,6 +290,31 @@ export const ICON_SPECS: Record<string, IconGeometrySpec> = {
 			{ originX: 18, originY: 20, cellSize: 5, cells: [[0, 0, "blue"], [0, 1, "blue"], [1, 0, "cyan"], [1, 1, "cyan"]] },
 			{ originX: 40, originY: 20, cellSize: 5, cells: [[0, 0, "yellow"]] },
 			{ originX: 40, originY: 38, cellSize: 5, cells: [[0, 0, "coral"]] },
+		],
+	},
+	themes: {
+		wire: [
+			`<rect x="14" y="15" width="36" height="34" rx="5"/>`,
+			`<path d="M14 23H50"/>`,
+			`<circle cx="19" cy="19" r="1.2"/>`,
+		],
+		groups: [
+			{
+				originX: 20,
+				originY: 26.5,
+				cellSize: 6.2,
+				cells: [
+					[0, 0, "coral"],
+					[0, 1, "yellow"],
+					[0, 2, "green"],
+					[1, 0, "blue"],
+					[1, 1, "cyan"],
+					[1, 2, "violet"],
+					[2, 0, "claw"],
+					[2, 1, "yellow"],
+					[2, 2, "blue"],
+				],
+			},
 		],
 	},
 };

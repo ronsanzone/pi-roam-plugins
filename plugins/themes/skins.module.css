@@ -1,0 +1,193 @@
+/*
+ * The looks (`skins.ts`): Pi's own parts reshaped while `<html>` carries a look's name. Colours are Elanor's tokens
+ * throughout, so every theme goes with every look. Two kinds of rule, the first the safer:
+ *
+ * 1. Elanor's size and shape tokens, set anew on `<html>` or on one part (a row's height in the sidebar alone).
+ * 2. Rules on Pi's parts, found by the attributes its plugins mark them with (`data-coding-*`, `data-pane-*`,
+ *    `data-transcript-*`, `data-composer-*`), never by a generated class name. Where Pi marks a part's child with nothing,
+ *    the rule reaches it by its place (`> div:first-child`). If Pi renames an attribute or moves a child, that one rule
+ *    stops matching and the part shows as Pi draws it; nothing else breaks.
+ *
+ * Every selector starts at `:root[data-ronsanzone-themes-skin="…"]`, so none of this touches the Original look. The rules
+ * for a desktop's frame are for `data-coding-app="desktop"` alone: a phone keeps Pi's own frame and its touch sizes.
+ */
+
+/* Ledger: dense and quiet. Hairlines and a rule down the side instead of fills; figures in the code font. */
+
+:root[data-ronsanzone-themes-skin="ledger"] [data-coding-sidebar] {
+	--semantic-dimension-size-medium: 1.75rem;
+}
+
+:root[data-ronsanzone-themes-skin="ledger"] [data-coding-session-time] {
+	font-family: var(--semantic-font-family-code);
+}
+
+/* The row in use: a rule at its start, as the person's own messages have. */
+:root[data-ronsanzone-themes-skin="ledger"] [data-coding-item] > div:has(> [data-coding-row][data-active]) {
+	border-start-start-radius: 0;
+	border-end-start-radius: 0;
+	box-shadow: inset 2px 0 0 var(--semantic-color-text-primary);
+}
+
+/* Tabs stand on a hairline, the one in use underlined, not filled. */
+:root[data-ronsanzone-themes-skin="ledger"] :is([data-pane-tabs], [data-pane-tabs][data-top-band]) {
+	background: transparent;
+}
+
+:root[data-ronsanzone-themes-skin="ledger"] [data-pane-tabs] [data-pane-tab] {
+	background: transparent;
+}
+
+:root[data-ronsanzone-themes-skin="ledger"] [data-pane-tabs] [data-pane-tab]::before {
+	border-block-start: 0;
+}
+
+:root[data-ronsanzone-themes-skin="ledger"] [data-pane-tabs] [data-pane-tab][data-active]::before {
+	border-block-end: 1.5px solid var(--semantic-color-text-primary);
+}
+
+:root[data-ronsanzone-themes-skin="ledger"] [data-pane-title] {
+	font: 400 0.75rem / 1.4 var(--semantic-font-family-code);
+}
+
+/* A person's message: no bubble. At the start of the line, the width of the column, a rule down its side. */
+:root[data-ronsanzone-themes-skin="ledger"] article[data-transcript-user][data-align] {
+	grid-template-areas: "bubble actions ." "footer footer footer";
+	grid-template-columns: fit-content(100%) auto minmax(0, 1fr);
+}
+
+:root[data-ronsanzone-themes-skin="ledger"] article[data-transcript-user] > div:first-child {
+	max-inline-size: none;
+	padding-block: 2px;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: inset 2px 0 0 var(--semantic-color-text-primary);
+}
+
+:root[data-ronsanzone-themes-skin="ledger"] [data-transcript-activity],
+:root[data-ronsanzone-themes-skin="ledger"] [data-transcript-answer-foot] time,
+:root[data-ronsanzone-themes-skin="ledger"] [data-composer-footer] :is(button, span) {
+	font-family: var(--semantic-font-family-code);
+}
+
+:root[data-ronsanzone-themes-skin="ledger"] [data-transcript-activity] {
+	font-size: 0.75rem;
+}
+
+/* The composer: the page's own colour inside a hairline, with a faint halo. */
+:root[data-ronsanzone-themes-skin="ledger"] [data-composer-field] {
+	border-color: var(--semantic-color-border-secondary);
+	border-radius: 0.5rem;
+	background: var(--semantic-color-background-canvas);
+	box-shadow: 0 0 0 3px var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+/*
+ * Threads: the sidebar lies on the window, and the session is a card raised from it. The window's colour is the theme's
+ * sidebar colour while the theme tints the interface; else the page's, a step towards its text.
+ */
+
+:root[data-ronsanzone-themes-skin="threads"] {
+	--semantic-dimension-radius-small: 0.375rem;
+	--semantic-dimension-radius-medium: 0.5rem;
+	--semantic-dimension-radius-large: 0.75rem;
+	--ronsanzone-themes-shell: color-mix(
+		in oklab,
+		var(--semantic-color-background-canvas) 93%,
+		var(--semantic-color-text-primary)
+	);
+	--ronsanzone-themes-card-edge:
+		0 0 0 1px var(--semantic-color-border-edge), 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 12px -4px rgb(0 0 0 / 0.12);
+}
+
+:root[data-ronsanzone-themes-skin="threads"][data-ronsanzone-themes-tinted] {
+	--ronsanzone-themes-shell: var(--ronsanzone-themes-sidebar);
+}
+
+:root[data-ronsanzone-themes-skin="threads"] [data-coding-app="desktop"] {
+	background: var(--ronsanzone-themes-shell);
+}
+
+:root[data-ronsanzone-themes-skin="threads"] [data-coding-app="desktop"] > [data-coding-sidebar] {
+	--semantic-color-background-canvas: var(--ronsanzone-themes-shell);
+	--semantic-dimension-size-medium: 1.875rem;
+	background: transparent;
+}
+
+:root[data-ronsanzone-themes-skin="threads"] [data-coding-app="desktop"] > [data-coding-splitter] {
+	background: transparent;
+}
+
+:root[data-ronsanzone-themes-skin="threads"] [data-coding-app="desktop"] [data-coding-rail-foot] {
+	border-block-start-color: transparent;
+}
+
+:root[data-ronsanzone-themes-skin="threads"] [data-coding-app="desktop"] > main {
+	overflow: hidden;
+	margin: 4px 4px 4px 0;
+	border-radius: 0.625rem;
+	background: var(--semantic-color-background-canvas);
+	box-shadow: var(--ronsanzone-themes-card-edge);
+}
+
+/* The title bar's items lie over the card's first row: they move in with it. */
+:root[data-ronsanzone-themes-skin="threads"]
+	[data-frame="app"]:has([data-coding-app="desktop"])
+	> header[data-title-bar] {
+	inset-block-start: 4px;
+	inset-inline-end: 4px;
+}
+
+:root[data-ronsanzone-themes-skin="threads"] [data-coding-session-time] {
+	font-family: var(--semantic-font-family-code);
+}
+
+/* Tabs are pills on the card's own colour, with no band and no line under them. */
+:root[data-ronsanzone-themes-skin="threads"] :is([data-pane-tabs], [data-pane-tabs][data-top-band]) {
+	gap: 0.125rem;
+	align-items: center;
+	padding-block-start: 0;
+	padding-inline-start: 0.375rem;
+	background: transparent;
+}
+
+:root[data-ronsanzone-themes-skin="threads"] [data-pane-tabs]::after {
+	border: 0;
+}
+
+:root[data-ronsanzone-themes-skin="threads"] [data-pane-tabs] [data-pane-tab] {
+	block-size: 1.75rem;
+	border-radius: 0.375rem;
+	background: transparent;
+}
+
+:root[data-ronsanzone-themes-skin="threads"] [data-pane-tabs] [data-pane-tab]::before {
+	border: 0;
+}
+
+:root[data-ronsanzone-themes-skin="threads"] [data-pane-tabs] [data-pane-tab] > button {
+	block-size: 100%;
+	padding-inline: 0.625rem;
+}
+
+:root[data-ronsanzone-themes-skin="threads"] [data-pane-tabs] [data-pane-tab][data-active] {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+/* A person's message: a faint box with a hairline, the width of the column. */
+:root[data-ronsanzone-themes-skin="threads"] article[data-transcript-user][data-align] {
+	grid-template-columns: 0 auto minmax(0, 1fr);
+}
+
+:root[data-ronsanzone-themes-skin="threads"] article[data-transcript-user] > div:first-child {
+	max-inline-size: none;
+	border-radius: 0.5rem;
+	background: color-mix(in oklab, var(--semantic-color-text-primary) 3%, transparent);
+	box-shadow: inset 0 0 0 1px var(--semantic-color-border-secondary);
+}
+
+:root[data-ronsanzone-themes-skin="threads"] [data-composer-field] {
+	border-color: var(--semantic-color-border-secondary);
+	border-radius: 0.75rem;
+	background: color-mix(in oklab, var(--semantic-color-text-primary) 2%, var(--semantic-color-background-canvas));
+}
