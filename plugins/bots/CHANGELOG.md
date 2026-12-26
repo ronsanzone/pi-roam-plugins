@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.0]
+
+### Changed
+
+- A bot dresses in your theme's accent: hat, band and trousers change as you switch themes, its coral face stays. Further bots dress in other colours of the theme.
+
 ## [0.2.0]
 
 ### Changed
