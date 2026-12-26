@@ -69,7 +69,7 @@ export const Coordinators = projectsPlugin.local("coordinators", {
 				now: int(),
 			}),
 		),
-		/** Lets a worker go whose session a person archived or deleted. */
+		/** Lets a worker go whose session was archived or deleted. */
 		away: method(obj({ thing: CoordinatorId, session: SessionId, away: oneOf("archived", "deleted"), now: int() })),
 		/** Takes a worker back whose session a person restored. */
 		back: method(obj({ thing: CoordinatorId, session: SessionId, now: int() })),

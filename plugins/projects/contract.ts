@@ -46,7 +46,7 @@ export {
 export type { Session };
 
 /**
- * Something the coordinator is to hear of a worker: what it came to, or that a person archived or deleted its session
+ * Something the coordinator is to hear of a worker: what it came to, or that its session was archived or deleted
  * (`said` is empty then).
  */
 export const Told = obj({
@@ -111,7 +111,7 @@ export const Plan = obj({
 	/** The model its session was made with, for one made anew; `null`: the project's. */
 	model: nullable(KeptModel),
 	/**
-	 * A new coordinator session in place of one a person deleted: `making` from before it is made until it is written
+	 * A new coordinator session in place of one that was deleted: `making` from before it is made until it is written
 	 * down here, so that a server stopped in between finds it again; `unsaid` until a wake-up told it that it took over.
 	 */
 	takeover: oneOf("none", "making", "unsaid"),
@@ -147,7 +147,7 @@ export const REPORT_MAX = 10;
 
 /**
  * Version 3: a worker's news is a list, so that none takes another's place before the coordinator heard it, and a
- * worker whose session a person archived or deleted is `away`; `report` reads more than the newest answer (`last`);
+ * worker whose session was archived or deleted is `away`; `report` reads more than the newest answer (`last`);
  * the plan knows of a coordinator session made anew.
  */
 export const CoordinatorKind = CoordinatorKindV2.evolve((e) =>

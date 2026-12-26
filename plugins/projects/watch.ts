@@ -126,7 +126,7 @@ async function lookAt(
 		sessions.filter((session) => !facts.has(session) && !deleted.has(session)),
 		root,
 	);
-	// The coordinator's own session deleted by a person: another takes over, and the next look goes on with that one.
+	// The coordinator's own session deleted: another takes over, and the next look goes on with that one.
 	// Archived, it is the person's to restore: the workers are looked at, and their news waits for it.
 	if (lost.get(board.coordinator) === "deleted") return takeOver(thing, workspace, board, root);
 	// Its rules are looked at once per server, and only where the session is there: a deleted one has none to read,
@@ -139,13 +139,13 @@ async function lookAt(
 	const lookAtWorker = async (worker: Plan["workers"][number], from: SessionId) => {
 		const now = facts.get(worker.session);
 		if (now === undefined) {
-			// Archived or deleted by a person: it is let go and the coordinator told, once. Nothing reaches it meanwhile.
+			// Archived or deleted: it is let go, and the coordinator told once where that matters. Nothing reaches it meanwhile.
 			const away = lost.get(worker.session);
 			if (away !== undefined && away !== worker.away)
 				await store.away({ thing, session: worker.session, away, now: Date.now() }, root);
 			return;
 		}
-		// Restored by a person: a worker again, and what waited for it goes out below.
+		// Restored: a worker again, and what waited for it goes out below.
 		if (worker.away !== null) await store.back({ thing, session: worker.session, now: Date.now() }, root);
 		const happened = newsOf(worker.seen, now);
 		const read = happened?.answered ? await answersOf(worker.session, root) : undefined;

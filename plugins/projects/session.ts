@@ -1,4 +1,4 @@
-// The coordinator's own session: made with the rules when its thing is made, and made anew when a person deleted it.
+// The coordinator's own session: made with the rules when its thing is made, and made anew when it was deleted.
 // An archived one is the person's to restore: nothing takes its place.
 import {
 	type Ctx,
@@ -52,7 +52,7 @@ export async function giveRules(session: SessionId, ctx: Root, once = false): Pr
 }
 
 /**
- * Gives the coordinator `thing` of project `workspace` a new session after a person deleted the one `board` names: the
+ * Gives the coordinator `thing` of project `workspace` a new session after the one `board` names was deleted: the
  * tools are that session's from then on, and what waited for the old one reaches it. The board is marked before the
  * make, so a server that stopped between the make and its record finds that session again instead of making a second.
  * Called by the watcher alone, whose looks come one after another.

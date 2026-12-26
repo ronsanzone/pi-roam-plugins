@@ -63,7 +63,7 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 				const found = await coordinating(ctx);
 				const worker = found.board.workers.find((each) => each.session === session);
 				if (worker === undefined) throw invalid("args", `no worker of yours is session ${session}: see list`);
-				// Archived or deleted by a person: nothing reaches its session.
+				// Archived or deleted: nothing reaches its session.
 				const away = awayRefusal(worker);
 				if (away !== undefined) throw invalid("args", away);
 				return { ...found, worker };

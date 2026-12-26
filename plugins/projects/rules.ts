@@ -212,7 +212,8 @@ export function withNews(
 }
 
 /**
- * `plan` with worker `session` away: a person archived its session, or deleted it. It is no longer at work, so it holds
+ * `plan` with worker `session` away: its session was archived or deleted (by a person, or archived by its own agent).
+ * It is no longer at work, so it holds
  * no place and keeps no goal open, and the coordinator hears of it once. What waited to be sent stays with an archived
  * one, which a person may restore; a deleted one will never read it.
  */
@@ -260,8 +261,8 @@ export function awayRefusal({ name, away }: Worker): string | undefined {
 	if (away === null) return undefined;
 	const instead = "Start another worker for what is left (list has what this one last reported), or ask the person.";
 	return away === "archived"
-		? `${name} is archived: a person archived its session, and nothing reaches it until a person restores it. ${instead}`
-		: `${name} was deleted: a person deleted its session, with its conversation. ${instead}`;
+		? `${name} is archived: its session was archived, and nothing reaches it until a person restores it. ${instead}`
+		: `${name} was deleted: its session was deleted, with its conversation. ${instead}`;
 }
 
 /**
@@ -322,10 +323,10 @@ export function due(
 
 /** What a coordinator session made anew is told first: it knows nothing of the one before. */
 const TAKEOVER =
-	"You are a new coordinator session: a person deleted the one before, and you have none of its conversation. project_state has the goals and workers as they are, and each worker still has its own conversation: go on from there.";
+	"You are a new coordinator session: the one before was deleted, and you have none of its conversation. project_state has the goals and workers as they are, and each worker still has its own conversation: go on from there.";
 
 /**
- * `plan` with `session` as its coordinator session, made in place of one a person deleted. Its first wake-up says so:
+ * `plan` with `session` as its coordinator session, made in place of one that was deleted. Its first wake-up says so:
  * the batch that waited for the old one, which now goes to it, or else its next.
  */
 export function takenOver(plan: Plan, session: Plan["coordinator"]): Plan {
@@ -373,22 +374,25 @@ export function batched(plan: Plan, id: string, now: number, pace: Pace = PACE):
 /** News that doesn't wait for the gap between batches, and goes first in one. */
 const isUrgent = ({ kind }: Told) => kind !== "finished";
 
-/** What a line says of a worker whose session a person archived or deleted: no words of its own. */
+/**
+ * What a line says of a worker whose session was archived or deleted: no words of its own. Who did it is not known
+ * here (a worker's agent may archive its own session), and what it answered just before an archive can't be read.
+ */
 function awayText({ away, outgoing }: Pick<Worker, "away" | "outgoing">): string {
 	const instead = "Start another worker for what is left, or ask the person.";
 	if (away === "deleted")
-		return `its session is gone for good, with anything you sent that it had not read. It is not at work and holds no place. ${instead}`;
+		return `its session was deleted, with anything you sent that it had not read. It is not at work and holds no place. ${instead}`;
 	const waiting =
 		outgoing.length === 0
 			? ""
 			: ` (${outgoing.length} message${outgoing.length === 1 ? " of yours waits" : "s of yours wait"} for it)`;
-	return `its session is in the archive. It is not at work and holds no place; tell, report and stop are refused until a person restores it${waiting}. ${instead}`;
+	return `its session was archived. It is not at work and holds no place, and it may have answered since you last heard; tell, report and stop are refused until a person restores it${waiting}. ${instead}`;
 }
 
-/** A person's act on a worker's session, as a line names it and as the transcript shows it. */
+/** What became of a worker's session, as a line names it and as the transcript shows it. */
 const ACT = {
-	archived: { label: "archived by a person", shown: "Archived by a person." },
-	deleted: { label: "deleted by a person", shown: "Deleted by a person." },
+	archived: { label: "archived", shown: "Its session was archived." },
+	deleted: { label: "deleted", shown: "Its session was deleted." },
 } as const;
 
 /**
@@ -559,7 +563,7 @@ export function stateText(plan: Plan): string {
 		...(away.length === 0
 			? []
 			: [
-					"Archived or deleted by a person, not at work; nothing reaches them, and only a person restores an archived one:",
+					"Their session was archived or deleted: not at work, nothing reaches them, and only a person restores an archived one:",
 					...away.map(
 						(worker) =>
 							`- ${quoted(worker.name, 80)} (${worker.session})${on(worker)} · ${worker.away} · last reported ${quoted(worker.last?.said ?? "", KNOWS)}`,

@@ -783,10 +783,7 @@ it("makes the coordinator a new session when a person deleted its own, which tak
 		await go("go");
 		await heard(next, "Took over.");
 		const [news] = await entriesWith(next, NEWS);
-		assert.match(
-			news!,
-			/You are a new coordinator session: a person deleted the one before.*- finished · .*Built it\./,
-		);
+		assert.match(news!, /You are a new coordinator session: the one before was deleted.*- finished · .*Built it\./);
 		assert.ok((await entriesWith(next, "you keep choosing the next move")).length > 0, "it has the rules");
 		assert.ok((await entriesWith(next, "The project as the server has it now")).length > 0, "and the state");
 		assert.equal((await board()).goals[0]?.state, "done", "the tools are the new session's");
@@ -912,8 +909,8 @@ it("lets go of a worker a person archived or deleted: its place and its goal are
 		await heard(lead, "Closed it.");
 		await batches(lead, 2);
 		const [first, second] = await entriesWith(lead, NEWS);
-		assert.match(first!, /- archived by a person · .*Shelved/);
-		assert.match(second!, /- deleted by a person · .*Binned/);
+		assert.match(first!, /- archived · .*Shelved/);
+		assert.match(second!, /- deleted · .*Binned/);
 		for (const why of [
 			"REFUSED tell: Shelved is archived",
 			"REFUSED report: Shelved is archived",
@@ -974,7 +971,7 @@ it("keeps what waits for an archived worker, and takes it back as a worker when 
 	await say(session, "Hello");
 	await heard(lead, "Heard what it told the person.");
 	await batches(lead, 4);
-	assert.match((await entriesWith(lead, NEWS))[1]!, /- archived by a person · .*Shelved.*1 message of yours waits/);
+	assert.match((await entriesWith(lead, NEWS))[1]!, /- archived · .*Shelved.*1 message of yours waits/);
 	const [back] = (await board()).workers;
 	assert.deepEqual([back?.away, back?.awaiting, back?.outgoing, back?.news], [null, false, [], []]);
 });
@@ -1068,10 +1065,7 @@ it("takes over a plan of version 0.3.1: a worker at work, two not heard of yet, 
 		await heard(lead, "Heard two.");
 		const [news] = await entriesWith(lead, NEWS);
 		assert.match(news!, /- finished · .*Quick is done\./);
-		assert.match(
-			news!,
-			/- archived by a person · .*2 since you last heard, oldest first: finished .*Shelved is done\./,
-		);
+		assert.match(news!, /- archived · .*2 since you last heard, oldest first: finished .*Shelved is done\./);
 		await go("go");
 		await heard(lead, "Heard the builder.");
 		await archive(shelved!.session, false);

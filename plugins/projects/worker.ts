@@ -179,7 +179,7 @@ export default defineFacet((_host, self) => {
 				name: "list",
 				description:
 					"Lists your goals and workers whole: each worker's goal, whether it is at work, its note and last news, and " +
-					"`away` when a person archived or deleted its session (nothing reaches it then).",
+					"`away` when its session was archived or deleted (nothing reaches it then).",
 				parameters: obj({}),
 				structuredOutputSchema: obj({
 					limit: int(),
