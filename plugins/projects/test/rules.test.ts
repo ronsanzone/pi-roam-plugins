@@ -116,9 +116,10 @@ it("takes in every answer a worker gave since the last, in order, the first whil
 	const rests = withNews(on, "a", { ...IDLE, answeredAt: 9 }, answers, 200);
 	assert.deepEqual([said(rests), rests.workers[0]?.awaiting], [["First.", "Second."], false]);
 
-	// It answered, and the answer is not among what its session lets be read (too far back, or no words in it): told
-	// all the same, with where to look, and asked after once.
-	const UNREAD = /^- finished · "a" \(a\): it answered, but the answer could not be read here: read it with report/m;
+	// It answered, and the answer is not among what its session lets be read (too far back, thinking only, cut off):
+	// told all the same, and never sent to report for it, which would hand back an older answer as if it were this one.
+	const UNREAD =
+		/^- finished · "a" \(a\): it answered, but not in words that can be read from here: report may show an older answer, so ask it with tell to say it again(?: · at work again, .*)?$/m;
 	const unread = withNews(board(worker("a", { seen })), "a", { ...AT_WORK, answeredAt: 9 }, [], 100);
 	assert.deepEqual(
 		[unread.newsAt, said(unread), unread.workers[0]?.seen.answered, unread.workers[0]?.awaiting],
@@ -126,7 +127,10 @@ it("takes in every answer a worker gave since the last, in order, the first whil
 		"at work again: still at work, and not asked again",
 	);
 	assert.match(batched(unread, "b", 200, PACE).batch?.text ?? "", UNREAD);
-	assert.equal(batched(unread, "b", 200, PACE).batch?.wake.items[0]?.said, "Its answer could not be read here.");
+	assert.equal(
+		batched(unread, "b", 200, PACE).batch?.wake.items[0]?.said,
+		"It answered, but not in words that can be read.",
+	);
 	assert.equal(withNews(unread, "a", { ...AT_WORK, answeredAt: 9 }, [], 200), unread);
 	const wordless = withNews(board(worker("a", { seen })), "a", { ...IDLE, answeredAt: 9 }, [], 100);
 	assert.deepEqual([said(wordless), wordless.workers[0]?.awaiting], [[""], false], "at rest: heard of all the same");
@@ -134,7 +138,7 @@ it("takes in every answer a worker gave since the last, in order, the first whil
 	const mixed = withNews(wordless, "a", { ...IDLE, answeredAt: 10 }, [{ at: 10, said: "Later." }], 150);
 	assert.match(
 		batched(mixed, "b", 200, PACE).batch?.text ?? "",
-		/2 since you last heard, oldest first: finished, but the answer could not be read here, then finished "Later\." · not all of it is here: report with last 2/,
+		/2 since you last heard, oldest first: finished, but not in words that can be read from here \(report may show an older answer: ask it with tell to say it again\), then finished "Later\."$/m,
 	);
 
 	const broke = withNews(
@@ -153,6 +157,25 @@ it("takes in every answer a worker gave since the last, in order, the first whil
 		],
 	);
 	assert.equal(broke.workers[0]?.last?.kind, "failed");
+
+	// Report can't read it either: it is left out of how many answers report is asked for.
+	const cut = withNews(
+		withNews(
+			wordless,
+			"a",
+			{ ...IDLE, answeredAt: 10 },
+			[{ at: 10, said: `Long. ${"On and on. ".repeat(60)}` }],
+			150,
+		),
+		"a",
+		{ ...IDLE, answeredAt: 11 },
+		[{ at: 11, said: `Longer. ${"On and on. ".repeat(60)}` }],
+		160,
+	);
+	assert.match(
+		batched(cut, "b", 200, PACE).batch?.text ?? "",
+		/3 since you last heard, .* · not all of it is here: report with last 2 reads its 2 newest answers whole$/m,
+	);
 
 	const long = withNews(
 		board(worker("a")),

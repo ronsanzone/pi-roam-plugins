@@ -196,7 +196,7 @@ export function withNews(
 		.filter(({ at }) => at > worker.seen.answered)
 		.map(({ at, said, person }) => ({ kind: "finished", at, said, person: person === true }));
 	// It answered, and no answer newer than the last one taken in is among what its session lets be read: too far back
-	// by now, or without words. Told all the same, without words: the line says where to read it.
+	// by now, of thinking only, or cut off. Told all the same, without words: the line says what to do about it.
 	if (given.length === 0 && happened.answered)
 		given.push({ kind: "finished", at: facts.answeredAt, said: "", person: false });
 	// Dated by when it was seen: the facts' time is the session's last message, which a run failing at once never
@@ -524,14 +524,15 @@ function lineOf(worker: Worker, plan: Plan): { item: Wake["items"][number]; text
 		if (kind !== "archived" && kind !== "deleted") {
 			// What came of the person's own message to the worker: theirs to have decided, not the coordinator's to undo.
 			const label = person ? `${kind}, answering the person` : kind;
-			// An answer that could not be read (`withNews`) has no words to quote.
+			// An answer that could not be read (`withNews`) has no words to quote. Report reads answers the same way, and
+			// would hand back the one before as if it were this: the line sends to the worker itself, not to report.
 			if (kind === "finished" && said[at] === "") {
-				const unread = "the answer could not be read here";
+				const unread = "but not in words that can be read from here";
 				return {
 					label,
-					words: `it answered, but ${unread}: read it with report`,
-					after: `${label}, but ${unread}`,
-					shown: "Its answer could not be read here.",
+					words: `it answered, ${unread}: report may show an older answer, so ask it with tell to say it again`,
+					after: `${label}, ${unread} (report may show an older answer: ask it with tell to say it again)`,
+					shown: "It answered, but not in words that can be read.",
 				};
 			}
 			const words = quoted(said[at] ?? "");
@@ -556,11 +557,11 @@ function lineOf(worker: Worker, plan: Plan): { item: Wake["items"][number]; text
 	const on =
 		worker.awaiting && newest === "finished" ? " · at work again, on what it got since: more news will come" : "";
 	if (parts.length === 1 && more === 0) return { item, text: `${head}: ${parts[0]?.words ?? ""}${on}${about}` };
-	// By itself report reads the newest answer alone.
-	const answers = Math.min(REPORT_MAX, more + news.filter(({ kind }) => kind === "finished").length);
+	// By itself report reads the newest answer alone. One it can't read is none it could be asked for.
+	const read = news.filter(({ kind }, at) => kind === "finished" && said[at] !== "").length;
+	const answers = Math.min(REPORT_MAX, more + read);
 	const whole =
-		answers > 1 &&
-		(more > 0 || said.some((each, at) => each.endsWith("…") || (each === "" && news[at]?.kind === "finished")))
+		answers > 1 && (more > 0 || said.some((each) => each.endsWith("…")))
 			? ` · not all of it is here: report with last ${answers} reads its ${answers} newest answers whole`
 			: "";
 	return {
