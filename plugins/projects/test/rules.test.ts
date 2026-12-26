@@ -112,14 +112,26 @@ it("takes in every answer a worker gave since the last, in order, the first whil
 	const rests = withNews(on, "a", { ...IDLE, answeredAt: 9 }, answers, 200);
 	assert.deepEqual([said(rests), rests.workers[0]?.awaiting], [["First.", "Second."], false]);
 
-	const silent = withNews(board(worker("a", { seen })), "a", { ...AT_WORK, answeredAt: 9 }, [], 100);
+	// It answered, and the answer is not among what its session lets be read (too far back, or no words in it): told
+	// all the same, with where to look, and asked after once.
+	const UNREAD = /^- finished · "a" \(a\): it answered, but the answer could not be read here: read it with report/m;
+	const unread = withNews(board(worker("a", { seen })), "a", { ...AT_WORK, answeredAt: 9 }, [], 100);
 	assert.deepEqual(
-		[silent.newsAt, said(silent), silent.workers[0]?.seen.answered, silent.workers[0]?.awaiting],
-		[null, [], 9, true],
-		"nothing of it to read: no news, and not asked again",
+		[unread.newsAt, said(unread), unread.workers[0]?.seen.answered, unread.workers[0]?.awaiting],
+		[100, [""], 9, true],
+		"at work again: still at work, and not asked again",
 	);
+	assert.match(batched(unread, "b", 200, PACE).batch?.text ?? "", UNREAD);
+	assert.equal(batched(unread, "b", 200, PACE).batch?.wake.items[0]?.said, "Its answer could not be read here.");
+	assert.equal(withNews(unread, "a", { ...AT_WORK, answeredAt: 9 }, [], 200), unread);
 	const wordless = withNews(board(worker("a", { seen })), "a", { ...IDLE, answeredAt: 9 }, [], 100);
 	assert.deepEqual([said(wordless), wordless.workers[0]?.awaiting], [[""], false], "at rest: heard of all the same");
+	assert.match(batched(wordless, "b", 200, PACE).batch?.text ?? "", UNREAD);
+	const mixed = withNews(wordless, "a", { ...IDLE, answeredAt: 10 }, [{ at: 10, said: "Later." }], 150);
+	assert.match(
+		batched(mixed, "b", 200, PACE).batch?.text ?? "",
+		/2 since you last heard, oldest first: finished, but the answer could not be read here, then finished "Later\." · not all of it is here: report with last 2/,
+	);
 
 	const broke = withNews(
 		board(worker("a", { seen })),
