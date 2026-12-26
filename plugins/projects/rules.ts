@@ -5,6 +5,7 @@
 
 import type { Goal, News, Plan, Wake, Worker } from "./contract.ts";
 import type { BoardV1 } from "./contract-v1.ts";
+import type { PlanV2 } from "./contract-v2.ts";
 
 /** A session as the things layer shows it (`SessionSummary` and `touchedAt`). */
 export type Facts = {
@@ -27,12 +28,14 @@ export const PACE: Pace = { gather: 5_000, gap: 60_000, stall: 3 * 60_000, check
 
 const LINES = 8;
 const SAID = 300;
+/** How many of a worker's news the board keeps for the next batch: what a line of it can show. */
+const NEWS_KEPT = 3;
 
-/** A board stored by version 0.1.0 as a plan. It kept no start of a worker's work: that counts from `now`. */
-export function planOf(
+/** A board stored by version 0.1.0 as version 2's plan. It kept no start of a worker's work: that counts from `now`. */
+export function secondOf(
 	{ coordinator, limit, workers, batch, newsAt, batchedAt }: BoardV1,
 	now: number = Date.now(),
-): Plan {
+): PlanV2 {
 	return {
 		coordinator,
 		limit,
@@ -46,8 +49,30 @@ export function planOf(
 	};
 }
 
+/** A board or plan stored by an earlier version as today's plan: what a worker had not been heard of is its one news. */
+export function planOf(old: BoardV1 | PlanV2, now: number = Date.now()): Plan {
+	const second = "goals" in old ? old : secondOf(old, now);
+	return {
+		...second,
+		workers: second.workers.map(({ unheard, ...worker }) => ({
+			...worker,
+			news: unheard && worker.last !== null ? [kept(worker.last)] : [],
+			more: 0,
+		})),
+	};
+}
+
+/** `plan` as a holder of the second version reads it. */
+export function secondFrom(plan: Plan): PlanV2 {
+	return {
+		...plan,
+		workers: plan.workers.map(({ news, more: _more, ...worker }) => ({ ...worker, unheard: news.length > 0 })),
+	};
+}
+
 /** `plan` as a holder of the first version reads it. */
-export function boardOf({ coordinator, limit, workers, batch, newsAt, batchedAt }: Plan): BoardV1 {
+export function boardOf(plan: Plan): BoardV1 {
+	const { coordinator, limit, workers, batch, newsAt, batchedAt } = secondFrom(plan);
 	return {
 		coordinator,
 		limit,
@@ -56,6 +81,16 @@ export function boardOf({ coordinator, limit, workers, batch, newsAt, batchedAt 
 		newsAt,
 		batchedAt,
 	};
+}
+
+/** News as the board keeps it for the next batch: no more of its words than a line shows. */
+const kept = (news: News): News => ({ ...news, said: cut(flat(news.said), SAID) });
+
+/** `worker` with `news` to tell, the newest `NEWS_KEPT` kept. */
+function telling(worker: Worker, news: readonly News[]): Worker {
+	const all = [...worker.news, ...news.map(kept)];
+	const over = Math.max(0, all.length - NEWS_KEPT);
+	return { ...worker, news: all.slice(over), more: worker.more + over };
 }
 
 /** What `facts` say happened to a worker since `seen`; `undefined`: nothing, or it still works. */
@@ -82,13 +117,13 @@ export function withNews(plan: Plan, session: string, facts: Facts, said: string
 	const news = worker && newsOf(worker.seen, facts);
 	if (worker === undefined || news === undefined) return plan;
 	const own = worker.stopping && news.kind === "stopped";
+	const last = { ...news, said };
 	const next: Worker = {
-		...worker,
+		...telling(worker, own ? [] : [last]),
 		// Work handed to it that has not reached it yet still counts.
 		awaiting: worker.outgoing.length > 0,
 		note: "",
-		last: { ...news, said },
-		unheard: worker.unheard || !own,
+		last,
 		stopping: false,
 		seen: {
 			answered: Math.max(worker.seen.answered, facts.answeredAt),
@@ -111,7 +146,7 @@ export function withNews(plan: Plan, session: string, facts: Facts, said: string
  * a while, and not reminded of since something last moved there.
  */
 export function stalled(plan: Plan, now: number, pace: Pace = PACE): Goal[] {
-	const working = plan.workers.filter((worker) => worker.awaiting || worker.unheard);
+	const working = plan.workers.filter((worker) => worker.awaiting || worker.news.length > 0);
 	if (working.some(({ goal }) => goal === null)) return [];
 	return plan.goals.filter(
 		(goal) =>
@@ -153,7 +188,7 @@ export function due(
 	if (coordinator.run === "busy" || coordinator.run === "stopped") return false;
 	if (plan.newsAt !== null) {
 		if (now - plan.newsAt < pace.gather) return false;
-		const urgent = plan.workers.some((worker) => worker.unheard && worker.last?.kind !== "finished");
+		const urgent = plan.workers.some(({ news }) => news.some(isUrgent));
 		return urgent || now - plan.batchedAt >= pace.gap;
 	}
 	// A person may be reading its answer, or writing.
@@ -165,19 +200,14 @@ export function due(
 /** `plan` with its news and stalled goals put into one batch named `id`; without one when there is neither. */
 export function batched(plan: Plan, id: string, now: number, pace: Pace = PACE): Plan {
 	const unheard = plan.workers
-		.filter((worker) => worker.unheard)
-		.sort((a, b) => Number(a.last?.kind === "finished") - Number(b.last?.kind === "finished"));
+		.filter(({ news }) => news.length > 0)
+		.sort((a, b) => Number(b.news.some(isUrgent)) - Number(a.news.some(isUrgent)));
 	const late = overdue(plan, now, pace);
 	const still = [...new Set([...stalled(plan, now, pace), ...late.goals])];
 	if (unheard.length + still.length + late.workers.length === 0) return { ...plan, newsAt: null };
+	const told = unheard.slice(0, LINES).map((worker) => lineOf(worker, plan));
 	const wake: Wake = {
-		items: unheard.slice(0, LINES).map(({ session, name, last, goal }) => ({
-			session,
-			name,
-			kind: last?.kind ?? "finished",
-			said: cut(flat(last?.said ?? ""), SAID),
-			goal,
-		})),
+		items: told.map(({ item }) => item),
 		more: Math.max(0, unheard.length - LINES),
 		// A worker on no goal stands for itself: its session and its name.
 		stalled: [
@@ -187,12 +217,65 @@ export function batched(plan: Plan, id: string, now: number, pace: Pace = PACE):
 	};
 	return {
 		...plan,
-		batch: { id, text: wakeText(wake, plan, now), wake },
+		batch: {
+			id,
+			text: wakeText(
+				told.map(({ text }) => text),
+				wake,
+				plan,
+				now,
+			),
+			wake,
+		},
 		newsAt: null,
 		batchedAt: now,
-		workers: plan.workers.map((worker) => (worker.unheard ? { ...worker, unheard: false } : worker)),
+		workers: plan.workers.map((worker) => (worker.news.length > 0 ? { ...worker, news: [], more: 0 } : worker)),
 		goals: plan.goals.map((goal) => (still.includes(goal) ? { ...goal, nudged: true } : goal)),
 	};
+}
+
+/** News that doesn't wait for the gap between batches, and goes first in one. */
+const isUrgent = ({ kind }: News) => kind !== "finished";
+
+/**
+ * A worker's news as one line of a batch, whatever it came to since the last: what the coordinator reads, and what the
+ * transcript shows a person. Its words share the line's room, so an earlier answer is never dropped for a later one.
+ */
+function lineOf(
+	{ session, name, news, more, goal: id }: Worker,
+	plan: Plan,
+): { item: Wake["items"][number]; text: string } {
+	const said = shared(
+		news.map((each) => flat(each.said)),
+		SAID,
+	);
+	const kind = news.at(-1)?.kind ?? "finished";
+	const goal = plan.goals.find((each) => each.id === id);
+	const about = goal
+		? ` · goal ${goal.id}, done means ${quoted(goal.done)}, your next step was ${quoted(goal.next)}`
+		: "";
+	const item = { session, name, kind, said: said.filter((each) => each !== "").join(" → "), goal: id };
+	const head = `- ${kind} · ${quoted(name, 80)} (${session})`;
+	if (news.length === 1 && more === 0) return { item, text: `${head}: ${quoted(said[0] ?? "")}${about}` };
+	const parts = news.map((each, at) => `${each.kind} ${quoted(said[at] ?? "")}`);
+	return {
+		item,
+		text: `${head}: ${news.length + more} since you last heard, oldest first: ${more > 0 ? `${more} earlier, then ` : ""}${parts.join(", then ")}${about}`,
+	};
+}
+
+/** `texts` cut to `max` characters together: the short ones whole, the room left shared evenly by the long ones. */
+function shared(texts: readonly string[], max: number): string[] {
+	const out = [...texts];
+	let room = max;
+	let left = texts.length;
+	// The shortest first: what one doesn't need of its share goes to the longer ones.
+	for (const at of texts.map((_, index) => index).sort((a, b) => (texts[a]?.length ?? 0) - (texts[b]?.length ?? 0))) {
+		out[at] = cut(texts[at] ?? "", Math.max(1, Math.floor(room / left)));
+		room -= out[at].length;
+		left -= 1;
+	}
+	return out;
 }
 
 const flat = (text: string) => text.replace(/\s+/g, " ").trim();
@@ -209,20 +292,15 @@ function lasting(ms: number): string {
 	return minutes < 90 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
 }
 
-function wakeText({ items, more, stalled: still }: Wake, plan: Plan, now: number): string {
+/** A batch's text: `told`, the lines of the workers' news, and the goals and workers of `wake` nothing moves on. */
+function wakeText(told: readonly string[], { more, stalled: still }: Wake, plan: Plan, now: number): string {
 	const goalOf = (id: string | null) => plan.goals.find((goal) => goal.id === id);
 	const news =
-		items.length === 0
+		told.length === 0
 			? []
 			: [
-					`Worker news (${items.length + more}). ${HEAD}`,
-					...items.map(({ kind, name, session, said, goal: id }) => {
-						const goal = goalOf(id);
-						const about = goal
-							? ` · goal ${goal.id}, done means ${quoted(goal.done)}, your next step was ${quoted(goal.next)}`
-							: "";
-						return `- ${kind} · ${quoted(name, 80)} (${session}): ${quoted(said)}${about}`;
-					}),
+					`Worker news (${told.length + more}). ${HEAD}`,
+					...told,
 					...(more > 0 ? [`- and ${more} more: call list.`] : []),
 					"For each: does it get its goal to done? Then choose the next move, do it, and save the goal's next step.",
 				];

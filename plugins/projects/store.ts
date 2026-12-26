@@ -22,8 +22,9 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { Batch, CoordinatorId, type Goal, GoalArgs, Offer, Outgoing, Plan, Worker } from "./contract.ts";
 import { BoardV1 } from "./contract-v1.ts";
+import { PlanV2 } from "./contract-v2.ts";
 import { projectsPlugin } from "./plugin.ts";
-import { batched, moved, planOf, withNews } from "./rules.ts";
+import { batched, moved, planOf, secondOf, withNews } from "./rules.ts";
 
 const Row = obj({ thing: CoordinatorId, workspace: WorkspaceId, board: Plan });
 const Of = obj({ thing: CoordinatorId });
@@ -79,8 +80,12 @@ export const RowsV1 = projectsPlugin.table("coordinators", {
 	columns: { thing: CoordinatorId, workspace: WorkspaceId, board: json(BoardV1, { version: 1 }) },
 	key: ["thing"],
 });
-const Rows = evolveTable(RowsV1, (t) =>
-	t.json("board", json(Plan, { version: 2, migrate: (old) => planOf(old as BoardV1) })),
+/** The rows of 0.2.0 to 0.3.1. */
+export const RowsV2 = evolveTable(RowsV1, (t) =>
+	t.json("board", json(PlanV2, { version: 2, migrate: (old) => secondOf(old as BoardV1) })),
+);
+const Rows = evolveTable(RowsV2, (t) =>
+	t.json("board", json(Plan, { version: 3, migrate: (old) => planOf(old as BoardV1 | PlanV2) })),
 );
 
 export function serveStore(host: FacetHost<PiRoamPrincipal>): void {

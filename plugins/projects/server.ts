@@ -38,7 +38,7 @@ import {
 } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
-import { boardOf } from "./rules.ts";
+import { boardOf, secondFrom } from "./rules.ts";
 import { Coordinators, serveStore } from "./store.ts";
 import { BRIEF, deliver, send, serveWatch } from "./watch.ts";
 
@@ -148,7 +148,8 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 								note: "",
 								startedAt: Date.now(),
 								last: null,
-								unheard: false,
+								news: [],
+								more: 0,
 								stopping: false,
 								seen: { answered: 0, ended: 0 },
 								outgoing: [message],
@@ -256,6 +257,8 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 				setLimit: ({ limit }, ctx) => store.setLimit({ thing, limit }, ctx),
 			};
 		},
+		// Holders built against version 2 read the plan as it was then.
+		accepts: { 2: { state: { plan: secondFrom } } },
 		making: async ({ thing, workspace, input }, ctx) => {
 			const place = await ctx.get(WorkspaceKindOf, { workspace });
 			if ((await until(place.kind, (kind) => kind !== undefined, ctx)) !== Project.name) {

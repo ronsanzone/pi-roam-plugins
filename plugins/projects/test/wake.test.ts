@@ -14,6 +14,7 @@ import {
 	sessionOf,
 	until,
 	uuidv7,
+	Workspace,
 	type WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
@@ -36,6 +37,7 @@ import { type Plan as Board, type CoordinatorId, CoordinatorKind, type Wake } fr
 import { projectsPlugin } from "../plugin.ts";
 import { Coordinators } from "../store.ts";
 import { Coordinators as CoordinatorsV1 } from "./fixtures/v0.1.0/store.ts";
+import { Coordinators as CoordinatorsV2 } from "./fixtures/v0.3.1/store.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const NEWS = "Worker news (";
@@ -50,8 +52,8 @@ let folder: string;
 let owner: PagePerson;
 let home: WorkspaceId;
 let thing: CoordinatorId;
-/** The server runs version 0.1.0. */
-let first = false;
+/** The version the server runs: a fixture's, or today's. */
+let version: "0.1.0" | "0.3.1" | "now" = "now";
 
 type Scope = Parameters<Parameters<TestServer["host"]["root"]>[0]>[0];
 const server = <T>(fn: (ctx: Scope) => Promise<T>) => t.host.root(fn, context);
@@ -74,7 +76,22 @@ async function serve(from: string): Promise<void> {
 	});
 }
 beforeEach(() => serve(ROOT));
+/** The same with the plugin as version `earlier` had it. */
+async function serveEarlier(earlier: "0.1.0" | "0.3.1"): Promise<void> {
+	await t.close(context);
+	await rm(folder, { recursive: true, force: true });
+	await serve(join(ROOT, `test/fixtures/v${earlier}`));
+	version = earlier;
+}
+/** Today's plugin in its place, applied while the sessions run, as on a person's Pi. */
+async function upgrade(): Promise<void> {
+	await install(ROOT);
+	await until(t.plugins, ({ dirty }) => dirty.length > 0, within("the edit seen", context));
+	await t.apply(context);
+	version = "now";
+}
 afterEach(async () => {
+	version = "now";
 	await t?.close(context);
 	await rm(folder, { recursive: true, force: true });
 });
@@ -130,7 +147,7 @@ async function coordinator(choice: ModelChoice, limit = 4): Promise<SessionId> {
 }
 const board = (): Promise<Board> =>
 	server(async (ctx) => {
-		const store = first ? await ctx.get(CoordinatorsV1, {}) : await ctx.get(Coordinators, {});
+		const store = await ctx.get({ "0.1.0": CoordinatorsV1, "0.3.1": CoordinatorsV2, now: Coordinators }[version], {});
 		return (await store.read({ thing }, ctx))!.board as Board;
 	});
 async function boardWhen(is: (board: Board) => boolean): Promise<Board> {
@@ -191,8 +208,8 @@ it("wakes the coordinator once with a worker's report, also after a restart", as
 	assert.match(news!, /finished · .*Fix the login.*The login works again\./);
 	const now = await board();
 	assert.deepEqual(
-		now.workers.map(({ name, awaiting, unheard, outgoing }) => ({ name, awaiting, unheard, outgoing })),
-		[{ name: "Fix the login", awaiting: false, unheard: false, outgoing: [] }],
+		now.workers.map(({ name, awaiting, news, outgoing }) => ({ name, awaiting, news, outgoing })),
+		[{ name: "Fix the login", awaiting: false, news: [], outgoing: [] }],
 	);
 	assert.equal((await entriesWith(now.workers[0]!.session, "Login is broken.")).length, 1, "one brief");
 
@@ -421,7 +438,7 @@ it("stays quiet once a person stopped the coordinator, until they write to it ag
 	await say(lead, "Go");
 	await began("never");
 	await asOwner(async (ctx) => withTicks(await conversation(lead, ctx), "stop")!.abort(ctx));
-	await boardWhen(({ workers }) => workers[0]?.unheard === true);
+	await boardWhen(({ workers }) => workers[0]?.news.length === 1);
 	await batches(lead, 0);
 	await say(lead, "Go on");
 	await batches(lead, 1);
@@ -572,10 +589,7 @@ it("shows a worker's note until it reports, and takes one from nobody else", asy
 });
 
 it("takes over a coordinator of version 0.1.0 with its workers, and gives it today's rules", async () => {
-	await t.close(context);
-	await rm(folder, { recursive: true, force: true });
-	await serve(join(ROOT, "test/fixtures/v0.1.0"));
-	first = true;
+	await serveEarlier("0.1.0");
 	const worker = await model(waits("go"), "Built it.");
 	const lead = await coordinator(
 		await model(
@@ -589,11 +603,7 @@ it("takes over a coordinator of version 0.1.0 with its workers, and gives it tod
 	await began("go");
 	await heard(lead, "Handed out.");
 	const before = await board();
-	// Applied while the coordinator and its worker run, as on a person's Pi.
-	await install(ROOT);
-	await until(t.plugins, ({ dirty }) => dirty.length > 0, within("the edit seen", context));
-	await t.apply(context);
-	first = false;
+	await upgrade();
 	// Long enough for a wake-up nobody asked for to show.
 	await pause(3000);
 	const after = await board();
@@ -604,6 +614,76 @@ it("takes over a coordinator of version 0.1.0 with its workers, and gives it tod
 	await boardWhen(({ goals }) => goals.length === 1);
 	assert.ok((await entriesWith(lead, "you keep choosing the next move")).length > 0, "today's rules");
 });
+
+it("takes over a plan of version 0.3.1: a worker at work, two not heard of yet, and a message still to send", async () => {
+	await serveEarlier("0.3.1");
+	const start = (name: string, choice: ModelChoice) => ["start", { name, brief: name, model: choice }] as const;
+	const lead = await coordinator(
+		await model(
+			calls(
+				start("Builder", await model(waits("go"), "Built it.")),
+				start("Quick", await model("Quick is done.")),
+				start("Shelved", await model("Shelved is done.", "Read it.")),
+			),
+			waits("never"),
+			"Back.",
+			"Heard two.",
+			"Heard the builder.",
+			"Heard the rest.",
+		),
+	);
+	try {
+		await say(lead, "Go");
+		await began("never");
+		await began("go");
+		// Stopped by a person: what the workers come to waits on the board.
+		await asOwner(async (ctx) => withTicks(await conversation(lead, ctx), "stop")!.abort(ctx));
+		const unheard = (now: Board) => (now.workers as unknown as { unheard: boolean }[]).map((each) => each.unheard);
+		const before = await boardWhen((now) => unheard(now).join() === "false,true,true");
+		const [, , shelved] = before.workers;
+		// Version 0.3.1 sends an archived worker nothing: what is queued for it stays.
+		await archive(shelved!.session, true);
+		const message = { id: "tell:left", text: "LEFT-QUEUED" };
+		await server(async (ctx) =>
+			(await ctx.get(CoordinatorsV2, {})).queue({ thing, session: shelved!.session, message, now: Date.now() }, ctx),
+		);
+		await pause(500);
+		await upgrade();
+		await pause(1_000);
+		const after = await board();
+		assert.deepEqual(
+			after.workers.map(({ name, awaiting, news, more, outgoing }) => ({ name, awaiting, news, more, outgoing })),
+			[
+				{ name: "Builder", awaiting: true, news: [], more: 0, outgoing: [] },
+				{ name: "Quick", awaiting: false, news: [before.workers[1]!.last], more: 0, outgoing: [] },
+				{ name: "Shelved", awaiting: true, news: [before.workers[2]!.last], more: 0, outgoing: [message] },
+			],
+		);
+		assert.deepEqual([after.coordinator, after.limit, after.batch], [lead, before.limit, null]);
+		await say(lead, "Go on");
+		await heard(lead, "Heard two.");
+		const [news] = await entriesWith(lead, NEWS);
+		assert.match(news!, /Quick is done\./);
+		assert.match(news!, /Shelved is done\./);
+		await go("go");
+		await heard(lead, "Heard the builder.");
+		await archive(shelved!.session, false);
+		await heard(lead, "Heard the rest.");
+		assert.equal((await entriesWith(shelved!.session, "LEFT-QUEUED")).length, 1);
+		await batches(lead, 3);
+	} finally {
+		await go("never");
+	}
+});
+
+/** Archives worker `session` as a person does, or restores it. */
+const archive = (session: SessionId, archived: boolean) =>
+	asOwner(async (ctx) => {
+		await withTicks(await ctx.get(Workspace, { workspace: home }), "move")!.archiveWorkspace(
+			{ workspace: session as string as WorkspaceId, archived },
+			ctx,
+		);
+	});
 
 type Steer = {
 	takeOffers(args: { ids: string[] }, ctx: Scope): Promise<unknown>;
