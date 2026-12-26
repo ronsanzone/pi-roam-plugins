@@ -202,9 +202,11 @@ async function eventually<T>(what: string, look: () => Promise<T | undefined | f
 	throw new Error(`never: ${what} ${JSON.stringify(lines)}`);
 }
 
-it("takes the owner's texts into the session, nobody else's, and texts its answers back once", async () => {
+/** This Mac's Messages, with nothing of the real one: `text` comes in, `out` is what was sent. */
+async function fakeMessages() {
 	const file = join(folder, "imsg.mjs");
 	await writeFile(file, FAKE_IMSG, { mode: 0o755 });
+	await writeFile(join(folder, "in"), "");
 	const messages = new DatabaseSync(join(folder, "chat.db"));
 	messages.exec("CREATE TABLE message (id INTEGER PRIMARY KEY, guid TEXT, service TEXT)");
 	const text = (id: number, sender: string, words: string, service = "iMessage") => {
@@ -225,6 +227,16 @@ it("takes the owner's texts into the session, nobody else's, and texts its answe
 		RONSANZONE_REACH_TICK_MS: "100",
 		RONSANZONE_REACH_PATIENCE_MS: "3000",
 	});
+	const over = () => {
+		messages.close();
+		for (const name of Object.keys(process.env))
+			if (/^(FAKE_IMSG|RONSANZONE_REACH)/.test(name)) delete process.env[name];
+	};
+	return { messages, text, out, over };
+}
+
+it("takes the owner's texts into the session, nobody else's, and texts its answers back once", async () => {
+	const { messages, text, out, over } = await fakeMessages();
 	try {
 		await text(1, "+14155550123", "From before it was set up");
 		const say = `await tools.ronsanzone__reach__notices__say({ title: "Brief", text: "Calendar clear.", urgency: "now" })`;
@@ -286,9 +298,56 @@ it("takes the owner's texts into the session, nobody else's, and texts its answe
 		await text(1, "+14155550123", "Still there?");
 		await eventually("an answer after it", async () => (await out()).some((each) => each.text === "Still here."));
 	} finally {
-		messages.close();
-		for (const name of Object.keys(process.env))
-			if (/^(FAKE_IMSG|RONSANZONE_REACH)/.test(name)) delete process.env[name];
+		over();
+	}
+});
+
+it("texts back once that it is on it, before an answer that takes a while and not before a quick one", async () => {
+	const { text, out, over } = await fakeMessages();
+	process.env.RONSANZONE_REACH_ON_IT_MS = "1000";
+	try {
+		const slow = callAnswer("bash", { command: "sleep 4" });
+		await sessionWith(["Quick.", slow, "Slow.", slow, "Slow again."], { provider: "texts", from: ["+14155550123"] });
+		await eventually("its first look", () =>
+			t.host.root(async (ctx) => (await (await ctx.get(Lines, {})).all({}, ctx))[0]?.cursor === 0, context),
+		);
+		const words = async () => (await out()).map((each) => each.text);
+		await text(1, "+14155550123", "Something quick");
+		await eventually("the quick answer", async () => (await words()).includes("Quick."));
+		await text(2, "+14155550123", "Something slow");
+		await eventually("the word before it", async () => (await words()).includes("👀"));
+		await text(3, "+14155550123", "And this with it");
+		await eventually("the slow answer", async () => (await words()).includes("Slow."));
+		assert.deepEqual(await words(), ["Quick.", "👀", "Slow."]);
+		await eventually("nothing more owed", () =>
+			t.host.root(async (ctx) => (await (await ctx.get(Lines, {})).all({}, ctx))[0]?.owed.length === 0, context),
+		);
+		await text(4, "+14155550123", "Another slow one");
+		await eventually("the next answer", async () => (await words()).includes("Slow again."));
+		assert.deepEqual((await words()).slice(3), ["👀", "Slow again."]);
+	} finally {
+		over();
+	}
+});
+
+it("still owes an answer to a text that came as an earlier one's answer was ready", async () => {
+	const { text, out, over } = await fakeMessages();
+	// Long looks, so that one finds both.
+	Object.assign(process.env, { RONSANZONE_REACH_TICK_MS: "1500", RONSANZONE_REACH_ON_IT_MS: "1000" });
+	try {
+		const slow = callAnswer("bash", { command: "sleep 5" });
+		const { session } = await sessionWith(["Quick.", slow, "Slow."], { provider: "texts", from: ["+14155550123"] });
+		await eventually("its first look", () =>
+			t.host.root(async (ctx) => (await (await ctx.get(Lines, {})).all({}, ctx))[0]?.cursor === 0, context),
+		);
+		await text(1, "+14155550123", "Something quick");
+		await eventually("the answer, not sent yet", async () => (await seen(session)).includes("Quick."));
+		await text(2, "+14155550123", "Something slow");
+		const words = async () => (await out()).map((each) => each.text);
+		await eventually("the slow answer", async () => (await words()).includes("Slow."));
+		assert.deepEqual(await words(), ["Quick.", "👀", "Slow."]);
+	} finally {
+		over();
 	}
 });
 

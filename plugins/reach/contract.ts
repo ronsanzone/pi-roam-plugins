@@ -138,6 +138,9 @@ export type ProviderName = Static<typeof ProviderName>;
 /** What a session reads before a message that came in by each. */
 export const LABELS = { texts: "Text", hark: "Hark" } as const satisfies Record<ProviderName, string>;
 
+/** Texted back when the answer to a text takes a while. A real reaction needs the Mac unlocked, Messages in front. */
+export const ON_IT = "👀";
+
 export const Channel = obj({
 	/** `null`: not set up yet. */
 	provider: nullable(ProviderName),

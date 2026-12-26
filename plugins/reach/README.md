@@ -34,6 +34,8 @@ The bot needs an Apple Account of its own, and this Mac's Messages must be signe
 4. In the session that should get your texts, choose **⋯**, **New in…**, **Way to reach you**. Under **iMessage**, write your own number and email, as your iPhone sends from them.
 5. Text the bot. The first time it answers, the Mac asks whether Pi Roam may control Messages: allow it, on the Mac's own screen.
 
+When an answer takes more than a few seconds, 👀 comes back first: your text arrived and the agent is working on it. Texts you add within a minute, before the answer, get no other. It is a message of its own, not a reaction on your bubble, because Messages only lets those through while the Mac is unlocked.
+
 Your texts count as your own words in that session. Texts from anyone else, group chats and SMS never reach it, and nobody else gets an answer. Whoever can text from an address you list can speak as you, so list only what you text from: your number is enough. Attachments arrive as files the agent can open.
 
 ## Answer on the lock screen
