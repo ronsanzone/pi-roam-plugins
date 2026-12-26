@@ -422,7 +422,8 @@ it("lets a worker go whose session a person archived or deleted, tells of it onc
 });
 
 it("tells a coordinator session made anew that it took over, once, with its first wake-up", () => {
-	const SAYS = /^You are a new coordinator session: the one before was deleted, .*\nWorker news \(1\)/;
+	const SAYS =
+		/^You are a new coordinator session: the one before was deleted, .* Your rules are the ones this plugin ships: if the person had changed the rules of the session before, those changes went with it, so ask them once whether they had\.\nWorker news \(1\)/;
 	const plan = withNews(board(worker("a")), "a", { ...IDLE, answeredAt: 9 }, [{ at: 9, said: "Done." }], 100);
 	const next = takenOver(plan, "n" as Session, 100);
 	assert.deepEqual([next.coordinator, next.takeover, next.batch], ["n", "unsaid", null]);

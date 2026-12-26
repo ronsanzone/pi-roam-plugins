@@ -395,9 +395,12 @@ export function due(
 	return stalled(plan, now, pace).length + goals.length + workers.length > 0;
 }
 
-/** What a coordinator session made anew is told first: it knows nothing of the one before. */
+/**
+ * What a coordinator session made anew is told first: it knows nothing of the one before, and it has the rules as
+ * shipped (a person's own changes to them were the deleted session's, and are kept nowhere else).
+ */
 const TAKEOVER =
-	"You are a new coordinator session: the one before was deleted, and you have none of its conversation. project_state has the goals and workers as they are, and each worker still has its own conversation: go on from there.";
+	"You are a new coordinator session: the one before was deleted, and you have none of its conversation. project_state has the goals and workers as they are, and each worker still has its own conversation: go on from there. Your rules are the ones this plugin ships: if the person had changed the rules of the session before, those changes went with it, so ask them once whether they had.";
 
 /**
  * `plan` with `session` as its coordinator session, made in place of one that was deleted. Its first wake-up says so:
