@@ -98,18 +98,20 @@ async function lookOnce(root: Root, renewed: Set<SessionId>): Promise<void> {
 	const rows = await store.all({}, root);
 	for (const { thing, workspace, board } of rows) {
 		try {
-			if (board.coordinator !== null && !renewed.has(board.coordinator)) {
-				renewed.add(board.coordinator);
-				await renewRules(board.coordinator, root);
-			}
-			await lookAt(thing, workspace, board, root);
+			await lookAt(thing, workspace, board, renewed, root);
 		} catch (error) {
 			console.error(`ronsanzone.projects: coordinator ${thing} waits for the next look`, error);
 		}
 	}
 }
 
-async function lookAt(thing: CoordinatorId, workspace: WorkspaceId, board: Plan, root: Root): Promise<void> {
+async function lookAt(
+	thing: CoordinatorId,
+	workspace: WorkspaceId,
+	board: Plan,
+	renewed: Set<SessionId>,
+	root: Root,
+): Promise<void> {
 	if (board.coordinator === null) return;
 	const store = await root.get(Coordinators, {});
 	const sessions = [board.coordinator, ...board.workers.map(({ session }) => session)];
@@ -125,6 +127,12 @@ async function lookAt(thing: CoordinatorId, workspace: WorkspaceId, board: Plan,
 	// The coordinator's own session deleted by a person: another takes over, and the next look goes on with that one.
 	// Archived, it is the person's to restore: the workers are looked at, and their news waits for it.
 	if (lost.get(board.coordinator) === "deleted") return takeOver(thing, workspace, board, root);
+	// Its rules are looked at once per server, and only where the session is there: a deleted one has none to read,
+	// the one made in its place is looked at in the next look, an archived one once a person restored it.
+	if (facts.has(board.coordinator) && !renewed.has(board.coordinator)) {
+		renewed.add(board.coordinator);
+		await renewRules(board.coordinator, root);
+	}
 	const lookAtWorker = async (worker: Plan["workers"][number], from: SessionId) => {
 		const now = facts.get(worker.session);
 		if (now === undefined) {

@@ -7,11 +7,13 @@ import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
 	BACKGROUND_CONTEXT as context,
+	idOf,
 	type JsonValue,
 	Request,
 	type RequestId,
 	type SessionId,
 	sessionOf,
+	ThingsList,
 	until,
 	uuidv7,
 	Workspace,
@@ -20,6 +22,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import { InstructionsKind } from "@earendil-works/pi-roam/v1/prompt";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { AgentConversation, ROOT_MAIN, SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
@@ -33,10 +36,12 @@ import {
 	testServer,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
+import { COORDINATOR_RULES, RULES_NAME } from "../brief.ts";
 import { type Plan as Board, type CoordinatorId, CoordinatorKind, type Wake } from "../contract.ts";
 import { CoordinatorKindV2 } from "../contract-v2.ts";
 import { projectsPlugin } from "../plugin.ts";
 import { Coordinators } from "../store.ts";
+import { COORDINATOR_RULES as RULES_V1 } from "./fixtures/v0.1.0/brief.ts";
 import { Coordinators as CoordinatorsV1 } from "./fixtures/v0.1.0/store.ts";
 import { Coordinators as CoordinatorsV2 } from "./fixtures/v0.3.1/store.ts";
 
@@ -819,6 +824,45 @@ it("leaves an archived coordinator session to the person, and finds a new one a 
 	assert.deepEqual(await sessionsNamed("Coordinator"), [made]);
 });
 
+it("takes over from a session deleted before this server looked at it, without a word in the log, and renews the new one's rules", async () => {
+	const lead = await coordinator(await model("Hello."));
+	const said: string[] = [];
+	const error = console.error;
+	console.error = (...words: unknown[]) => void said.push(words.map(String).join(" "));
+	try {
+		const by = { kind: "plugin", plugin: projectsPlugin.name, name: "Coordinator" } as const;
+		const session = (name: string) =>
+			server(async (ctx) => {
+				const args = { workspace: home, name, input: {}, by };
+				return (await makeWorkspace(await ctx.get(Things, {}), SessionWorkspace, args, ctx)).workspace;
+			});
+		// One a stopped server made and gave the rules of then; and one the board names that is gone.
+		const left = await session("Coordinator");
+		const gone = sessionOf(await session("Gone"));
+		await remove(gone);
+		await server(async (ctx) => {
+			const input = { text: RULES_V1 };
+			const rules = { workspace: left, name: RULES_NAME, input, by };
+			await makeThing(await ctx.get(Things, {}), InstructionsKind, rules, ctx);
+			const store = await ctx.get(Coordinators, {});
+			const kept = await board();
+			await store.clear({ thing }, ctx);
+			await store.put({ thing, workspace: home, board: { ...kept, coordinator: gone, takeover: "making" } }, ctx);
+		});
+		const made = sessionOf(left);
+		await boardWhen(({ coordinator }) => coordinator === made);
+		for (let n = 0; n < 100 && (await rulesOf(made)) !== COORDINATOR_RULES; n++) await pause(50);
+		assert.equal(await rulesOf(made), COORDINATOR_RULES, "today's rules");
+		assert.notEqual(lead, made);
+		assert.deepEqual(
+			said.filter((line) => line.includes("ronsanzone.projects")),
+			[],
+		);
+	} finally {
+		console.error = error;
+	}
+});
+
 it("lets go of a worker a person archived or deleted: its place and its goal are free, and the coordinator hears of it once", async () => {
 	const hangs = async () => await model(waits("never"));
 	const start = async (name: string, goal?: string) =>
@@ -1025,6 +1069,19 @@ it("takes over a plan of version 0.3.1: a worker at work, two not heard of yet, 
 		await go("never");
 	}
 });
+
+/** The words of the coordinator rules `session` has as its instructions. */
+const rulesOf = (session: SessionId) =>
+	server(async (ctx) => {
+		const workspace = session as string as WorkspaceId;
+		const listed = await (await ctx.get(ThingsList, { workspace, kind: InstructionsKind.name, from: "" })).list.watch(
+			ctx,
+		);
+		const row = listed.value.rows.find((each) => each.name === RULES_NAME);
+		await listed.stop();
+		const rules = await ctx.get(InstructionsKind.contract, { workspace, thing: idOf(InstructionsKind, row!)! });
+		return until(withTicks(rules, "edit")!.text, () => true, ctx);
+	});
 
 /** The live sessions right below the project that are named `name`. */
 const sessionsNamed = (name: string) =>
