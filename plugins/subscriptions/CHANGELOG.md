@@ -1,0 +1,6 @@
+# Changelog
+
+## [0.1.0] - 2026-12-26
+
+- Forked from Rui Carmo’s `rcarmo.subscriptions` 0.1.12.
+- The account list in the sidebar starts hidden. The ring beside **Inbox** is always there and can show it.

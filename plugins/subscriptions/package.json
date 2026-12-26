@@ -1,0 +1,31 @@
+{
+	"name": "@ronsanzone/pi-roam-plugin-subscriptions",
+	"version": "0.1.0",
+	"description": "Provider subscription window, pacing, and prepaid credit meters for Pi Roam with a sidebar dock, footer gauge, and session split pane.",
+	"type": "module",
+	"license": "MIT",
+	"homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/subscriptions/",
+	"exports": {
+		"./contract": "./contract.ts",
+		"./contract.web": "./contract.web.ts"
+	},
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.11.0"
+	},
+	"devDependencies": {
+		"@earendil-works/pi-roam": "^1.11.0"
+	},
+	"roam": {
+		"owner": "ronsanzone",
+		"contributors": [],
+		"tags": [
+			"subscriptions",
+			"finops",
+			"quotas",
+			"usage"
+		]
+	}
+}

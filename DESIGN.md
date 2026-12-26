@@ -135,6 +135,8 @@ When implementing `plugins/<slug>/`:
 | Default | `_default` | *(fallback)* | `PKG` | `assets/icons/{light,dark}/_default.svg` | `"archive"` |
 | Shipped | `projects` | `ronsanzone.projects` | `CORE` | `assets/icons/{light,dark}/projects.svg` | `"group"` |
 | Shipped | `homescreen` | `ronsanzone.homescreen` | `CORE` | `assets/icons/{light,dark}/homescreen.svg` | `"key"` |
+| Shipped | `usage` | `ronsanzone.usage` | `OBS` | `assets/icons/{light,dark}/usage.svg` | `"monitoring"` |
+| Shipped | `subscriptions` | `ronsanzone.subscriptions` | `OBS` | `assets/icons/{light,dark}/subscriptions.svg` | `"dock_to_right"` |
 | Shipped | `tldraw` | `ronsanzone.tldraw` | `STUDIO` | `assets/icons/{light,dark}/tldraw.svg` | `"draw"` |
 | Shipped | `themes` | `ronsanzone.themes` | `STUDIO` | `assets/icons/{light,dark}/themes.svg` | `"visibility"` |
 

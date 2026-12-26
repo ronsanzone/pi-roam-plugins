@@ -1,0 +1,30 @@
+{
+	"name": "@ronsanzone/pi-roam-plugin-bots",
+	"version": "0.3.0",
+	"description": "A project becomes a bot in the sidebar: a face with a mood, a bubble that says what it is doing, and its chats folded behind it.",
+	"type": "module",
+	"license": "MIT",
+	"homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/bots/",
+	"exports": {
+		"./contract": "./contract.ts"
+	},
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.11.0"
+	},
+	"devDependencies": {
+		"@earendil-works/pi-roam": "^1.11.0"
+	},
+	"roam": {
+		"owner": "ronsanzone",
+		"contributors": [],
+		"tags": [
+			"agents",
+			"bots",
+			"mobile",
+			"sidebar"
+		]
+	}
+}

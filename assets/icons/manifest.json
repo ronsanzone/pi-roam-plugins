@@ -61,6 +61,20 @@
       "darkAssetPath": "assets/icons/dark/projects.svg"
     },
     {
+      "slug": "bots",
+      "title": "Bots",
+      "pluginName": "ronsanzone.bots",
+      "issueNumber": null,
+      "tier": "tier1",
+      "tierLabel": "CORE",
+      "roamManifestIcon": "smart_toy",
+      "subtitle": "A Face in the Sidebar",
+      "summary": "Shows a project as a bot: a small π with a mood, a bubble of what it is doing, and its chats behind it.",
+      "assetPath": "assets/icons/bots.svg",
+      "lightAssetPath": "assets/icons/light/bots.svg",
+      "darkAssetPath": "assets/icons/dark/bots.svg"
+    },
+    {
       "slug": "wake",
       "title": "Wake",
       "pluginName": "ronsanzone.wake",
@@ -101,6 +115,34 @@
       "assetPath": "assets/icons/homescreen.svg",
       "lightAssetPath": "assets/icons/light/homescreen.svg",
       "darkAssetPath": "assets/icons/dark/homescreen.svg"
+    },
+    {
+      "slug": "usage",
+      "title": "Usage",
+      "pluginName": "ronsanzone.usage",
+      "issueNumber": null,
+      "tier": "tier2",
+      "tierLabel": "OBS",
+      "roamManifestIcon": "monitoring",
+      "subtitle": "Tokens & Cost Burn",
+      "summary": "Per-provider token accounting, cache-hit efficiency, budget burn charts, and workspace cost rollups.",
+      "assetPath": "assets/icons/usage.svg",
+      "lightAssetPath": "assets/icons/light/usage.svg",
+      "darkAssetPath": "assets/icons/dark/usage.svg"
+    },
+    {
+      "slug": "subscriptions",
+      "title": "Subscriptions",
+      "pluginName": "ronsanzone.subscriptions",
+      "issueNumber": null,
+      "tier": "tier2",
+      "tierLabel": "OBS",
+      "roamManifestIcon": "dock_to_right",
+      "subtitle": "Subscription & Credit Meters",
+      "summary": "Provider subscription windows, pace markers, reset forecasts, and multi-account credit balances.",
+      "assetPath": "assets/icons/subscriptions.svg",
+      "lightAssetPath": "assets/icons/light/subscriptions.svg",
+      "darkAssetPath": "assets/icons/dark/subscriptions.svg"
     },
     {
       "slug": "tldraw",

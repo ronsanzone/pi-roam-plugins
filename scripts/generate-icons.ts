@@ -109,6 +109,18 @@ export const ICON_ITEMS: readonly IconManifestItem[] = [
 		...itemPaths("projects"),
 	},
 	{
+		slug: "bots",
+		title: "Bots",
+		pluginName: "ronsanzone.bots",
+		issueNumber: null,
+		tier: "tier1",
+		tierLabel: "CORE",
+		roamManifestIcon: "smart_toy",
+		subtitle: "A Face in the Sidebar",
+		summary: "Shows a project as a bot: a small π with a mood, a bubble of what it is doing, and its chats behind it.",
+		...itemPaths("bots"),
+	},
+	{
 		slug: "wake",
 		title: "Wake",
 		pluginName: "ronsanzone.wake",
@@ -143,6 +155,30 @@ export const ICON_ITEMS: readonly IconManifestItem[] = [
 		subtitle: "Paste a Sign-in Link",
 		summary: "A box on the signed-out page to paste a sign-in link into, for home screen apps.",
 		...itemPaths("homescreen"),
+	},
+	{
+		slug: "usage",
+		title: "Usage",
+		pluginName: "ronsanzone.usage",
+		issueNumber: null,
+		tier: "tier2",
+		tierLabel: "OBS",
+		roamManifestIcon: "monitoring",
+		subtitle: "Tokens & Cost Burn",
+		summary: "Per-provider token accounting, cache-hit efficiency, budget burn charts, and workspace cost rollups.",
+		...itemPaths("usage"),
+	},
+	{
+		slug: "subscriptions",
+		title: "Subscriptions",
+		pluginName: "ronsanzone.subscriptions",
+		issueNumber: null,
+		tier: "tier2",
+		tierLabel: "OBS",
+		roamManifestIcon: "dock_to_right",
+		subtitle: "Subscription & Credit Meters",
+		summary: "Provider subscription windows, pace markers, reset forecasts, and multi-account credit balances.",
+		...itemPaths("subscriptions"),
 	},
 	{
 		slug: "tldraw",
@@ -285,6 +321,82 @@ export const ICON_SPECS: Record<string, IconGeometrySpec> = {
 			{ originX: 12.5, originY: 40, cellSize: 5, cells: [[0, 0, "blue"], [0, 1, "blue"], [1, 0, "cyan"]] },
 			{ originX: 26.5, originY: 40, cellSize: 5, cells: [[0, 0, "blue"], [0, 1, "blue"], [1, 0, "cyan"], [1, 1, "cyan"]] },
 			{ originX: 40.5, originY: 40, cellSize: 5, cells: [[0, 0, "blue"], [0, 1, "blue"]] },
+		],
+	},
+	usage: {
+		wire: [`<path d="M15 16V48H49"/>`, `<path d="M18 24L29 19L44 15" stroke-dasharray="2 3"/>`],
+		groups: [
+			{
+				originX: 19,
+				originY: 22,
+				cellSize: 5,
+				cells: [
+					[3, 0, "blue"],
+					[2, 1, "cyan"],
+					[3, 1, "cyan"],
+					[1, 2, "yellow"],
+					[2, 2, "yellow"],
+					[3, 2, "yellow"],
+					[0, 3, "coral"],
+					[1, 3, "coral"],
+					[2, 3, "coral"],
+					[3, 3, "coral"],
+				],
+			},
+		],
+	},
+	subscriptions: {
+		wire: [
+			`<rect x="14" y="15" width="36" height="34" rx="4"/>`,
+			`<path d="M25 15V49M29 25H46M29 35H46M29 45H46"/>`,
+		],
+		groups: [
+			{
+				originX: 17.5,
+				originY: 20,
+				cellSize: 4.5,
+				cells: [
+					[0, 0, "blue"],
+					[1, 0, "cyan"],
+				],
+			},
+			{
+				originX: 29,
+				originY: 18.5,
+				cellSize: 4.4,
+				cells: [
+					[0, 0, "green"],
+					[0, 1, "green"],
+					[0, 2, "cyan"],
+				],
+			},
+			{
+				originX: 29,
+				originY: 28.5,
+				cellSize: 4.4,
+				cells: [
+					[0, 0, "blue"],
+					[0, 1, "yellow"],
+					[0, 2, "coral"],
+				],
+			},
+			{
+				originX: 29,
+				originY: 38.5,
+				cellSize: 4.4,
+				cells: [
+					[0, 0, "green"],
+					[0, 1, "cyan"],
+				],
+			},
+		],
+	},
+	bots: {
+		wire: [`<path d="M15 24H49M21 24V21Q21 12.5 32 12.5Q43 12.5 43 21V24"/>`],
+		groups: [
+			{ originX: 17.5, originY: 27.5, cellSize: 5, cells: [[0, 0, "coral"], [0, 1, "coral"], [0, 2, "coral"], [0, 3, "coral"], [0, 4, "coral"]] },
+			{ originX: 23.5, originY: 33.5, cellSize: 5, cells: [[0, 0, "blue"], [1, 0, "blue"], [2, 0, "blue"]] },
+			{ originX: 35.5, originY: 33.5, cellSize: 5, cells: [[0, 0, "yellow"], [1, 0, "yellow"], [2, 0, "yellow"]] },
 		],
 	},
 	wake: {
