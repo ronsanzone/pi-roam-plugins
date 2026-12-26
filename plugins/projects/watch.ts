@@ -37,6 +37,8 @@ const pace = () => ({
 	stall: ms("LOCAL_PROJECTS_STALL_MS", PACE.stall),
 	check: ms("LOCAL_PROJECTS_CHECK_MS", PACE.check),
 });
+/** How long a goal changed last may wait on a withdrawn question: the goal tool is between its withdraw and its save. */
+const WITHDRAWN = () => ms("LOCAL_PROJECTS_WITHDRAWN_MS", 60_000);
 /** How much of a worker's answer the board keeps. */
 const KEPT = 2_000;
 
@@ -220,17 +222,21 @@ async function lookAt(
 			console.error(`ronsanzone.projects: worker ${worker.session} waits for the next look`, error),
 		);
 	}
-	for (const { id, state, request } of board.goals) {
+	for (const { id, state, request, updatedAt } of board.goals) {
 		if (state !== "waiting" || request === "") continue;
 		const asked = await root.get(RequestOutcomeOf, { request: request as RequestId });
 		const outcome = await until(asked.outcome, () => true, root).finally(() => asked.release());
-		// Still open; or withdrawn, which is the coordinator's own doing when it asks anew: its tool saves the goal.
-		if (outcome.kind === "open" || (outcome.kind === "closed" && outcome.why === "withdrawn")) continue;
+		if (outcome.kind === "open") continue;
+		const withdrawn = outcome.kind === "closed" && outcome.why === "withdrawn";
+		// Withdrawn a moment ago: the goal tool takes the old card back just before it saves the new one. Left alone
+		// meanwhile; one still withdrawn after that was taken back for good (Pi's own withdraw, or a tool call that
+		// stopped half way), and would wait for ever on a question nobody sees.
+		if (withdrawn && Date.now() - updatedAt < WITHDRAWN()) continue;
 		// A question the person answered or declined: the goal is the coordinator's again (Pi brings it their words).
 		if (outcome.kind === "resolved" || outcome.kind === "declined")
 			await store.saveGoal({ thing, goal: { id, state: "active" }, now: Date.now() }, root);
-		// Expired, or gone with the session that asked: nobody answered, and the coordinator is to ask again.
-		else await store.unanswered({ thing, id, now: Date.now() }, root);
+		// Withdrawn, expired, or gone with the session that asked: nobody answered, and the coordinator is to ask again.
+		else await store.unanswered({ thing, id, now: Date.now(), why: withdrawn ? "withdrawn" : "unanswered" }, root);
 	}
 	const own = facts.get(board.coordinator);
 	if (own === undefined) return;

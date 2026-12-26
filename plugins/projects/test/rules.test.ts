@@ -533,6 +533,11 @@ it("has a question the person never answered asked again, by a coordinator sessi
 		updatedAt: 100,
 	});
 	assert.equal(unanswered(plan, "open", 100), plan, "only one that waits");
+	// Withdrawn by the coordinator itself: nobody failed to answer.
+	assert.equal(
+		unanswered(plan, "mint", 100, "withdrawn").goals[0]?.next,
+		"Your question was withdrawn before the person answered: ask again if you still need it: Mint or Everforest?",
+	);
 	assert.ok(
 		(unanswered({ ...plan, goals: [{ ...asked, ask: "x".repeat(500) }] }, "mint", 100).goals[0]?.next.length ?? 0) <=
 			300,

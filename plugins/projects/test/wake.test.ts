@@ -812,6 +812,47 @@ it("makes the coordinator a new session when a person deleted its own, which tak
 	}
 });
 
+it("gives a goal back whose question the coordinator withdrew and never asked anew", async () => {
+	process.env.LOCAL_PROJECTS_WITHDRAWN_MS = "1500";
+	try {
+		const ask = "Mint or Everforest?";
+		const lead = await coordinator(
+			await model(
+				calls([
+					"goal",
+					{
+						id: "mint",
+						title: "A mint theme",
+						done: "It is picked",
+						state: "waiting",
+						ask,
+						choices: ["Mint", "Everforest"],
+					},
+				]),
+				"Asked.",
+				// With Pi's own tool, past the goal: the card is gone, and the goal knows nothing of it.
+				callAnswer("codemode", {
+					code: `const { rows } = await tools.pi__things__workspace__requests({}); await tools.pi__things__workspace__withdraw({ request: rows[0].request }); return "withdrawn";`,
+				}),
+				"Withdrew it.",
+			),
+		);
+		await say(lead, "Go");
+		await heard(lead, "Asked.");
+		await say(lead, "Never mind the question");
+		await heard(lead, "Withdrew it.");
+		// The goal tool withdraws a card just before it saves the new one: a goal changed a moment ago is left alone.
+		assert.equal((await board()).goals[0]?.state, "waiting");
+		const [goal] = (await boardWhen(({ goals }) => goals[0]?.state === "active")).goals;
+		assert.deepEqual(
+			[goal?.next, goal?.ask, goal?.request],
+			[`Your question was withdrawn before the person answered: ask again if you still need it: ${ask}`, "", ""],
+		);
+	} finally {
+		delete process.env.LOCAL_PROJECTS_WITHDRAWN_MS;
+	}
+});
+
 it("has the new coordinator session ask again what the person had not answered the deleted one", async () => {
 	const ask = "Mint or Everforest? I recommend Mint.";
 	const waiting = { id: "mint", title: "A mint theme", done: "It is picked", next: "Map the palette" };

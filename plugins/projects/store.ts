@@ -64,7 +64,7 @@ export const Coordinators = projectsPlugin.local("coordinators", {
 		/** Writes down the coordinator session made in place of a deleted one. */
 		takenOver: method(obj({ thing: CoordinatorId, session: SessionId, now: int() })),
 		/** Gives a goal back to the coordinator whose question can no longer be answered: to be asked again. */
-		unanswered: method(obj({ thing: CoordinatorId, id: str(), now: int() })),
+		unanswered: method(obj({ thing: CoordinatorId, id: str(), now: int(), why: oneOf("unanswered", "withdrawn") })),
 		setLimit: method(obj({ thing: CoordinatorId, limit: int() })),
 		addWorker: method(obj({ thing: CoordinatorId, worker: Worker })),
 		/** Queues a message for a worker; one with that id queued or sent by the same call is not queued twice. */
@@ -179,8 +179,8 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				),
 			takenOver: ({ thing, session, now }, ctx) =>
 				change(thing, (board) => [takenOver(board, session, now), null], null, ctx),
-			unanswered: ({ thing, id, now }, ctx) =>
-				change(thing, (board) => [unanswered(board, id, now), null], null, ctx),
+			unanswered: ({ thing, id, now, why }, ctx) =>
+				change(thing, (board) => [unanswered(board, id, now, why), null], null, ctx),
 			setLimit: ({ thing, limit }, ctx) => change(thing, (board) => [{ ...board, limit }, null], null, ctx),
 			addWorker: ({ thing, worker: added }, ctx) =>
 				change(

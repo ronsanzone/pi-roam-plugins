@@ -422,16 +422,21 @@ const LINE = 300;
 
 /**
  * `plan` with goal `id`, which waits for the person, the coordinator's again because its question can no longer be
- * answered (it expired, or went with the session that asked): the next step is to ask once more. Without this the goal
- * would look as if the person had answered.
+ * answered: the next step is to ask once more. `unanswered`: it expired, or went with the session that asked;
+ * `withdrawn`: the coordinator took it back itself and asked nothing in its place. Without this the goal would look as
+ * if the person had answered, or wait for good on a question nobody sees.
  */
-export function unanswered(plan: Plan, id: string, now: number): Plan {
+export function unanswered(plan: Plan, id: string, now: number, why: "unanswered" | "withdrawn" = "unanswered"): Plan {
 	const goal = plan.goals.find((each) => each.id === id);
 	if (goal === undefined || goal.state !== "waiting") return plan;
+	const again =
+		why === "withdrawn"
+			? "Your question was withdrawn before the person answered: ask again if you still need it"
+			: "Ask the person again, they have not answered";
 	const next: Goal = {
 		...goal,
 		state: "active",
-		next: cut(`Ask the person again, they have not answered: ${flat(goal.ask)}`, LINE),
+		next: cut(`${again}: ${flat(goal.ask)}`, LINE),
 		ask: "",
 		request: "",
 		nudged: false,
