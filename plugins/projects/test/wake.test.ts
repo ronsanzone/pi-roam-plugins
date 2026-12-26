@@ -24,7 +24,13 @@ import { Project } from "@earendil-works/pi-roam/v1/coding";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { InstructionsKind } from "@earendil-works/pi-roam/v1/prompt";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
-import { AgentConversation, ROOT_MAIN, SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import {
+	AgentConversation,
+	ConversationChoice,
+	ROOT_MAIN,
+	SessionControl,
+	SessionWorkspace,
+} from "@earendil-works/pi-roam/v1/sessions";
 import {
 	callAnswer,
 	ids,
@@ -40,6 +46,7 @@ import { COORDINATOR_RULES, RULES_NAME } from "../brief.ts";
 import { type Plan as Board, type CoordinatorId, CoordinatorKind, type Wake } from "../contract.ts";
 import { CoordinatorKindV2 } from "../contract-v2.ts";
 import { projectsPlugin } from "../plugin.ts";
+import { madeOn, notOffered } from "../session.ts";
 import { Coordinators } from "../store.ts";
 import { renewOnce } from "../watch.ts";
 import { COORDINATOR_RULES as RULES_V1 } from "./fixtures/v0.1.0/brief.ts";
@@ -898,7 +905,46 @@ it("takes over on the project's model when the one the coordinator was made with
 	assert.equal(await rulesOf(next), COORDINATOR_RULES);
 });
 
-it("still looks at the workers while a new coordinator session can't be made, and keeps their news", async () => {
+it("takes the project's model for a new session only where its own is refused as no longer offered", async () => {
+	const by = { kind: "person", person: owner.person } as const;
+	const choice = await model("Hello.");
+	const make = (workspace: WorkspaceId, input: { model: ModelChoice }) =>
+		server(async (ctx) =>
+			makeWorkspace(await ctx.get(Things, {}), SessionWorkspace, { workspace, name: "Tried", input, by }, ctx),
+		);
+	const refusal = (made: Promise<unknown>) =>
+		made.then(
+			() => assert.fail("the make was not refused"),
+			(error: unknown) => error,
+		);
+	// As Pi Roam refuses them: a model no provider offers there, and a place that takes no session.
+	const retired = { provider: uuidv7(), model: "retired-1", thinking: "off" } as unknown as ModelChoice;
+	const gone = await refusal(make(home, { model: retired }));
+	const leaf = (await make(home, { model: choice })).workspace;
+	const elsewise = await refusal(make(leaf, { model: choice }));
+	assert.deepEqual(
+		[notOffered(gone), notOffered(elsewise), notOffered(new Error("the store is closed"))],
+		[true, false, false],
+	);
+
+	const asked: object[] = [];
+	const failingOnce = (error: unknown) => async (input: object) => {
+		asked.push(input);
+		if (asked.length === 1) throw error;
+		return "made";
+	};
+	assert.equal(await madeOn(retired, failingOnce(gone), true), "made");
+	assert.deepEqual(asked, [{ model: retired }, {}], "on the project's, where its own is offered no more");
+	asked.length = 0;
+	// Anything else is the next look's to try again, on the same model: no second make now.
+	await assert.rejects(madeOn(choice, failingOnce(elsewise), true), (error: unknown) => error === elsewise);
+	assert.deepEqual(asked, [{ model: choice }]);
+	asked.length = 0;
+	await assert.rejects(madeOn(retired, failingOnce(gone), false), "the first make keeps the model the person chose");
+	assert.deepEqual(asked, [{ model: retired }]);
+});
+
+it("still looks at the workers while a new coordinator session can't be made, keeps their news, and makes one on the same model once it can", async () => {
 	const worker = await model(waits("go"), "Built it.");
 	const lead = await coordinator(
 		await model(calls(["start", { name: "Builder", brief: "Build.", model: worker }]), "Handed out."),
@@ -935,6 +981,24 @@ it("still looks at the workers while a new coordinator session can't be made, an
 		);
 		assert.deepEqual(await sessionsNamed("Coordinator"), []);
 		assert.ok(leaf);
+		// What stood in the way passes: one session is made, and on the model the coordinator was made with.
+		await server(async (ctx) => {
+			const store = await ctx.get(Coordinators, {});
+			const kept = await board();
+			await store.clear({ thing }, ctx);
+			await store.put({ thing, workspace: home, board: kept }, ctx);
+		});
+		const taken = await boardWhen(({ coordinator }) => coordinator !== lead);
+		const next = taken.coordinator!;
+		const runsOn = await asOwner(async (ctx) =>
+			until(
+				(await ctx.get(ConversationChoice, { session: next, conversation: ROOT_MAIN })).model,
+				(choice) => choice !== null,
+				within("the new session's model", ctx),
+			),
+		);
+		assert.deepEqual(runsOn, taken.model, "the model the coordinator was made with");
+		assert.deepEqual(await sessionsNamed("Coordinator"), [next]);
 	} finally {
 		console.error = error;
 		await go("go");

@@ -3,6 +3,7 @@
 import {
 	type Ctx,
 	checkValue,
+	isChordError,
 	type PiRoamPrincipal,
 	type SessionId,
 	sessionOf,
@@ -42,14 +43,38 @@ export async function makeSession(
 		sessionOf(
 			(await makeWorkspace(things, SessionWorkspace, { workspace, name: NAME, input, by: BY }, ctx)).workspace,
 		);
-	if (!known) return make({});
+	return madeOn(known ? (model as ModelChoice) : undefined, make, orProjects);
+}
+
+/**
+ * What `make` makes on `model`; `orProjects`: without one where the make is refused because that model is not offered
+ * there any more. Any other failure is the caller's to try again, on the same model: it may pass, and a make that did
+ * go through is found again by the take-over's mark.
+ */
+export async function madeOn<T>(
+	model: ModelChoice | undefined,
+	make: (input: { model?: ModelChoice }) => Promise<T>,
+	orProjects: boolean,
+): Promise<T> {
+	if (model === undefined) return make({});
 	try {
-		return await make({ model: model as ModelChoice });
+		return await make({ model });
 	} catch (error) {
-		if (!orProjects) throw error;
-		// Whatever else refuses the make refuses this one too, and is what the caller hears.
+		if (!orProjects || !notOffered(error)) throw error;
 		return make({});
 	}
+}
+
+/**
+ * Whether `error` is the session kind's refusal of a make whose model is not offered where the session is made
+ * (`forbidden`, its message for people `pi.sessions`' `modelNotOfferedHere`: the same in Pi Roam 1.11 and 1.12).
+ */
+export function notOffered(error: unknown): boolean {
+	if (!isChordError(error, "forbidden")) return false;
+	const said = (
+		error as { readonly details?: { readonly message?: { readonly namespace?: unknown; readonly key?: unknown } } }
+	).details?.message;
+	return said?.namespace === "pi.sessions" && said.key === "modelNotOfferedHere";
 }
 
 /** Gives `session` the rules as its instructions; `once`: unless it has them, in whatever words by now. */
