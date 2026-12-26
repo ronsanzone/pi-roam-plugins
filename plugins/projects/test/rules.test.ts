@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { ownWords, workerBrief } from "../brief.ts";
 import { EMPTY, type Goal, type Plan, type Session, type Worker } from "../contract.ts";
+import { overviewOf } from "../groups.ts";
 import {
 	awayRefusal,
 	batched,
@@ -167,6 +168,25 @@ it("counts every worker at work against the limit once, whoever started its run"
 		["handed", "asked"],
 	);
 	assert.deepEqual([isBusy({ run: "idle", busy: 1 }), isBusy(IDLE), isBusy(undefined)], [true, false, false]);
+});
+
+it("dates a failure by when it was seen, so that a first run failing at once still needs the person", () => {
+	// Its session's last message is its making: before the worker was written down as started.
+	const failed = withNews(
+		board(worker("a", { startedAt: 50 })),
+		"a",
+		{ ...IDLE, run: "failed", touchedAt: 40 },
+		[],
+		100,
+		"model_error",
+	);
+	assert.deepEqual(failed.workers[0]?.last, { kind: "failed", at: 100, said: "model_error" });
+	assert.equal(failed.workers[0]?.seen.ended, 40, "the same failure again is still no news");
+	assert.equal(withNews(failed, "a", { ...IDLE, run: "failed", touchedAt: 40 }, [], 200, "model_error"), failed);
+	assert.deepEqual(
+		overviewOf(failed).needs.workers.map(({ name }) => name),
+		["a"],
+	);
 });
 
 it("keeps the coordinator's own stop quiet, and tells a person's", () => {

@@ -182,12 +182,14 @@ export function withNews(
 	// It came to rest with an answer that has no words to read: still heard of, so that it is known to have finished.
 	if (given.length === 0 && happened.answered && !happened.working && happened.ended === undefined)
 		given.push({ kind: "finished", at: facts.answeredAt, said: "" });
-	const ended = happened.ended && { ...happened.ended, said: reason };
+	// Dated by when it was seen: the facts' time is the session's last message, which a run failing at once never
+	// moves, so the page would take the failure for older than the worker's start.
+	const ended = happened.ended && { kind: happened.ended.kind, at: now, said: reason };
 	const own = worker.stopping && ended?.kind === "stopped";
 	const told = [...given, ...(ended === undefined || own ? [] : [ended])];
 	const seen = {
 		answered: Math.max(worker.seen.answered, facts.answeredAt, ...given.map(({ at }) => at)),
-		ended: ended?.at ?? worker.seen.ended,
+		ended: happened.ended?.at ?? worker.seen.ended,
 	};
 	// At work again with nothing of it to read: not asked again at every look.
 	if (told.length === 0 && ended === undefined) return withWorker(plan, { ...worker, seen });
