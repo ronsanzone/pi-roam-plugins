@@ -25,67 +25,179 @@ section[data-coding-section="ronsanzone.bots.chats"] ~ section[data-coding-secti
 	display: none;
 }
 
-/* The face */
+/* The figure: squares in the logo's colours, its hat between the logo's blue and the page's text, so it stands out in
+ * light and dark whatever the theme. A square is one unit of its picture, so a move of 1px is a move of one square. */
 
 .face {
 	display: block;
 	flex: none;
 	overflow: visible;
-	--bot-tint: var(--semantic-color-background-fill-primary);
+	--bot-hat: color-mix(in oklab, var(--semantic-color-logo-symbol-1) 45%, var(--semantic-color-text-primary));
+	--bot-band: var(--semantic-color-logo-symbol-4);
 }
 
-.face[data-tint="1"] {
-	--bot-tint: var(--semantic-color-icon-information);
+.face[data-hat="1"] {
+	--bot-hat: #9a5038;
+	--bot-band: var(--semantic-color-logo-symbol-3);
 }
 
-.face[data-tint="2"] {
-	--bot-tint: var(--semantic-color-icon-warning);
+.face[data-hat="2"] {
+	--bot-hat: #77804c;
+	--bot-band: var(--semantic-color-logo-symbol-3);
 }
 
-.face[data-tint="3"] {
-	--bot-tint: var(--semantic-color-icon-positive);
+.face[data-hat="3"] {
+	--bot-hat: var(--semantic-color-logo-symbol-1);
+	--bot-band: var(--semantic-color-logo-symbol-2);
 }
 
-.face[data-bot-face="failed"] {
-	--bot-tint: var(--semantic-color-icon-negative);
+.face[data-bot-face="asleep"] {
+	opacity: 0.65;
 }
 
-.lit {
-	fill: var(--bot-tint);
+.face rect {
+	--ink: var(--bot-hat);
+	fill: var(--ink);
 }
 
-.dot {
-	fill: var(--bot-tint);
-	opacity: 0.32;
+.face rect[data-ink="H"] {
+	--ink: var(--bot-band);
 }
 
-.face[data-bot-face="asleep"] .dot {
-	opacity: 0.18;
+.face rect[data-ink="C"] {
+	--ink: var(--semantic-color-logo-symbol-2);
 }
 
-/* At work the unlit dots run in the colours of Pi's working mark. */
-.face[data-bot-face="working"] .dot {
-	fill: #7fa9c9;
-	opacity: 1;
-	animation: run 1.5s infinite;
+.face rect[data-ink="B"] {
+	--ink: var(--semantic-color-logo-symbol-1);
 }
 
-.face[data-bot-face="working"] .dot[data-hue="1"] {
-	fill: #d9a640;
+.face rect[data-ink="Y"] {
+	--ink: var(--semantic-color-logo-symbol-3);
 }
 
-.face[data-bot-face="working"] .dot[data-hue="2"] {
-	fill: #d8735f;
+.face rect[data-ink="F"] {
+	--ink: var(--semantic-color-icon-negative);
 }
 
-@keyframes run {
-	0%,
-	100% {
-		opacity: 0.25;
+.face rect[data-ink="O"] {
+	--ink: #cd8a45;
+}
+
+.face rect[data-ink="R"] {
+	--ink: #9a5038;
+}
+
+.face rect[data-ink="K"] {
+	--ink: #263631;
+}
+
+/* Dark on a light page as the eye's other squares, white on a dark one, where those are holes. */
+.face rect[data-ink="W"] {
+	--ink: var(--semantic-color-text-primary);
+}
+
+.face rect[data-ink="P"] {
+	--ink: var(--semantic-color-icon-secondary);
+}
+
+.face rect[data-shade="light"] {
+	fill: color-mix(in oklab, var(--ink) 84%, white);
+}
+
+.face rect[data-shade="deep"] {
+	fill: color-mix(in oklab, var(--ink) 92%, black);
+}
+
+.blink {
+	animation: blink 4.5s infinite steps(1);
+}
+
+.look {
+	animation: look 3.2s infinite steps(1);
+}
+
+.step {
+	animation: step 0.8s infinite steps(1);
+}
+
+.step ~ .step {
+	animation-delay: -0.4s;
+}
+
+.hop {
+	animation: hop 1.8s infinite steps(1);
+}
+
+.lift {
+	animation: lift 1.8s infinite steps(2);
+}
+
+.puff {
+	animation: puff 2.8s infinite steps(5);
+}
+
+.puff ~ .puff {
+	animation-delay: -1.4s;
+}
+
+@keyframes blink {
+	95% {
+		opacity: 0;
 	}
 
-	40% {
+	98% {
 		opacity: 1;
+	}
+}
+
+@keyframes look {
+	50% {
+		translate: 1px 0;
+	}
+}
+
+@keyframes step {
+	50% {
+		translate: 0 -1px;
+	}
+}
+
+@keyframes hop {
+	58% {
+		translate: 0 -1px;
+	}
+
+	72% {
+		translate: 0 0;
+	}
+}
+
+@keyframes lift {
+	0%,
+	45%,
+	100% {
+		translate: 0 0;
+	}
+
+	52%,
+	85% {
+		translate: 0 -2px;
+	}
+}
+
+@keyframes puff {
+	0% {
+		opacity: 0;
+	}
+
+	20% {
+		opacity: 0.75;
+	}
+
+	100% {
+		opacity: 0;
+		translate: 0 -5px;
 	}
 }
 
@@ -211,7 +323,7 @@ section[data-coding-section="ronsanzone.bots.chats"] ~ section[data-coding-secti
 	content: "";
 	position: absolute;
 	inset-block-start: -5px;
-	inset-inline-start: 11px;
+	inset-inline-start: 15px;
 	inline-size: 8px;
 	block-size: 8px;
 	border: inherit;
@@ -389,7 +501,7 @@ section[data-coding-section="ronsanzone.bots.chats"] ~ section[data-coding-secti
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.face[data-bot-face="working"] .dot,
+	.face g,
 	.line {
 		animation: none;
 	}

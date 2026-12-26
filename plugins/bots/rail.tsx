@@ -90,7 +90,7 @@ function BotItem({ row, model, turn }: { readonly row: PlaceRow; readonly model:
 	return (
 		<div data-bot={row.workspace}>
 			<div className={styles.bot} data-selected={selected ? "" : undefined}>
-				<Face mood={standing.mood} size={32} turn={turn} />
+				<Face mood={standing.mood} turn={turn} />
 				<a
 					aria-current={selected ? "page" : undefined}
 					className={styles.name}
