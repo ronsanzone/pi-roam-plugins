@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>tldraw boards — pi-roam-plugins</title>
+  <meta name="description" content="Live tldraw office boards in Pi: open a .tldraw file in a pane beside a session, and let the session's agents read, draw on and screenshot it through the tldraw office desktop app on this Mac."/>
+  <link rel="canonical" href="https://ronsanzone.github.io/pi-roam-plugins/plugins/tldraw/"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:site_name" content="pi-roam-plugins"/>
+  <meta property="og:url" content="https://ronsanzone.github.io/pi-roam-plugins/plugins/tldraw/"/>
+  <meta property="og:title" content="tldraw boards — pi-roam-plugins"/>
+  <meta property="og:description" content="Live tldraw office boards in Pi: open a .tldraw file in a pane beside a session, and let the session's agents read, draw on and screenshot it through the tldraw office desktop app on this Mac."/>
+  <meta property="og:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/tldraw.png"/>
+  <meta property="og:image:type" content="image/png"/>
+  <meta property="og:image:width" content="1280"/>
+  <meta property="og:image:height" content="640"/>
+  <meta property="og:image:alt" content="tldraw boards — Live tldraw office boards in Pi: open a .tldraw file in a pane beside a session, and let the session's agents read, draw on and screenshot it through the tldraw office desktop app on this Mac."/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <meta name="twitter:title" content="tldraw boards — pi-roam-plugins"/>
+  <meta name="twitter:description" content="Live tldraw office boards in Pi: open a .tldraw file in a pane beside a session, and let the session's agents read, draw on and screenshot it through the tldraw office desktop app on this Mac."/>
+  <meta name="twitter:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/tldraw.png"/>
+  <meta name="twitter:image:alt" content="tldraw boards — Live tldraw office boards in Pi: open a .tldraw file in a pane beside a session, and let the session's agents read, draw on and screenshot it through the tldraw office desktop app on this Mac."/>
+  <link rel="icon" type="image/svg+xml" href="../../assets/icons/brand.svg"/>
+  <link rel="stylesheet" href="../../assets/style.css?v=e22b933989"/>
+</head>
+<body>
+  <header class="topbar">
+    <nav class="topbar-inner" aria-label="Site navigation">
+      <a class="brand-link" href="../../">
+        <svg class="icon-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="30" height="30" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--pmw-bg, #F7F7F5)" stroke="var(--pmw-frame, #D4D7DF)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--pmw-frame, #D4D7DF)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--pmw-wire, #1D2330)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="14" y="14" width="36" height="36" rx="6"/>
+    <path d="M26 14V10M38 14V10M50 26H54M50 38H54"/>
+  </g>
+  <rect x="20" y="20" width="5" height="5" rx="0.8" fill="var(--pmw-coral, #E26B63)"/>
+  <rect x="26" y="20" width="5" height="5" rx="0.8" fill="var(--pmw-coral, #E26B63)"/>
+  <rect x="32" y="20" width="5" height="5" rx="0.8" fill="var(--pmw-coral, #E26B63)"/>
+  <rect x="20" y="26" width="5" height="5" rx="0.8" fill="var(--pmw-blue, #3683AA)"/>
+  <rect x="32" y="26" width="5" height="5" rx="0.8" fill="var(--pmw-coral, #E26B63)"/>
+  <rect x="20" y="32" width="5" height="5" rx="0.8" fill="var(--pmw-blue, #3683AA)"/>
+  <rect x="26" y="32" width="5" height="5" rx="0.8" fill="var(--pmw-blue, #3683AA)"/>
+  <rect x="38" y="32" width="5" height="5" rx="0.8" fill="var(--pmw-yellow, #DC9D26)"/>
+  <rect x="20" y="38" width="5" height="5" rx="0.8" fill="var(--pmw-blue, #3683AA)"/>
+  <rect x="38" y="38" width="5" height="5" rx="0.8" fill="var(--pmw-yellow, #DC9D26)"/>
+</svg>
+        <span>pi-roam-plugins</span>
+      </a>
+      <div class="nav-links">
+        <a href="../../" class="active">Catalog</a>
+        <a href="../../design/">Design</a>
+        <a href="../../catalog.json">JSON</a>
+        <a href="https://github.com/ronsanzone/pi-roam-plugins">GitHub</a>
+      </div>
+    </nav>
+  </header>
+  <main>
+    <section class="hero col-prose">
+      <div class="topical">
+        <a href="../../">← All plugins</a>
+        <span>·</span>
+        <span>ronsanzone.tldraw</span>
+      </div>
+      <div class="hero-title-row">
+        <svg class="icon-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--pmw-bg, #F7F7F5)" stroke="var(--pmw-frame, #D4D7DF)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--pmw-frame, #D4D7DF)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--pmw-wire, #1D2330)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="13" y="15" width="38" height="34" rx="4"/>
+    <path d="M18 42C22 34 26 46 30 38S36 34 38 36"/>
+  </g>
+  <rect x="18" y="20" width="5" height="5" rx="0.8" fill="var(--pmw-blue, #3683AA)"/>
+  <rect x="24" y="20" width="5" height="5" rx="0.8" fill="var(--pmw-blue, #3683AA)"/>
+  <rect x="18" y="26" width="5" height="5" rx="0.8" fill="var(--pmw-cyan, #45A3AE)"/>
+  <rect x="24" y="26" width="5" height="5" rx="0.8" fill="var(--pmw-cyan, #45A3AE)"/>
+  <rect x="40" y="20" width="5" height="5" rx="0.8" fill="var(--pmw-yellow, #DC9D26)"/>
+  <rect x="40" y="38" width="5" height="5" rx="0.8" fill="var(--pmw-coral, #E26B63)"/>
+</svg>
+        <h1>tldraw boards</h1>
+        <span class="hero-badges">
+          <span class="version-pill">v0.1.0</span>
+          <span class="tier-badge" style="background:color-mix(in srgb, var(--pmw-blue) 14%, transparent);color:var(--pmw-blue)">STUDIO</span>
+        </span>
+      </div>
+      <p class="hero-lead">Live tldraw office boards in Pi: open a .tldraw file in a pane beside a session, and let the session&#39;s agents read, draw
+on and screenshot it through the tldraw office desktop app on this Mac.</p>
+      <div class="hero-meta">
+        <a href="https://github.com/ronsanzone" target="_blank" rel="noopener" class="person-link"><svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>@ronsanzone</a>
+        <span class="stat-pill">Pi Roam ^1.11.0</span>
+        <span class="stat-pill">Facets: server, worker, web</span>
+        <span class="stat-pill">Default: off</span>
+      </div>
+    </section>
+
+    <div class="cmd-box col-media">
+      <pre><code>pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes
+pi-roam plugin on ronsanzone.tldraw</code></pre>
+      <button class="copy-btn" type="button" data-copy="pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes &amp;&amp; pi-roam plugin on ronsanzone.tldraw">Copy</button>
+    </div>
+
+    <article class="prose"><h2>Set up</h2>
+<ol>
+<li><code>brew install --cask tldraw</code>, open it once and accept macOS&#39;s prompt.</li>
+<li><code>tailscale serve --bg --https=10001 http://127.0.0.1:8537</code> (the app&#39;s share port; any HTTPS port will do, the plugin
+reads <code>tailscale serve status</code>). Reload Pi&#39;s page a minute later, so it may frame the address.</li>
+</ol>
+<p>No tldraw server or license key is used.</p>
+<h2>Use</h2>
+<p><strong>+ New → tldraw board</strong> makes a file in <code>~/tldraw</code>, or links an existing <code>.tldraw</code> file by its path. Agents have <code>make</code>,
+<code>read</code>, <code>screenshot</code>, <code>run</code>, <code>recipes</code> (tldraw&#39;s own examples, asked of the app), <code>read_script</code> and <code>write_script</code> (the
+behaviour saved in a board) under <code>ronsanzone__tldraw__board</code>.</p>
+<ul>
+<li>The app must run on the Mac; one board is live at a time (the app shares one). Another shows its last picture and
+<strong>Make live here</strong>.</li>
+<li>An open live pane saves the file every few seconds after a change; an agent&#39;s <code>run</code> saves by itself.</li>
+</ul>
+<h2>Rules</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Tick</th>
+<th>From</th>
+<th>Gives</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Look</td>
+<td>Viewer</td>
+<td>picture, shapes, status, recipes, the script&#39;s text</td>
+</tr>
+<tr>
+<td>Draw</td>
+<td>Participant</td>
+<td>the live canvas, saving</td>
+</tr>
+<tr>
+<td>Run code on the canvas</td>
+<td>Editor</td>
+<td>JavaScript in the app&#39;s editor, writing the board&#39;s script</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li>Looking at a board that isn&#39;t open opens it in the app.</li>
+<li>While live, the board is also reachable on the local network over plain HTTP by whoever has its link (the app&#39;s own
+sharing). The link lets its holder edit. Quitting the app or its Share switch ends it; removing a board from Pi keeps
+its file and does not stop a share.</li>
+<li><code>run</code> and a file&#39;s own scripts run code in the app: open only files you trust.</li>
+</ul>
+<h2>What may break</h2>
+<p>The app has no API to start a share: <code>desktop.ts</code>&#39;s <code>SHARE</code> calls the app page&#39;s own bridge (written against 1.28.0). When
+an update breaks it, the pane asks for the link from the app&#39;s <strong>Share over network</strong> instead.</p>
+</article>
+    <section class="prose">
+      <h2>Changelog</h2>
+      <h2>[0.1.0]</h2>
+<h3>Added</h3>
+<ul>
+<li>First version: boards in a live pane; the agents&#39; <code>make</code>, <code>read</code>, <code>screenshot</code>, <code>run</code>, <code>recipes</code>, <code>read_script</code> and
+<code>write_script</code>.</li>
+</ul>
+
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <span>Plugins for Pi Roam · <a href="../../design/">Design</a></span>
+      <span><a href="https://github.com/ronsanzone/pi-roam-plugins">ronsanzone/pi-roam-plugins</a> · MIT License</span>
+    </div>
+  </footer>
+  <script>
+    for (const btn of document.querySelectorAll('[data-copy]')) {
+      btn.addEventListener('click', async () => {
+        const text = btn.getAttribute('data-copy') || '';
+        try {
+          await navigator.clipboard.writeText(text);
+          const prev = btn.textContent;
+          btn.textContent = 'Copied';
+          setTimeout(() => { btn.textContent = prev; }, 1400);
+        } catch {}
+      });
+    }
+  </script>
+</body>
+</html>

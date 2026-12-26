@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Wake — pi-roam-plugins</title>
+  <meta name="description" content="Routines for a session: its agent is woken with an instruction at the times you ask for, once or again and again, also after a restart."/>
+  <link rel="canonical" href="https://ronsanzone.github.io/pi-roam-plugins/plugins/wake/"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:site_name" content="pi-roam-plugins"/>
+  <meta property="og:url" content="https://ronsanzone.github.io/pi-roam-plugins/plugins/wake/"/>
+  <meta property="og:title" content="Wake — pi-roam-plugins"/>
+  <meta property="og:description" content="Routines for a session: its agent is woken with an instruction at the times you ask for, once or again and again, also after a restart."/>
+  <meta property="og:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/wake.png"/>
+  <meta property="og:image:type" content="image/png"/>
+  <meta property="og:image:width" content="1280"/>
+  <meta property="og:image:height" content="640"/>
+  <meta property="og:image:alt" content="Wake — Routines for a session: its agent is woken with an instruction at the times you ask for, once or again and again, also after a restart."/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <meta name="twitter:title" content="Wake — pi-roam-plugins"/>
+  <meta name="twitter:description" content="Routines for a session: its agent is woken with an instruction at the times you ask for, once or again and again, also after a restart."/>
+  <meta name="twitter:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/wake.png"/>
+  <meta name="twitter:image:alt" content="Wake — Routines for a session: its agent is woken with an instruction at the times you ask for, once or again and again, also after a restart."/>
+  <link rel="icon" type="image/svg+xml" href="../../assets/icons/brand.svg"/>
+  <link rel="stylesheet" href="../../assets/style.css?v=e22b933989"/>
+</head>
+<body>
+  <header class="topbar">
+    <nav class="topbar-inner" aria-label="Site navigation">
+      <a class="brand-link" href="../../">
+        <svg class="icon-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="30" height="30" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--pmw-bg, #F7F7F5)" stroke="var(--pmw-frame, #D4D7DF)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--pmw-frame, #D4D7DF)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--pmw-wire, #1D2330)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="14" y="14" width="36" height="36" rx="6"/>
+    <path d="M26 14V10M38 14V10M50 26H54M50 38H54"/>
+  </g>
+  <rect x="20" y="20" width="5" height="5" rx="0.8" fill="var(--pmw-coral, #E26B63)"/>
+  <rect x="26" y="20" width="5" height="5" rx="0.8" fill="var(--pmw-coral, #E26B63)"/>
+  <rect x="32" y="20" width="5" height="5" rx="0.8" fill="var(--pmw-coral, #E26B63)"/>
+  <rect x="20" y="26" width="5" height="5" rx="0.8" fill="var(--pmw-blue, #3683AA)"/>
+  <rect x="32" y="26" width="5" height="5" rx="0.8" fill="var(--pmw-coral, #E26B63)"/>
+  <rect x="20" y="32" width="5" height="5" rx="0.8" fill="var(--pmw-blue, #3683AA)"/>
+  <rect x="26" y="32" width="5" height="5" rx="0.8" fill="var(--pmw-blue, #3683AA)"/>
+  <rect x="38" y="32" width="5" height="5" rx="0.8" fill="var(--pmw-yellow, #DC9D26)"/>
+  <rect x="20" y="38" width="5" height="5" rx="0.8" fill="var(--pmw-blue, #3683AA)"/>
+  <rect x="38" y="38" width="5" height="5" rx="0.8" fill="var(--pmw-yellow, #DC9D26)"/>
+</svg>
+        <span>pi-roam-plugins</span>
+      </a>
+      <div class="nav-links">
+        <a href="../../" class="active">Catalog</a>
+        <a href="../../design/">Design</a>
+        <a href="../../catalog.json">JSON</a>
+        <a href="https://github.com/ronsanzone/pi-roam-plugins">GitHub</a>
+      </div>
+    </nav>
+  </header>
+  <main>
+    <section class="hero col-prose">
+      <div class="topical">
+        <a href="../../">← All plugins</a>
+        <span>·</span>
+        <span>ronsanzone.wake</span>
+      </div>
+      <div class="hero-title-row">
+        <svg class="icon-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--pmw-bg, #F7F7F5)" stroke="var(--pmw-frame, #D4D7DF)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--pmw-frame, #D4D7DF)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--pmw-wire, #1D2330)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <circle cx="32" cy="34" r="17"/>
+    <path d="M32 23V34L39 38M17 16L12 21M47 16L52 21"/>
+  </g>
+  <rect x="21.5" y="36" width="5" height="5" rx="0.8" fill="var(--pmw-blue, #3683AA)"/>
+  <rect x="27.5" y="36" width="5" height="5" rx="0.8" fill="var(--pmw-cyan, #45A3AE)"/>
+  <rect x="27.5" y="42" width="5" height="5" rx="0.8" fill="var(--pmw-blue, #3683AA)"/>
+  <rect x="34.5" y="24" width="5" height="5" rx="0.8" fill="var(--pmw-yellow, #DC9D26)"/>
+  <rect x="33.5" y="41" width="5" height="5" rx="0.8" fill="var(--pmw-coral, #E26B63)"/>
+</svg>
+        <h1>Wake</h1>
+        <span class="hero-badges">
+          <span class="version-pill">v0.1.0</span>
+          <span class="tier-badge" style="background:color-mix(in srgb, var(--pmw-coral) 14%, transparent);color:var(--pmw-coral)">CORE</span>
+        </span>
+      </div>
+      <p class="hero-lead">Wake gives a session routines: at the times you ask for, its agent is woken with an instruction, once as a reminder or again and again, also while nobody is there. Ask for one in the session&#39;s chat.</p>
+      <div class="hero-meta">
+        <a href="https://github.com/ronsanzone" target="_blank" rel="noopener" class="person-link"><svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>@ronsanzone</a>
+        <span class="stat-pill">Pi Roam ^1.11.0</span>
+        <span class="stat-pill">Facets: server, worker, web</span>
+        <span class="stat-pill">Default: off</span>
+      </div>
+    </section>
+
+    <div class="cmd-box col-media">
+      <pre><code>pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes
+pi-roam plugin on ronsanzone.wake</code></pre>
+      <button class="copy-btn" type="button" data-copy="pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes &amp;&amp; pi-roam plugin on ronsanzone.wake">Copy</button>
+    </div>
+
+    <article class="prose"><h2>Ask for a routine</h2>
+<p>Tell the agent in any session what you want and when:</p>
+<ul>
+<li>&quot;Every weekday at 8, look at my calendar and unread mail and write me a short brief.&quot;</li>
+<li>&quot;Remind me on Friday at 5 pm to send the invoice.&quot;</li>
+<li>&quot;Check the build every 30 minutes until it passes, then stop.&quot;</li>
+</ul>
+<p>It answers with when the routine runs next. A routine runs in the session it was made in, so the agent knows what you said there. To change one, tell the agent; times are in your Mac&#39;s time zone unless you name another.</p>
+<h2>See and stop one</h2>
+<p>Open the session&#39;s <strong>Settings</strong> and choose the routine. It shows when it runs, the next run and the last 20 runs with how each went. <strong>On</strong> pauses it and keeps its history, and <strong>Run now</strong> runs it beside its schedule.</p>
+<h2>When things go wrong</h2>
+<ul>
+<li><strong>Roam was off:</strong> a routine runs once when Roam is back, up to four hours late. Later than that the run is marked <strong>Missed</strong>. A reminder is always given, however late.</li>
+<li><strong>The last run is still going:</strong> the new one is marked <strong>Skipped</strong>. A run without an answer after six hours is given up on.</li>
+<li><strong>A run fails or is stopped:</strong> the history says so and why. The next one runs as usual.</li>
+<li><strong>The clocks change:</strong> 08:00 stays 08:00.</li>
+</ul>
+<h2>Limits</h2>
+<ul>
+<li>The shortest interval is five minutes, and a session holds 20 routines.</li>
+<li>It wakes on the clock only: not yet on mail, messages or other events.</li>
+<li>It sends no notification of its own. A run&#39;s answer is in the session, which shows as unread.</li>
+<li>Each run is a full turn of the session&#39;s agent, so a routine in a long conversation costs more.</li>
+<li>A routine moved to another session stops running: make it again there.</li>
+</ul>
+</article>
+    <section class="prose">
+      <h2>Changelog</h2>
+      <h2>[0.1.0]</h2>
+<h3>Added</h3>
+<ul>
+<li>Routines for a session: reminders, days of the week and intervals, set up by asking its agent, with their past runs and a switch in Settings.</li>
+</ul>
+
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <span>Plugins for Pi Roam · <a href="../../design/">Design</a></span>
+      <span><a href="https://github.com/ronsanzone/pi-roam-plugins">ronsanzone/pi-roam-plugins</a> · MIT License</span>
+    </div>
+  </footer>
+  <script>
+    for (const btn of document.querySelectorAll('[data-copy]')) {
+      btn.addEventListener('click', async () => {
+        const text = btn.getAttribute('data-copy') || '';
+        try {
+          await navigator.clipboard.writeText(text);
+          const prev = btn.textContent;
+          btn.textContent = 'Copied';
+          setTimeout(() => { btn.textContent = prev; }, 1400);
+        } catch {}
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,325 @@
+{
+  "version": 1,
+  "source": "git:github.com/ronsanzone/pi-roam-plugins",
+  "plugins": [
+    {
+      "slug": "homescreen",
+      "pluginName": "ronsanzone.homescreen",
+      "packageName": "@ronsanzone/pi-roam-plugin-homescreen",
+      "title": "Home screen sign-in",
+      "version": "0.1.0",
+      "description": "A box on the signed-out page to paste a sign-in link into, for home screen apps, which have no address bar.",
+      "icon": "key",
+      "iconSvg": "plugins/homescreen/icon.svg",
+      "default": "off",
+      "path": "plugins/homescreen",
+      "facets": [
+        "server"
+      ],
+      "requires": [],
+      "tags": [
+        "ios",
+        "mobile",
+        "pwa",
+        "sign-in"
+      ],
+      "compatibleVersions": "^1.11.0",
+      "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/homescreen/",
+      "install": {
+        "source": "git:github.com/ronsanzone/pi-roam-plugins",
+        "enable": "pi-roam plugin on ronsanzone.homescreen"
+      },
+      "updatedAt": "2026-12-25",
+      "owner": {
+        "login": "ronsanzone",
+        "url": "https://github.com/ronsanzone"
+      },
+      "contributors": []
+    },
+    {
+      "slug": "projects",
+      "pluginName": "ronsanzone.projects",
+      "packageName": "@ronsanzone/pi-roam-plugin-projects",
+      "title": "Project coordinator",
+      "version": "0.3.1",
+      "description": "A long-lived coordinator session for a project: it starts worker sessions, and the server wakes it when one finishes, fails or is stopped.",
+      "icon": "group",
+      "iconSvg": "plugins/projects/icon.svg",
+      "default": "off",
+      "path": "plugins/projects",
+      "facets": [
+        "server",
+        "worker",
+        "web"
+      ],
+      "requires": [
+        "pi.coding",
+        "pi.harness",
+        "pi.prompt",
+        "pi.sessions"
+      ],
+      "tags": [
+        "agents",
+        "coordinator",
+        "projects",
+        "workers"
+      ],
+      "compatibleVersions": "^1.11.0",
+      "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/projects/",
+      "install": {
+        "source": "git:github.com/ronsanzone/pi-roam-plugins",
+        "enable": "pi-roam plugin on ronsanzone.projects"
+      },
+      "updatedAt": "2026-12-25",
+      "owner": {
+        "login": "ronsanzone",
+        "url": "https://github.com/ronsanzone"
+      },
+      "contributors": []
+    },
+    {
+      "slug": "reach",
+      "pluginName": "ronsanzone.reach",
+      "packageName": "@ronsanzone/pi-roam-plugin-reach",
+      "title": "Reach",
+      "version": "0.3.0",
+      "description": "Your agents reach you, and you can answer: notifications, iMessage, and Hark on the lock screen, with quiet hours.",
+      "icon": "bolt",
+      "iconSvg": "plugins/reach/icon.svg",
+      "default": "off",
+      "path": "plugins/reach",
+      "facets": [
+        "server",
+        "worker",
+        "web"
+      ],
+      "requires": [
+        "pi.harness",
+        "pi.preferences",
+        "pi.secrets",
+        "pi.sessions"
+      ],
+      "tags": [
+        "ios",
+        "mobile",
+        "notifications",
+        "push"
+      ],
+      "compatibleVersions": "^1.11.0",
+      "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/reach/",
+      "install": {
+        "source": "git:github.com/ronsanzone/pi-roam-plugins",
+        "enable": "pi-roam plugin on ronsanzone.reach"
+      },
+      "updatedAt": "2026-12-25",
+      "owner": {
+        "login": "ronsanzone",
+        "url": "https://github.com/ronsanzone"
+      },
+      "contributors": []
+    },
+    {
+      "slug": "subscriptions",
+      "pluginName": "ronsanzone.subscriptions",
+      "packageName": "@ronsanzone/pi-roam-plugin-subscriptions",
+      "title": "Subscriptions",
+      "version": "0.1.0",
+      "description": "Provider subscription window, pacing, and prepaid credit meters for Pi Roam with a sidebar dock, footer gauge, and session split pane.",
+      "icon": "dock_to_right",
+      "iconSvg": "plugins/subscriptions/icon.svg",
+      "default": "off",
+      "path": "plugins/subscriptions",
+      "facets": [
+        "server",
+        "worker",
+        "web"
+      ],
+      "requires": [
+        "pi.chrome",
+        "pi.coding",
+        "pi.commands",
+        "pi.harness",
+        "pi.preferences",
+        "pi.providers",
+        "pi.secrets",
+        "pi.sessions",
+        "pi.transcript"
+      ],
+      "tags": [
+        "finops",
+        "quotas",
+        "subscriptions",
+        "usage"
+      ],
+      "compatibleVersions": "^1.11.0",
+      "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/subscriptions/",
+      "install": {
+        "source": "git:github.com/ronsanzone/pi-roam-plugins",
+        "enable": "pi-roam plugin on ronsanzone.subscriptions"
+      },
+      "updatedAt": "2026-12-26",
+      "owner": {
+        "login": "ronsanzone",
+        "url": "https://github.com/ronsanzone"
+      },
+      "contributors": []
+    },
+    {
+      "slug": "themes",
+      "pluginName": "ronsanzone.themes",
+      "packageName": "@ronsanzone/pi-roam-plugin-themes",
+      "title": "Roam Themes",
+      "version": "0.3.0",
+      "description": "Themes and looks for Pi: a color theme for light and one for dark, tried on live and readable everywhere, and a look that reshapes Pi whatever the theme.",
+      "icon": "visibility",
+      "iconSvg": "plugins/themes/icon.svg",
+      "default": "off",
+      "path": "plugins/themes",
+      "facets": [
+        "server",
+        "web"
+      ],
+      "requires": [],
+      "tags": [
+        "appearance",
+        "colors",
+        "looks",
+        "themes"
+      ],
+      "compatibleVersions": "^1.11.0",
+      "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/themes/",
+      "install": {
+        "source": "git:github.com/ronsanzone/pi-roam-plugins",
+        "enable": "pi-roam plugin on ronsanzone.themes"
+      },
+      "updatedAt": "2026-12-25",
+      "owner": {
+        "login": "ronsanzone",
+        "url": "https://github.com/ronsanzone"
+      },
+      "contributors": []
+    },
+    {
+      "slug": "tldraw",
+      "pluginName": "ronsanzone.tldraw",
+      "packageName": "@ronsanzone/pi-roam-plugin-tldraw",
+      "title": "tldraw boards",
+      "version": "0.1.0",
+      "description": "Live tldraw office boards in Pi: open a .tldraw file in a pane beside a session, and let the session's agents read, draw on and screenshot it through the tldraw office desktop app on this Mac.",
+      "icon": "draw",
+      "iconSvg": "plugins/tldraw/icon.svg",
+      "default": "off",
+      "path": "plugins/tldraw",
+      "facets": [
+        "server",
+        "worker",
+        "web"
+      ],
+      "requires": [],
+      "tags": [
+        "canvas",
+        "diagrams",
+        "tldraw",
+        "whiteboard"
+      ],
+      "compatibleVersions": "^1.11.0",
+      "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/tldraw/",
+      "install": {
+        "source": "git:github.com/ronsanzone/pi-roam-plugins",
+        "enable": "pi-roam plugin on ronsanzone.tldraw"
+      },
+      "updatedAt": "2026-12-25",
+      "owner": {
+        "login": "ronsanzone",
+        "url": "https://github.com/ronsanzone"
+      },
+      "contributors": []
+    },
+    {
+      "slug": "usage",
+      "pluginName": "ronsanzone.usage",
+      "packageName": "@ronsanzone/pi-roam-plugin-usage",
+      "title": "Usage",
+      "version": "0.1.0",
+      "description": "Local 30-day token and cost ledger, prompt-cache re-bill diagnostics, and Usage charts pane for Pi Roam.",
+      "icon": "monitoring",
+      "iconSvg": "plugins/usage/icon.svg",
+      "default": "off",
+      "path": "plugins/usage",
+      "facets": [
+        "server",
+        "worker",
+        "web"
+      ],
+      "requires": [
+        "pi.chrome",
+        "pi.coding",
+        "pi.commands",
+        "pi.harness",
+        "pi.preferences",
+        "pi.providers",
+        "pi.sessions",
+        "pi.transcript"
+      ],
+      "tags": [
+        "caching",
+        "charts",
+        "cost",
+        "finops",
+        "tokens",
+        "usage"
+      ],
+      "compatibleVersions": "^1.11.0",
+      "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/usage/",
+      "install": {
+        "source": "git:github.com/ronsanzone/pi-roam-plugins",
+        "enable": "pi-roam plugin on ronsanzone.usage"
+      },
+      "updatedAt": "2026-12-26",
+      "owner": {
+        "login": "ronsanzone",
+        "url": "https://github.com/ronsanzone"
+      },
+      "contributors": []
+    },
+    {
+      "slug": "wake",
+      "pluginName": "ronsanzone.wake",
+      "packageName": "@ronsanzone/pi-roam-plugin-wake",
+      "title": "Wake",
+      "version": "0.1.0",
+      "description": "Routines for a session: its agent is woken with an instruction at the times you ask for, once or again and again, also after a restart.",
+      "icon": "calendar_month",
+      "iconSvg": "plugins/wake/icon.svg",
+      "default": "off",
+      "path": "plugins/wake",
+      "facets": [
+        "server",
+        "worker",
+        "web"
+      ],
+      "requires": [
+        "pi.harness",
+        "pi.sessions"
+      ],
+      "tags": [
+        "agents",
+        "reminders",
+        "routines",
+        "schedule"
+      ],
+      "compatibleVersions": "^1.11.0",
+      "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/wake/",
+      "install": {
+        "source": "git:github.com/ronsanzone/pi-roam-plugins",
+        "enable": "pi-roam plugin on ronsanzone.wake"
+      },
+      "updatedAt": "2026-12-25",
+      "owner": {
+        "login": "ronsanzone",
+        "url": "https://github.com/ronsanzone"
+      },
+      "contributors": []
+    }
+  ]
+}
