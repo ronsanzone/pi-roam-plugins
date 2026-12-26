@@ -37,7 +37,7 @@ Surfaces use warm-achromatic graphite steps (aligned with `@earendil-works/desig
 | `--surface` | `#F4F4F0` | `#1D1D1C` | Inset code blocks, wells, and table headers |
 | `--card` | `#FFFFFF` | `#20201F` | Plugin cards and framed callouts |
 | `--border` | `#E3E3DE` | `#2E2E2C` | Hairline rules and card borders |
-| `--border-strong` | `#C7C7C0` | `#464642` | Interactive focus/hover borders |
+| `--border-strong` | `#C5C5BD` | `#484844` | Interactive focus/hover borders |
 | `--fg` | `#171716` | `#F2F2EE` | Primary ink |
 | `--muted` | `#575752` | `#A8A8A2` | Secondary body text and summaries |
 | `--subtle` | `#767670` | `#7E7E78` | Metadata timestamps, versions, and captions |

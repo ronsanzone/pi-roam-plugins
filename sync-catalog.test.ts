@@ -126,3 +126,18 @@ describe("sync-catalog", () => {
 		}
 	});
 });
+
+test("the root README lists every shipped plugin once with its ID", async () => {
+	const readme = await Bun.file(join(import.meta.dir, "README.md")).text();
+	const rows = Array.from(
+		readme.matchAll(/\| \[`(\w+)`\]\(plugins\/(\w+)\/\) \| `([^`]+)` \|/g),
+		([, label, slug, name]) => [label, slug, name],
+	);
+	const shipped = [];
+	for (const file of new Bun.Glob("plugins/*/plugin.json").scanSync({ cwd: import.meta.dir })) {
+		const slug = file.split("/")[1];
+		const { name } = await Bun.file(join(import.meta.dir, file)).json();
+		shipped.push([slug, slug, name]);
+	}
+	expect(rows.sort()).toEqual(shipped.sort());
+});

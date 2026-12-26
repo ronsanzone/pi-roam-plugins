@@ -8,7 +8,7 @@
  *  - `assets/icons/light/<slug>.svg` (explicit static light icon: light tile + dark lines)
  *  - `assets/icons/dark/<slug>.svg`  (explicit static dark icon: dark tile + light lines)
  *  - `assets/icons/manifest.json`    (metadata & Pi Roam manifest icon mapping)
- *  - `assets/icons/contact-sheet.svg` (5x4 dual-surface dark + light reference sheet)
+ *  - `assets/icons/contact-sheet.svg` (dual-surface dark + light reference sheet)
  *  - `plugins/<slug>/icon.svg`       (adaptive SVG synced into each implemented plugin)
  */
 
@@ -561,7 +561,7 @@ function escapeXml(s: string): string {
 }
 
 /**
- * Builds the 5x4 reference contact sheet.
+ * Builds the reference contact sheet.
  * The sheet frame and typography adapt to system light/dark preferences via CSS variables,
  * while each card displays both explicit DARK and LIGHT icon specimen wells side-by-side.
  */
