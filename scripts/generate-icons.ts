@@ -117,7 +117,7 @@ export const ICON_ITEMS: readonly IconManifestItem[] = [
 		tierLabel: "CORE",
 		roamManifestIcon: "smart_toy",
 		subtitle: "A Face in the Sidebar",
-		summary: "Shows a project as a bot: a face with a mood, a bubble of what it is doing, and its chats behind it.",
+		summary: "Shows a project as a bot: a small π with a mood, a bubble of what it is doing, and its chats behind it.",
 		...itemPaths("bots"),
 	},
 	{
@@ -392,11 +392,11 @@ export const ICON_SPECS: Record<string, IconGeometrySpec> = {
 		],
 	},
 	bots: {
-		wire: [`<path d="M20 14H44Q51 14 51 21V37Q51 44 44 44H31L22 51V44H20Q13 44 13 37V21Q13 14 20 14Z"/>`],
+		wire: [`<path d="M15 24H49M21 24V21Q21 12.5 32 12.5Q43 12.5 43 21V24"/>`],
 		groups: [
-			{ originX: 23, originY: 21, cellSize: 5, cells: [[0, 0, "blue"], [0, 1, "blue"]] },
-			{ originX: 36, originY: 21, cellSize: 5, cells: [[0, 0, "blue"], [0, 1, "blue"]] },
-			{ originX: 23, originY: 34, cellSize: 5, cells: [[0, 0, "coral"], [1, 0, "yellow"], [2, 0, "cyan"]] },
+			{ originX: 17.5, originY: 27.5, cellSize: 5, cells: [[0, 0, "coral"], [0, 1, "coral"], [0, 2, "coral"], [0, 3, "coral"], [0, 4, "coral"]] },
+			{ originX: 23.5, originY: 33.5, cellSize: 5, cells: [[0, 0, "blue"], [1, 0, "blue"], [2, 0, "blue"]] },
+			{ originX: 35.5, originY: 33.5, cellSize: 5, cells: [[0, 0, "yellow"], [1, 0, "yellow"], [2, 0, "yellow"]] },
 		],
 	},
 	wake: {

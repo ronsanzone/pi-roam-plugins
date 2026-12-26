@@ -74,7 +74,7 @@ function WithBot({
 			<TitleBarTitle
 				title={
 					<span className={styles.barTitle} data-bot-title="">
-						<Face mood={bot.standing.mood} size={24} turn={0} />
+						<Face bust mood={bot.standing.mood} turn={0} />
 						<span className={styles.barName}>{row.name}</span>
 					</span>
 				}
@@ -104,7 +104,7 @@ function BarFace({ bot, name, project }: { readonly bot: Bot; readonly name: str
 				className={styles.barFace}
 				href={links.href({ kind: "workspace", workspace: main?.workspace ?? project })}
 			>
-				<Face mood={standing.mood} size={26} turn={0} />
+				<Face bust mood={standing.mood} turn={0} />
 				{standing.mood === "failed" || unread ? (
 					<span className={styles.barMark}>
 						<SessionMark status={standing.mood === "failed" ? "failed" : "unread"} />

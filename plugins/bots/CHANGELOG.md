@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.0]
+
+### Changed
+
+- A bot is a figure now: the letter π in a bowler with a pipe, made of small squares in Pi's colours. It walks and smokes at work, lifts its hat with an answer, loses a leg on a failure and folds up to sleep. The title bar shows its head and hat.
+- Several bots wear hats of different colours.
+
+### Fixed
+
+- The plugin's icon no longer spills out of its frame.
+
 ## [0.1.0]
 
 ### Added

@@ -54,15 +54,19 @@ export function BotsIcon({ size = 20, ...props }: BotsIconProps) {
 				strokeLinejoin="round"
 				fill="none"
 			>
-				<path d="M20 14H44Q51 14 51 21V37Q51 44 44 44H31L22 51V44H20Q13 44 13 37V21Q13 14 20 14Z" />
+				<path d="M15 24H49M21 24V21Q21 12.5 32 12.5Q43 12.5 43 21V24" />
 			</g>
-			<rect x="23" y="21" width="5" height="5" rx="0.8" fill="var(--pmw-blue, #3683AA)" />
-			<rect x="29" y="21" width="5" height="5" rx="0.8" fill="var(--pmw-blue, #3683AA)" />
-			<rect x="36" y="21" width="5" height="5" rx="0.8" fill="var(--pmw-blue, #3683AA)" />
-			<rect x="42" y="21" width="5" height="5" rx="0.8" fill="var(--pmw-blue, #3683AA)" />
-			<rect x="23" y="34" width="5" height="5" rx="0.8" fill="var(--pmw-coral, #E26B63)" />
-			<rect x="23" y="40" width="5" height="5" rx="0.8" fill="var(--pmw-yellow, #DC9D26)" />
-			<rect x="23" y="46" width="5" height="5" rx="0.8" fill="var(--pmw-cyan, #45A3AE)" />
+			<rect x="17.5" y="27.5" width="5" height="5" rx="0.8" fill="var(--pmw-coral, #E26B63)" />
+			<rect x="23.5" y="27.5" width="5" height="5" rx="0.8" fill="var(--pmw-coral, #E26B63)" />
+			<rect x="29.5" y="27.5" width="5" height="5" rx="0.8" fill="var(--pmw-coral, #E26B63)" />
+			<rect x="35.5" y="27.5" width="5" height="5" rx="0.8" fill="var(--pmw-coral, #E26B63)" />
+			<rect x="41.5" y="27.5" width="5" height="5" rx="0.8" fill="var(--pmw-coral, #E26B63)" />
+			<rect x="23.5" y="33.5" width="5" height="5" rx="0.8" fill="var(--pmw-blue, #3683AA)" />
+			<rect x="23.5" y="39.5" width="5" height="5" rx="0.8" fill="var(--pmw-blue, #3683AA)" />
+			<rect x="23.5" y="45.5" width="5" height="5" rx="0.8" fill="var(--pmw-blue, #3683AA)" />
+			<rect x="35.5" y="33.5" width="5" height="5" rx="0.8" fill="var(--pmw-yellow, #DC9D26)" />
+			<rect x="35.5" y="39.5" width="5" height="5" rx="0.8" fill="var(--pmw-yellow, #DC9D26)" />
+			<rect x="35.5" y="45.5" width="5" height="5" rx="0.8" fill="var(--pmw-yellow, #DC9D26)" />
 		</svg>
 	);
 }

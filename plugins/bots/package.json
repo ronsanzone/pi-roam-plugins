@@ -1,6 +1,6 @@
 {
 	"name": "@ronsanzone/pi-roam-plugin-bots",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "A project becomes a bot in the sidebar: a face with a mood, a bubble that says what it is doing, and its chats folded behind it.",
 	"type": "module",
 	"license": "MIT",

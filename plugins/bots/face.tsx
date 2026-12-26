@@ -1,49 +1,220 @@
-// A bot's face: a five by five board of dots, the cousin of Pi's working mark. Lit dots make the eyes and the mouth, so
-// the mood reads at the sidebar's size; the words beside it say the same, so it is hidden from assistive technology.
+// A bot's figure: the letter π in a bowler with a pipe, on a grid of 16 by 16 small squares with a hairline between
+// them, as Pi's app tiles and this catalog's icons are drawn. The bar is its head, the strokes its legs: it steps and
+// smokes at work, lifts its hat with an answer, loses a leg on a failure and folds up to sleep. The words beside it say
+// the same, so it is hidden from assistive technology.
+import type { ReactNode } from "react";
 import styles from "./bots.module.css";
 import type { Mood } from "./rules.ts";
 
-/** The lit dots of each mood, as row and column. */
-const LIT: Record<Mood, ReadonlySet<string>> = {
-	idle: new Set(["11", "13", "21", "23"]),
-	working: new Set(["11", "13", "21", "23"]),
-	answer: new Set(["11", "13", "30", "34", "41", "42", "43"]),
-	failed: new Set(["11", "13", "32", "41", "43"]),
-	asleep: new Set(["20", "21", "23", "24"]),
-};
+/** The colours by the letter that draws them (`bots.module.css`); `W` is an eye's light. */
+type Ink = "T" | "H" | "C" | "F" | "B" | "Y" | "O" | "R" | "K" | "W" | "P";
+/** Colours one square wide or part of a face: never shaded. */
+const PLAIN = new Set(["F", "H", "K", "W", "P"]);
+/** The gap between two squares, as a part of a square's side. */
+const GAP = 0.2;
 
-const DOTS = [0, 1, 2, 3, 4].flatMap((y) =>
-	[0, 1, 2, 3, 4].flatMap((x) => (x % 4 === 0 && y % 4 === 0 ? [] : [{ x, y, key: `${y}${x}` }])),
+/** A tile's shade: a fixed scatter, so the figure looks laid by hand and never flickers. */
+const shadeOf = (x: number, y: number) =>
+	[undefined, "light", undefined, "deep", undefined, undefined, "light", undefined][(x * 7 + y * 13 + x * y * 3) % 8];
+
+/** The squares of `rows` with their first at column `x`, row `y`; a dot is no square. */
+function squares(rows: readonly string[], x: number, y: number): ReactNode {
+	return rows.flatMap((row, down) =>
+		[...row].flatMap((ink, along) =>
+			ink === "."
+				? []
+				: [
+						<rect
+							data-ink={ink satisfies string as Ink}
+							data-shade={PLAIN.has(ink) ? undefined : shadeOf(x + along, y + down)}
+							height={1 - GAP}
+							key={`${x + along}:${y + down}`}
+							width={1 - GAP}
+							x={x + along + GAP / 2}
+							y={y + down + GAP / 2}
+						/>,
+					],
+		),
+	);
+}
+
+const HAT = squares(["....TTTTT....", "...TTTTTTT...", "..TTTTTTTTT..", "T.HHHHHHHHH.T", "TTTTTTTTTTTTT"], 0, 0);
+const headOf = (ink: "C" | "F") =>
+	squares(
+		["..CCCCCCCCCCC", ".CCCCCCCCCCCC", "CCCCCCCCCCCCC", "CCCCCCCCCCCCC", "CCCCCCCCCCCCC"].map((row) =>
+			row.replaceAll("C", ink),
+		),
+		0,
+		5,
+	);
+const HEAD = headOf("C");
+const FAILED_HEAD = headOf("F");
+/** The bar's drooping left end. */
+const DROOP = squares(["CC", "C"], 0, 10);
+const FAILED_DROOP = squares(["FF", "F"], 0, 10);
+
+const EYES: Record<Mood, ReactNode> = {
+	idle: <g className={styles.blink}>{squares(["KW...KW", "KK...KK"], 3, 7)}</g>,
+	working: <g className={styles.look}>{squares(["KW...KW", "KK...KK"], 2, 7)}</g>,
+	answer: squares([".W....W.", "W.W..W.W"], 2, 7),
+	failed: squares(["W.W..W.W", ".W....W.", "W.W..W.W"], 2, 6),
+	asleep: squares(["WWW..WWW"], 2, 8),
+};
+const MOUTH = squares(["KKK"], 5, 9);
+
+const LEFT = squares(["BBB", "BBB", "BBB"], 3, 10);
+const LEFT_FOOT = squares([".BBB", ".BBB", "BBBB"], 2, 13);
+const RIGHT = squares(["YYY", "YYY", "YYY"], 8, 10);
+const RIGHT_FOOT = squares(["YYY..", "YYY..", "YYYYY"], 8, 13);
+const PIPE = (
+	<>
+		{squares(["OO", "OO"], 14, 7)}
+		{squares(["RRRRR"], 11, 9)}
+	</>
+);
+const SMOKE = (
+	<>
+		<g className={styles.puff}>{squares(["P"], 14, 5)}</g>
+		<g className={styles.puff}>{squares(["P"], 15, 5)}</g>
+	</>
 );
 
-/** The bots' colours in turn: the first wears the theme's own. */
-const TINTS = 4;
+const FIGURE: Record<Mood, ReactNode> = {
+	idle: (
+		<>
+			{LEFT}
+			{LEFT_FOOT}
+			{RIGHT}
+			{RIGHT_FOOT}
+			{HEAD}
+			{DROOP}
+			{EYES.idle}
+			{PIPE}
+			{HAT}
+		</>
+	),
+	working: (
+		<>
+			{LEFT}
+			<g className={styles.step}>{LEFT_FOOT}</g>
+			{RIGHT}
+			<g className={styles.step}>{RIGHT_FOOT}</g>
+			{HEAD}
+			{DROOP}
+			{EYES.working}
+			{PIPE}
+			{SMOKE}
+			{HAT}
+		</>
+	),
+	answer: (
+		<>
+			{LEFT}
+			{LEFT_FOOT}
+			{RIGHT}
+			{RIGHT_FOOT}
+			<g className={styles.hop}>
+				{HEAD}
+				{DROOP}
+				{EYES.answer}
+				{MOUTH}
+				{PIPE}
+				<g className={styles.lift}>{HAT}</g>
+			</g>
+		</>
+	),
+	failed: (
+		<>
+			{LEFT}
+			{LEFT_FOOT}
+			{squares(["YYYYYYY", "YYYYYYY"], 8, 14)}
+			{FAILED_HEAD}
+			{FAILED_DROOP}
+			{EYES.failed}
+			<g transform="translate(3 0)">{HAT}</g>
+		</>
+	),
+	asleep: (
+		<>
+			{squares(["BBB..YYY"], 3, 14)}
+			{squares(["BBBBB...YYYYYYY"], 0, 15)}
+			<g transform="translate(0 4)">
+				{HEAD}
+				{DROOP}
+				{EYES.asleep}
+				<g transform="translate(0 2)">{HAT}</g>
+			</g>
+		</>
+	),
+};
 
-export function Face({ mood, size, turn }: { readonly mood: Mood; readonly size: number; readonly turn: number }) {
+/** The head and hat alone, for the title bar: at its size the whole figure's face is too small to read. */
+const BUST: Record<Mood, ReactNode> = {
+	idle: (
+		<>
+			{HEAD}
+			{EYES.idle}
+			{HAT}
+		</>
+	),
+	working: (
+		<>
+			{HEAD}
+			{EYES.working}
+			{HAT}
+		</>
+	),
+	answer: (
+		<>
+			{HEAD}
+			{EYES.answer}
+			{MOUTH}
+			<g className={styles.lift}>{HAT}</g>
+		</>
+	),
+	failed: (
+		<>
+			{FAILED_HEAD}
+			{EYES.failed}
+			<g transform="translate(1 0)">{HAT}</g>
+		</>
+	),
+	asleep: (
+		<>
+			{HEAD}
+			{EYES.asleep}
+			<g transform="translate(0 2)">{HAT}</g>
+		</>
+	),
+};
+
+/** A square with its gap, in CSS pixels: 2 and a hairline of a half, whole pixels on a sharp screen. */
+const PITCH = 2.5;
+/** The hats in turn, so several bots differ: slate, brown, green, blue. */
+const HATS = 4;
+
+export function Face({
+	mood,
+	turn,
+	bust = false,
+}: {
+	readonly mood: Mood;
+	readonly turn: number;
+	readonly bust?: boolean;
+}) {
+	const [columns, rows] = bust ? [13, 10] : [16, 16];
 	return (
 		<svg
 			aria-hidden="true"
 			className={styles.face}
 			data-bot-face={mood}
-			data-tint={turn % TINTS}
-			height={size}
-			viewBox="0 0 40 40"
-			width={size}
+			data-hat={turn % HATS}
+			focusable="false"
+			height={rows * PITCH}
+			viewBox={`0 0 ${columns} ${rows}`}
+			width={columns * PITCH}
 		>
-			{DOTS.map(({ x, y, key }) => {
-				const lit = LIT[mood].has(key);
-				return (
-					<circle
-						className={lit ? styles.lit : styles.dot}
-						cx={4 + x * 8}
-						cy={4 + y * 8}
-						data-hue={(x + y) % 3}
-						key={key}
-						r={lit ? 4 : 2.4}
-						style={mood === "working" && !lit ? { animationDelay: `${(x + y) * 0.14}s` } : undefined}
-					/>
-				);
-			})}
+			{(bust ? BUST : FIGURE)[mood]}
 		</svg>
 	);
 }
