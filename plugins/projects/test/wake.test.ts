@@ -804,6 +804,36 @@ it("makes the coordinator a new session when a person deleted its own, which tak
 	}
 });
 
+it("has the new coordinator session ask again what the person had not answered the deleted one", async () => {
+	const ask = "Mint or Everforest? I recommend Mint.";
+	const waiting = { id: "mint", title: "A mint theme", done: "It is picked", next: "Map the palette" };
+	const lead = await coordinator(
+		await model(
+			calls(
+				["goal", waiting],
+				["goal", { id: "mint", state: "waiting", ask, choices: ["Mint", "Everforest"] }],
+				["goal", { id: "plain", title: "A plain theme", done: "It is there", state: "waiting", ask: "Why?" }],
+			),
+			"Asked.",
+		),
+	);
+	await say(lead, "Go");
+	await heard(lead, "Asked.");
+	assert.notEqual((await board()).goals[0]?.request, "");
+	// Its questions go with its session: nobody can answer them any more.
+	await remove(lead);
+	await boardWhen(({ coordinator }) => coordinator !== lead);
+	// Several looks later, too.
+	await pause(1_000);
+	assert.deepEqual(
+		(await board()).goals.map(({ id, state, next, ask: asked, request }) => [id, state, next, asked, request]),
+		[
+			["mint", "active", `Ask the person again, they have not answered: ${ask}`, "", ""],
+			["plain", "active", "Ask the person again, they have not answered: Why?", "", ""],
+		],
+	);
+});
+
 it("leaves an archived coordinator session to the person, and finds a new one a stopped server made before it wrote it down", async () => {
 	const worker = await model("Done meanwhile.");
 	const lead = await coordinator(

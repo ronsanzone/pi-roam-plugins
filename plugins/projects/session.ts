@@ -66,7 +66,7 @@ export async function takeOver(thing: CoordinatorId, workspace: WorkspaceId, boa
 	await store.remaking({ thing }, root);
 	const session = left ?? (await makeSession(workspace, board.model, root));
 	await giveRules(session, root, left !== undefined);
-	await store.takenOver({ thing, session }, root);
+	await store.takenOver({ thing, session, now: Date.now() }, root);
 }
 
 /** The session an earlier take-over made in `workspace` and did not get to write down, if there is one: the newest. */

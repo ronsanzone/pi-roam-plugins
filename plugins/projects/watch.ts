@@ -188,16 +188,17 @@ async function lookAt(
 			console.error(`ronsanzone.projects: worker ${worker.session} waits for the next look`, error),
 		);
 	}
-	// A question the person answered or declined: the goal is the coordinator's again (Pi brings it their words).
 	for (const { id, state, request } of board.goals) {
 		if (state !== "waiting" || request === "") continue;
 		const asked = await root.get(RequestOutcomeOf, { request: request as RequestId });
-		try {
-			if ((await until(asked.outcome, () => true, root)).kind === "open") continue;
-		} finally {
-			asked.release();
-		}
-		await store.saveGoal({ thing, goal: { id, state: "active" }, now: Date.now() }, root);
+		const outcome = await until(asked.outcome, () => true, root).finally(() => asked.release());
+		// Still open; or withdrawn, which is the coordinator's own doing when it asks anew: its tool saves the goal.
+		if (outcome.kind === "open" || (outcome.kind === "closed" && outcome.why === "withdrawn")) continue;
+		// A question the person answered or declined: the goal is the coordinator's again (Pi brings it their words).
+		if (outcome.kind === "resolved" || outcome.kind === "declined")
+			await store.saveGoal({ thing, goal: { id, state: "active" }, now: Date.now() }, root);
+		// Expired, or gone with the session that asked: nobody answered, and the coordinator is to ask again.
+		else await store.unanswered({ thing, id, now: Date.now() }, root);
 	}
 	const own = facts.get(board.coordinator);
 	if (own === undefined) return;

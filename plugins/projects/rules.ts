@@ -402,11 +402,38 @@ const TAKEOVER =
  * `plan` with `session` as its coordinator session, made in place of one that was deleted. Its first wake-up says so:
  * the batch that waited for the old one, which now goes to it, or else its next.
  */
-export function takenOver(plan: Plan, session: Plan["coordinator"]): Plan {
+export function takenOver(before: Plan, session: Plan["coordinator"], now: number): Plan {
+	// The deleted session's question cards went with it: nobody can answer them, so each is to be asked again.
+	const plan = before.goals
+		.filter(({ state, request }) => state === "waiting" && request !== "")
+		.reduce((next, { id }) => unanswered(next, id, now), before);
 	const { batch } = plan;
 	if (batch === null) return { ...plan, coordinator: session, takeover: "unsaid" };
 	const text = batch.text.startsWith(TAKEOVER) ? batch.text : `${TAKEOVER}\n${batch.text}`;
 	return { ...plan, coordinator: session, takeover: "none", batch: { ...batch, text } };
+}
+
+/** The most characters of a goal's line: the tool's bound for `next`. */
+const LINE = 300;
+
+/**
+ * `plan` with goal `id`, which waits for the person, the coordinator's again because its question can no longer be
+ * answered (it expired, or went with the session that asked): the next step is to ask once more. Without this the goal
+ * would look as if the person had answered.
+ */
+export function unanswered(plan: Plan, id: string, now: number): Plan {
+	const goal = plan.goals.find((each) => each.id === id);
+	if (goal === undefined || goal.state !== "waiting") return plan;
+	const next: Goal = {
+		...goal,
+		state: "active",
+		next: cut(`Ask the person again, they have not answered: ${flat(goal.ask)}`, LINE),
+		ask: "",
+		request: "",
+		nudged: false,
+		updatedAt: now,
+	};
+	return { ...plan, goals: plan.goals.map((each) => (each === goal ? next : each)) };
 }
 
 /** `plan` with its news and stalled goals put into one batch named `id`; without one when there is neither. */

@@ -17,6 +17,7 @@ import {
 	stalled,
 	stateText,
 	takenOver,
+	unanswered,
 	withAway,
 	withBack,
 	withMessage,
@@ -423,7 +424,7 @@ it("lets a worker go whose session a person archived or deleted, tells of it onc
 it("tells a coordinator session made anew that it took over, once, with its first wake-up", () => {
 	const SAYS = /^You are a new coordinator session: the one before was deleted, .*\nWorker news \(1\)/;
 	const plan = withNews(board(worker("a")), "a", { ...IDLE, answeredAt: 9 }, [{ at: 9, said: "Done." }], 100);
-	const next = takenOver(plan, "n" as Session);
+	const next = takenOver(plan, "n" as Session, 100);
 	assert.deepEqual([next.coordinator, next.takeover, next.batch], ["n", "unsaid", null]);
 	const told = batched(next, "b", 200, PACE);
 	assert.match(told.batch?.text ?? "", SAYS);
@@ -432,10 +433,10 @@ it("tells a coordinator session made anew that it took over, once, with its firs
 	assert.match(batched(again, "c", 400, PACE).batch?.text ?? "", /^Worker news \(1\)/);
 
 	// A batch on its way to the deleted session goes to the new one, and says it.
-	const waiting = takenOver(batched(plan, "b", 200, PACE), "n" as Session);
+	const waiting = takenOver(batched(plan, "b", 200, PACE), "n" as Session, 300);
 	assert.match(waiting.batch?.text ?? "", SAYS);
 	assert.deepEqual([waiting.batch?.id, waiting.takeover], ["b", "none"]);
-	assert.equal(takenOver(waiting, "m" as Session).batch?.text, waiting.batch?.text, "said once");
+	assert.equal(takenOver(waiting, "m" as Session, 400).batch?.text, waiting.batch?.text, "said once");
 });
 
 it("lets an idle worker go without a word, and re-dates no goal that is closed", () => {
@@ -509,6 +510,43 @@ it("lets an idle worker go without a word, and re-dates no goal that is closed",
 		100,
 	);
 	assert.equal(done.goals[0]?.updatedAt, 5, "news of a worker on a closed goal leaves the goal's date");
+});
+
+it("has a question the person never answered asked again, by a coordinator session made anew too", () => {
+	const asked = goal("mint", {
+		state: "waiting",
+		ask: "Mint or\nEverforest?",
+		request: "r1",
+		next: "Map it",
+		nudged: true,
+	});
+	const plan = { ...board(), goals: [asked, goal("open"), goal("said", { state: "waiting", ask: "Why?" })] };
+	const again = unanswered(plan, "mint", 100);
+	assert.deepEqual(again.goals[0], {
+		...asked,
+		state: "active",
+		next: "Ask the person again, they have not answered: Mint or Everforest?",
+		ask: "",
+		request: "",
+		nudged: false,
+		updatedAt: 100,
+	});
+	assert.equal(unanswered(plan, "open", 100), plan, "only one that waits");
+	assert.ok(
+		(unanswered({ ...plan, goals: [{ ...asked, ask: "x".repeat(500) }] }, "mint", 100).goals[0]?.next.length ?? 0) <=
+			300,
+	);
+	// Its question cards went with the deleted session: a goal that waited on one is the new session's to ask again.
+	// One asked in words alone still shows its question, in project_state too.
+	const over = takenOver(plan, "n" as Session, 100);
+	assert.deepEqual(
+		over.goals.map(({ state, next }) => [state, next]),
+		[
+			["active", "Ask the person again, they have not answered: Mint or Everforest?"],
+			["active", "split it"],
+			["waiting", "split it"],
+		],
+	);
 });
 
 it("says a worker's goal and the saved next step with its news", () => {
