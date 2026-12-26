@@ -615,6 +615,85 @@ it("takes over a coordinator of version 0.1.0 with its workers, and gives it tod
 	assert.ok((await entriesWith(lead, "you keep choosing the next move")).length > 0, "today's rules");
 });
 
+it("brings every answer of a worker told something while it worked, the first while it works on", async () => {
+	const worker = await model(waits("one"), "First answer.", waits("two"), "Second answer.");
+	const T = "ronsanzone__projects__coordinator__";
+	const lead = await coordinator(
+		await model(
+			calls(["start", { name: "Told at work", brief: "Go.", model: worker }]),
+			"Handed out.",
+			callAnswer("codemode", {
+				code: `const { workers: [{ session }] } = await tools.${T}list({}); await tools.${T}tell({ session, message: "And the logout?" }); return "told";`,
+			}),
+			"Told it.",
+			"Heard the first.",
+			callAnswer("codemode", {
+				code: `const { workers: [{ session }] } = await tools.${T}list({}); return JSON.stringify([await tools.${T}report({ session }), await tools.${T}report({ session, last: 2 })]);`,
+			}),
+			"Heard the second.",
+			"Woken once too often.",
+		),
+	);
+	try {
+		await say(lead, "Go");
+		await began("one");
+		await heard(lead, "Handed out.");
+		// It reads this after its turn: its first answer ends that turn, and the next begins at once.
+		await say(lead, "Ask it about the logout too");
+		await heard(lead, "Told it.");
+		await go("one");
+		await began("two");
+		await heard(lead, "Heard the first.");
+		const [first] = await entriesWith(lead, NEWS);
+		assert.match(first!, /- finished · .*Told at work.*First answer\..* · at work again/);
+		assert.equal((await board()).workers[0]?.awaiting, true, "it still counts as at work");
+		await go("two");
+		await heard(lead, "Heard the second.");
+		await batches(lead, 2);
+		assert.match((await entriesWith(lead, NEWS))[1]!, /- finished · .*Told at work.*Second answer\./);
+		assert.equal((await board()).workers[0]?.awaiting, false);
+		const [read] = await entriesWith(lead, "Answer 1 of 2");
+		assert.match(read!, /Second answer\..*Answer 1 of 2:.*First answer\..*Answer 2 of 2:.*Second answer\./);
+		assert.equal((await entriesWith(lead, "Woken once too often.")).length, 0);
+	} finally {
+		await go("one");
+		await go("two");
+	}
+});
+
+it("brings both answers when a worker told something while it worked gave them between two looks", async () => {
+	const worker = await model(waits("go"), "First answer.", "Second answer.");
+	const T = "ronsanzone__projects__coordinator__";
+	const lead = await coordinator(
+		await model(
+			calls(["start", { name: "Told at work", brief: "Go.", model: worker }]),
+			"Handed out.",
+			callAnswer("codemode", {
+				code: `const { workers: [{ session }] } = await tools.${T}list({}); await tools.${T}tell({ session, message: "And the logout?" }); return "told";`,
+			}),
+			"Told it.",
+			"Heard it.",
+			"Heard it.",
+		),
+	);
+	await say(lead, "Go");
+	await began("go");
+	await heard(lead, "Handed out.");
+	await say(lead, "Ask it about the logout too");
+	await heard(lead, "Told it.");
+	await go("go");
+	await boardWhen(({ workers }) => workers[0]?.last?.said === "Second answer." && workers[0].news.length === 0);
+	await heard(lead, "Heard it.");
+	await pause(1_500);
+	// In one batch or in two, as the looks fell: each once in what the coordinator reads, the first before the second.
+	const news = (await entriesWith(lead, NEWS)).join("\n");
+	assert.deepEqual(
+		[...news.matchAll(/(First|Second) answer\.\\"/g)].map(([, which]) => which),
+		["First", "Second"],
+	);
+	assert.equal((await board()).workers[0]?.awaiting, false);
+});
+
 it("lets go of a worker a person archived or deleted: its place and its goal are free, and the coordinator hears of it once", async () => {
 	const hangs = async () => await model(waits("never"));
 	const start = async (name: string, goal?: string) =>

@@ -3,7 +3,7 @@
 // (github.com/backnotprop/plannotator, Apache-2.0, packages/shared/inbox/coordinator-batch.ts): news gathers, batches
 // keep a gap, failures break it, and a batch has one bounded size however much happened. Written anew for Pi Roam.
 
-import type { Goal, News, Plan, Told, Wake, Worker } from "./contract.ts";
+import { type Goal, type News, type Plan, REPORT_MAX, type Told, type Wake, type Worker } from "./contract.ts";
 import type { BoardV1 } from "./contract-v1.ts";
 import type { PlanV2 } from "./contract-v2.ts";
 
@@ -100,13 +100,30 @@ function telling(worker: Worker, news: readonly Told[]): Worker {
 	return { ...worker, news: all.slice(over), more: worker.more + over };
 }
 
-/** What `facts` say happened to a worker since `seen`; `undefined`: nothing, or it still works. */
-export function newsOf(seen: Worker["seen"], facts: Facts): Pick<News, "kind" | "at"> | undefined {
-	if (facts.busy > 0 || facts.run === "busy") return undefined;
+/**
+ * What happened to a worker since `seen`: it gave an answer not taken in yet (`answered`: to be read from its session),
+ * its run failed or was stopped (`ended`), and whether it is at work (`working`).
+ */
+export type Happened = {
+	readonly answered: boolean;
+	readonly ended?: Pick<News, "kind" | "at">;
+	readonly working: boolean;
+};
+
+/** What `facts` say happened to a worker since `seen`; `undefined`: nothing, or nothing to tell while it works. */
+export function newsOf(seen: Worker["seen"], facts: Facts): Happened | undefined {
+	const answered = facts.answeredAt > seen.answered;
+	// Its main agent works again after an answer nobody took in: a message waited for its turn's end. That answer is
+	// news now, not when the next turn ends: by then it may lie further back than a session lets its answers be read.
+	if (facts.run === "busy") return answered ? { answered, working: true } : undefined;
+	// A subagent still works: what its main agent said meanwhile is told with what it says once all of it rests.
+	if (facts.busy > 0) return undefined;
 	if (facts.run === "failed" || facts.run === "stopped") {
-		return facts.touchedAt > seen.ended ? { kind: facts.run, at: facts.touchedAt } : undefined;
+		return facts.touchedAt > seen.ended
+			? { answered, ended: { kind: facts.run, at: facts.touchedAt }, working: false }
+			: undefined;
 	}
-	return facts.answeredAt > seen.answered ? { kind: "finished", at: facts.answeredAt } : undefined;
+	return answered ? { answered, working: false } : undefined;
 }
 
 /** `plan` with something having moved on goal `id`: it may be reminded of again. */
@@ -118,41 +135,62 @@ export const moved = (plan: Plan, id: string | null, now: number): Plan =>
 				goals: plan.goals.map((goal) => (goal.id === id ? { ...goal, nudged: false, updatedAt: now } : goal)),
 			};
 
-/** `plan` with the news of worker `session` taken in; the same plan when it was already. */
-export function withNews(plan: Plan, session: string, facts: Facts, said: string, now: number): Plan {
-	const worker = plan.workers.find((each) => each.session === session);
-	const news = worker && newsOf(worker.seen, facts);
-	if (worker === undefined || news === undefined) return plan;
-	const own = worker.stopping && news.kind === "stopped";
-	const last = { ...news, said };
-	const next: Worker = {
-		...telling(worker, own ? [] : [last]),
-		// Work handed to it that has not reached it yet still counts.
-		awaiting: worker.outgoing.length > 0,
-		note: "",
-		last,
-		stopping: false,
-		seen: {
-			answered: Math.max(worker.seen.answered, facts.answeredAt),
-			ended: news.kind === "finished" ? worker.seen.ended : news.at,
-		},
-	};
-	return moved(
-		{
-			...plan,
-			newsAt: own ? plan.newsAt : (plan.newsAt ?? now),
-			workers: plan.workers.map((each) => (each === worker ? next : each)),
-		},
-		worker.goal,
-		now,
-	);
-}
-
 /** `plan` with worker `session` in place of the one it has. */
 const withWorker = (plan: Plan, next: Worker): Plan => ({
 	...plan,
 	workers: plan.workers.map((each) => (each.session === next.session ? next : each)),
 });
+
+/** An answer a worker gave, as its session has it. */
+export type Answer = Pick<News, "at" | "said">;
+
+/**
+ * `plan` with the news of worker `session` taken in: every one of `answers` (the newest its session has, oldest first)
+ * it gave since what was taken in before, in order, then its run's failure or stop, why in `reason`. The same plan when
+ * it was taken in already.
+ */
+export function withNews(
+	plan: Plan,
+	session: string,
+	facts: Facts,
+	answers: readonly Answer[],
+	now: number,
+	reason = "",
+): Plan {
+	const worker = plan.workers.find((each) => each.session === session);
+	const happened = worker && newsOf(worker.seen, facts);
+	if (worker === undefined || happened === undefined) return plan;
+	const given: News[] = answers
+		.filter(({ at }) => at > worker.seen.answered)
+		.map(({ at, said }) => ({ kind: "finished", at, said }));
+	// It came to rest with an answer that has no words to read: still heard of, so that it is known to have finished.
+	if (given.length === 0 && happened.answered && !happened.working && happened.ended === undefined)
+		given.push({ kind: "finished", at: facts.answeredAt, said: "" });
+	const ended = happened.ended && { ...happened.ended, said: reason };
+	const own = worker.stopping && ended?.kind === "stopped";
+	const told = [...given, ...(ended === undefined || own ? [] : [ended])];
+	const seen = {
+		answered: Math.max(worker.seen.answered, facts.answeredAt, ...given.map(({ at }) => at)),
+		ended: ended?.at ?? worker.seen.ended,
+	};
+	// At work again with nothing of it to read: not asked again at every look.
+	if (told.length === 0 && ended === undefined) return withWorker(plan, { ...worker, seen });
+	const rests = !happened.working;
+	const next: Worker = {
+		...telling(worker, told),
+		// At work on what came next. At rest, work handed to it that has not reached it yet still counts.
+		awaiting: rests ? worker.outgoing.length > 0 : worker.awaiting,
+		note: rests ? "" : worker.note,
+		last: ended ?? given.at(-1) ?? worker.last,
+		stopping: rests ? false : worker.stopping,
+		seen,
+	};
+	return moved(
+		withWorker({ ...plan, newsAt: told.length === 0 ? plan.newsAt : (plan.newsAt ?? now) }, next),
+		worker.goal,
+		now,
+	);
+}
 
 /**
  * `plan` with worker `session` away: a person archived its session, or deleted it. It is no longer at work, so it holds
@@ -357,10 +395,19 @@ function lineOf(worker: Worker, plan: Plan): { item: Wake["items"][number]; text
 		goal: id,
 	};
 	const head = `- ${parts.at(-1)?.label ?? newest} · ${quoted(name, 80)} (${session})`;
-	if (parts.length === 1 && more === 0) return { item, text: `${head}: ${parts[0]?.words ?? ""}${about}` };
+	// Told of an answer while at work on what came after it.
+	const on =
+		worker.awaiting && newest === "finished" ? " · at work again, on what it got since: more news will come" : "";
+	if (parts.length === 1 && more === 0) return { item, text: `${head}: ${parts[0]?.words ?? ""}${on}${about}` };
+	// By itself report reads the newest answer alone.
+	const answers = Math.min(REPORT_MAX, more + news.filter(({ kind }) => kind === "finished").length);
+	const whole =
+		answers > 1 && (more > 0 || said.some((each) => each.endsWith("…")))
+			? ` · not all of it is here: report with last ${answers} reads its ${answers} newest answers whole`
+			: "";
 	return {
 		item,
-		text: `${head}: ${news.length + more} since you last heard, oldest first: ${more > 0 ? `${more} earlier, then ` : ""}${parts.map(({ after }) => after).join(", then ")}${about}`,
+		text: `${head}: ${news.length + more} since you last heard, oldest first: ${more > 0 ? `${more} earlier, then ` : ""}${parts.map(({ after }) => after).join(", then ")}${whole}${on}${about}`,
 	};
 }
 

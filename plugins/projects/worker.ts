@@ -11,6 +11,7 @@ import {
 	nullable,
 	obj,
 	oneOf,
+	opt,
 	Question,
 	type RequestId,
 	SessionId,
@@ -30,7 +31,7 @@ import {
 	thingHarness,
 	thingTools,
 } from "@earendil-works/pi-roam/v1/worker/harness";
-import { CoordinatorKind, Goal, GoalToolArgs, News, OfferArgs, StartArgs } from "./contract.ts";
+import { CoordinatorKind, Goal, GoalToolArgs, News, OfferArgs, REPORT_MAX, StartArgs } from "./contract.ts";
 import { stateText } from "./rules.ts";
 
 type Scope = Parameters<Parameters<typeof chord>[0]>[0];
@@ -218,8 +219,11 @@ export default defineFacet((_host, self) => {
 			}),
 			defineTool({
 				name: "report",
-				description: `Reads a worker's newest answer whole, and whether it is at work now (${WORKER}).`,
-				parameters: obj({ session: SessionId }),
+				description:
+					`Reads a worker's newest answer whole, and whether it is at work now (${WORKER}). \`last\`: that many of its ` +
+					`newest answers instead, oldest first, when it gave several since you last heard (up to ${REPORT_MAX}, as far ` +
+					"back as its newest 100 entries reach).",
+				parameters: obj({ session: SessionId, last: opt(int({ min: 1, max: REPORT_MAX })) }),
 				structuredOutputSchema: obj({ state: oneOf("idle", "working"), text: str() }),
 				replay: "safe",
 				execute: async (args, _api, context) =>

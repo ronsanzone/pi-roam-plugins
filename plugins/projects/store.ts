@@ -51,7 +51,17 @@ export const Coordinators = projectsPlugin.local("coordinators", {
 		queue: method(obj({ thing: CoordinatorId, session: SessionId, message: Outgoing, now: int() })),
 		stopping: method(obj({ thing: CoordinatorId, session: SessionId, on: bool() })),
 		sent: method(obj({ thing: CoordinatorId, session: SessionId, id: str() })),
-		takeNews: method(obj({ thing: CoordinatorId, session: SessionId, facts: FactsSchema, said: str(), now: int() })),
+		/** Takes in what a worker came to: the answers its session has, oldest first, and why its run failed or stopped. */
+		takeNews: method(
+			obj({
+				thing: CoordinatorId,
+				session: SessionId,
+				facts: FactsSchema,
+				answers: arr(obj({ at: int(), said: str() })),
+				reason: str(),
+				now: int(),
+			}),
+		),
 		/** Lets a worker go whose session a person archived or deleted. */
 		away: method(obj({ thing: CoordinatorId, session: SessionId, away: oneOf("archived", "deleted"), now: int() })),
 		/** Takes a worker back whose session a person restored. */
@@ -179,8 +189,8 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					null,
 					ctx,
 				),
-			takeNews: ({ thing, session, facts, said, now }, ctx) =>
-				change(thing, (board) => [withNews(board, session, facts, said, now), null], null, ctx),
+			takeNews: ({ thing, session, facts, answers, reason, now }, ctx) =>
+				change(thing, (board) => [withNews(board, session, facts, answers, now, reason), null], null, ctx),
 			away: ({ thing, session, away, now }, ctx) =>
 				change(thing, (board) => [withAway(board, session, away, now), null], null, ctx),
 			back: ({ thing, session, now }, ctx) =>

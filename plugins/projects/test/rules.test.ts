@@ -60,29 +60,111 @@ it("takes an answer in once, and only when nothing works any more", () => {
 	const seen = { answered: 0, ended: 0 };
 	assert.equal(newsOf(seen, IDLE), undefined);
 	assert.equal(newsOf(seen, { ...IDLE, busy: 1, answeredAt: 9 }), undefined, "a subagent still works");
-	assert.deepEqual(newsOf(seen, { ...IDLE, answeredAt: 9 }), { kind: "finished", at: 9 });
-	const once = withNews(board(worker("a")), "a", { ...IDLE, answeredAt: 9 }, "Done", 100);
+	assert.deepEqual(newsOf(seen, { ...IDLE, answeredAt: 9 }), { answered: true, working: false });
+	const once = withNews(board(worker("a")), "a", { ...IDLE, answeredAt: 9 }, [{ at: 9, said: "Done" }], 100);
 	assert.equal(once.workers[0]?.awaiting, false);
-	assert.equal(withNews(once, "a", { ...IDLE, answeredAt: 9 }, "Done", 200), once, "the same answer again is no news");
-	assert.notEqual(withNews(once, "a", { ...IDLE, answeredAt: 10 }, "More", 200), once);
+	assert.equal(
+		withNews(once, "a", { ...IDLE, answeredAt: 9 }, [{ at: 9, said: "Done" }], 200),
+		once,
+		"the same answer again is no news",
+	);
+	assert.notEqual(withNews(once, "a", { ...IDLE, answeredAt: 10 }, [{ at: 10, said: "More" }], 200), once);
+});
+
+it("takes in every answer a worker gave since the last, in order, the first while it works on what came next", () => {
+	const seen = { answered: 5, ended: 0 };
+	const AT_WORK: Facts = { ...IDLE, run: "busy", busy: 1 };
+	assert.deepEqual(newsOf(seen, { ...AT_WORK, answeredAt: 9 }), { answered: true, working: true });
+	assert.equal(newsOf(seen, { ...AT_WORK, answeredAt: 5 }), undefined, "at work, and nothing new");
+	const answers = [
+		{ at: 4, said: "Heard before." },
+		{ at: 8, said: "First." },
+		{ at: 9, said: "Second." },
+	];
+	const said = (plan: Plan) => plan.workers[0]?.news.map((each) => each.said);
+
+	const both = withNews(board(worker("a", { seen })), "a", { ...IDLE, answeredAt: 9 }, answers, 100);
+	assert.deepEqual(said(both), ["First.", "Second."], "both, though a look saw it only after the second");
+	assert.deepEqual(
+		[both.workers[0]?.last?.said, both.workers[0]?.awaiting, both.workers[0]?.seen.answered],
+		["Second.", false, 9],
+	);
+	assert.equal(withNews(both, "a", { ...IDLE, answeredAt: 9 }, answers, 200), both, "once");
+
+	const on = withNews(
+		board(worker("a", { seen, note: "Mapping" })),
+		"a",
+		{ ...AT_WORK, answeredAt: 8 },
+		answers.slice(0, 2),
+		100,
+	);
+	assert.deepEqual(said(on), ["First."]);
+	assert.deepEqual([on.workers[0]?.awaiting, on.workers[0]?.note, on.newsAt], [true, "Mapping", 100], "still at work");
+	assert.match(
+		batched(on, "b", 200, PACE).batch?.text ?? "",
+		/^- finished · "a" \(a\): "First\." · at work again, on what it got since: more news will come$/m,
+	);
+	const rests = withNews(on, "a", { ...IDLE, answeredAt: 9 }, answers, 200);
+	assert.deepEqual([said(rests), rests.workers[0]?.awaiting], [["First.", "Second."], false]);
+
+	const silent = withNews(board(worker("a", { seen })), "a", { ...AT_WORK, answeredAt: 9 }, [], 100);
+	assert.deepEqual(
+		[silent.newsAt, said(silent), silent.workers[0]?.seen.answered, silent.workers[0]?.awaiting],
+		[null, [], 9, true],
+		"nothing of it to read: no news, and not asked again",
+	);
+	const wordless = withNews(board(worker("a", { seen })), "a", { ...IDLE, answeredAt: 9 }, [], 100);
+	assert.deepEqual([said(wordless), wordless.workers[0]?.awaiting], [[""], false], "at rest: heard of all the same");
+
+	const broke = withNews(
+		board(worker("a", { seen })),
+		"a",
+		{ ...IDLE, run: "failed", answeredAt: 8, touchedAt: 12 },
+		answers.slice(0, 2),
+		100,
+		"The model refused.",
+	);
+	assert.deepEqual(
+		broke.workers[0]?.news.map((each) => [each.kind, each.said]),
+		[
+			["finished", "First."],
+			["failed", "The model refused."],
+		],
+	);
+	assert.equal(broke.workers[0]?.last?.kind, "failed");
+
+	const long = withNews(
+		board(worker("a")),
+		"a",
+		{ ...IDLE, answeredAt: 9 },
+		[8, 9].map((at) => ({ at, said: `Answer ${at}. ${"It goes on. ".repeat(100)}` })),
+		100,
+	);
+	assert.match(
+		batched(long, "b", 200, PACE).batch?.text ?? "",
+		/finished "Answer 8\. .*…", then finished "Answer 9\. .*…" · not all of it is here: report with last 2 reads its 2 newest answers whole$/m,
+	);
 });
 
 it("keeps the coordinator's own stop quiet, and tells a person's", () => {
 	const stop: Facts = { ...IDLE, run: "stopped", touchedAt: 5 };
-	const own = withNews(board(worker("a", { stopping: true })), "a", stop, "", 100);
+	const own = withNews(board(worker("a", { stopping: true })), "a", stop, [], 100);
 	assert.deepEqual([own.newsAt, own.workers[0]?.news, own.workers[0]?.awaiting], [null, [], false]);
-	assert.equal(withNews(board(worker("a")), "a", stop, "", 100).workers[0]?.news.length, 1);
+	assert.equal(withNews(board(worker("a")), "a", stop, [], 100).workers[0]?.news.length, 1);
 });
 
 it("waits for the turn, the gathering and the gap; a failure breaks the gap", () => {
-	const done = { ...withNews(board(worker("a")), "a", { ...IDLE, answeredAt: 9 }, "Done", 100), batchedAt: 90 };
+	const done = {
+		...withNews(board(worker("a")), "a", { ...IDLE, answeredAt: 9 }, [{ at: 9, said: "Done" }], 100),
+		batchedAt: 90,
+	};
 	assert.equal(due(done, REST, 104, PACE), false, "gathers");
 	assert.equal(due(done, REST, 110, PACE), false, "keeps the gap");
 	assert.equal(due(done, REST, 150, PACE), true);
 	assert.equal(due(done, { ...REST, run: "busy" }, 150, PACE), false);
 	assert.equal(due(done, { ...REST, run: "stopped" }, 150, PACE), false);
 	const failed = {
-		...withNews(board(worker("a")), "a", { ...IDLE, run: "failed", touchedAt: 9 }, "x", 100),
+		...withNews(board(worker("a")), "a", { ...IDLE, run: "failed", touchedAt: 9 }, [], 100, "x"),
 		batchedAt: 90,
 	};
 	assert.equal(due(failed, REST, 110, PACE), true);
@@ -104,7 +186,8 @@ it("is one bounded message however many workers there are, failures first", () =
 });
 
 it("tells all a worker came to since the last batch in one line, each with its share of it", () => {
-	const answer = (plan: Plan, at: number, said: string) => withNews(plan, "a", { ...IDLE, answeredAt: at }, said, 100);
+	const answer = (plan: Plan, at: number, said: string) =>
+		withNews(plan, "a", { ...IDLE, answeredAt: at }, [{ at, said }], 100);
 	const twice = answer(answer(board(worker("a")), 9, "First."), 10, "Second.");
 	assert.deepEqual(
 		twice.workers[0]?.news.map(({ said }) => said),
@@ -125,8 +208,9 @@ it("tells all a worker came to since the last batch in one line, each with its s
 		answer(board(worker("a")), 9, "A long answer. ".repeat(100)),
 		"a",
 		{ ...IDLE, run: "failed", answeredAt: 9, touchedAt: 20 },
-		"The model refused.",
+		[],
 		100,
+		"The model refused.",
 	);
 	const [line] = (batched(failed, "b", 200, PACE).batch?.text ?? "").split("\n").slice(1);
 	assert.match(line ?? "", /^- failed · .*finished "A long answer\. .*…", then failed "The model refused\."$/);
@@ -206,7 +290,7 @@ it("lets a worker go whose session a person archived or deleted, tells of it onc
 	assert.equal(withBack(plan, "a", 500), plan);
 	assert.equal(awayRefusal(plan.workers[0] as Worker), undefined);
 
-	const answered = withNews(board(worker("a")), "a", { ...IDLE, answeredAt: 9 }, "Done.", 100);
+	const answered = withNews(board(worker("a")), "a", { ...IDLE, answeredAt: 9 }, [{ at: 9, said: "Done." }], 100);
 	const both = batched(withAway(answered, "a", "archived", 110), "b", 200, PACE);
 	assert.match(
 		both.batch?.text ?? "",
@@ -217,7 +301,12 @@ it("lets a worker go whose session a person archived or deleted, tells of it onc
 
 it("says a worker's goal and the saved next step with its news", () => {
 	const plan = { ...board(worker("a", { goal: "themes" })), goals: [goal("themes")] };
-	const next = batched(withNews(plan, "a", { ...IDLE, answeredAt: 9 }, "Slice works", 100), "b", 200, PACE);
+	const next = batched(
+		withNews(plan, "a", { ...IDLE, answeredAt: 9 }, [{ at: 9, said: "Slice works" }], 100),
+		"b",
+		200,
+		PACE,
+	);
 	assert.match(next.batch?.text ?? "", /goal themes, done means "it works", your next step was "split it"/);
 });
 
@@ -241,7 +330,7 @@ it("reminds once of a goal nothing moves on, and again only after something move
 		{ ...busy, goals: [goal("themes", { nudged: true })] },
 		"a",
 		{ ...IDLE, answeredAt: 9 },
-		"x",
+		[{ at: 9, said: "x" }],
 		500,
 	);
 	assert.equal(after.goals[0]?.nudged, false, "its news makes it count anew");

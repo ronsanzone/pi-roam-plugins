@@ -19,7 +19,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { InstructionsKind } from "@earendil-works/pi-roam/v1/prompt";
 import { RequestOutcomeOf, ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
-import { SessionControl, type SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
+import { ANSWER_ENTRIES_MAX, SessionControl, type SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
 import { COORDINATOR_RULES, ownWords, RULES_NAME } from "./brief.ts";
 import { BriefEntry, type CoordinatorId, type Outgoing, type Plan, WakeEntry } from "./contract.ts";
 import { projectsPlugin } from "./plugin.ts";
@@ -132,14 +132,19 @@ async function lookAt(thing: CoordinatorId, board: Plan, root: Root): Promise<vo
 		}
 		// Restored by a person: a worker again, and what waited for it goes out below.
 		if (worker.away !== null) await store.back({ thing, session: worker.session, now: Date.now() }, root);
-		if (newsOf(worker.seen, now) !== undefined) {
-			const said = now.run === "idle" ? await lastAnswer(worker.session, root) : (now.reason ?? "");
+		const happened = newsOf(worker.seen, now);
+		const read = happened?.answered ? await answersOf(worker.session, root) : undefined;
+		// Seen at work, yet at rest once its answers were read: the next look sees how it rests, and takes it in whole.
+		if (happened !== undefined && !(happened.working && read?.state === "idle")) {
 			await store.takeNews(
 				{
 					thing,
 					session: worker.session,
 					facts: { run: now.run, busy: now.busy, answeredAt: now.answeredAt, touchedAt: now.touchedAt },
-					said: said.slice(0, KEPT),
+					answers: (read?.answers ?? [])
+						.filter(({ at }) => at > worker.seen.answered)
+						.map(({ at, text }) => ({ at, said: text.slice(0, KEPT) })),
+					reason: now.reason ?? "",
 					now: Date.now(),
 				},
 				root,
@@ -226,9 +231,12 @@ export async function send(
 	);
 }
 
-export async function lastAnswer(session: SessionId, root: Root): Promise<string> {
-	const { answers } = await (await control(session, root)).answer({ entries: 20 }, root);
-	return answers.at(-1)?.text ?? "";
+/**
+ * The answers of `session` as far back as a session lets them be read, oldest first, and whether it works now: both as
+ * of one moment.
+ */
+export async function answersOf(session: SessionId, root: Root) {
+	return (await control(session, root)).answer({ entries: ANSWER_ENTRIES_MAX }, root);
 }
 
 /**

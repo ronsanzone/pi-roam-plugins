@@ -8,6 +8,7 @@ import {
 	nullable,
 	obj,
 	oneOf,
+	opt,
 	type SessionId as Session,
 	SessionId,
 	type Static,
@@ -124,11 +125,16 @@ export const EMPTY: Plan = {
 	batchedAt: 0,
 };
 
+/** The most answers `report` reads at once. */
+export const REPORT_MAX = 10;
+
 /**
  * Version 3: a worker's news is a list, so that none takes another's place before the coordinator heard it, and a
- * worker whose session a person archived or deleted is `away`.
+ * worker whose session a person archived or deleted is `away`; `report` reads more than the newest answer (`last`).
  */
-export const CoordinatorKind = CoordinatorKindV2.evolve((e) => e.state("plan", Plan));
+export const CoordinatorKind = CoordinatorKindV2.evolve((e) =>
+	e.state("plan", Plan).args("report", obj({ session: SessionId, last: opt(int({ min: 1, max: REPORT_MAX })) })),
+);
 
 export type CoordinatorId = IdOf<typeof CoordinatorKind>;
 export const CoordinatorId = str<CoordinatorId>();

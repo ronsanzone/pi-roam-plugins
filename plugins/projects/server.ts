@@ -40,7 +40,7 @@ import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
 import { awayRefusal, boardOf, secondFrom } from "./rules.ts";
 import { Coordinators, serveStore } from "./store.ts";
-import { BRIEF, deliver, send, serveWatch } from "./watch.ts";
+import { answersOf, BRIEF, deliver, send, serveWatch } from "./watch.ts";
 
 const BY = { kind: "plugin", plugin: projectsPlugin.name, name: "Coordinator" } as const;
 
@@ -237,14 +237,17 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 					await store.choose({ thing, ids, state: "dismissed" }, ctx);
 					return null;
 				},
-				report: async ({ session }, ctx) => {
+				report: async ({ session, last = 1 }, ctx) => {
 					await workerOf(session, ctx);
 					return runtime.value.host.root(async (root) => {
-						const { state, answers } = await (await root.get(SessionControl, { session })).answer(
-							{ entries: 20 },
-							root,
-						);
-						return { state, text: answers.at(-1)?.text ?? "" };
+						const { state, answers } = await answersOf(session, root);
+						const asked = answers.slice(-last);
+						// One as it is; several each under its place among them, oldest first.
+						const text =
+							asked.length < 2
+								? (asked[0]?.text ?? "")
+								: asked.map((each, at) => `Answer ${at + 1} of ${asked.length}:\n${each.text}`).join("\n\n");
+						return { state, text };
 					}, ctx);
 				},
 				stop: async ({ session }, ctx) => {
@@ -261,8 +264,11 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 				setLimit: ({ limit }, ctx) => store.setLimit({ thing, limit }, ctx),
 			};
 		},
-		// Holders built against version 2 read the plan as it was then.
-		accepts: { 2: { state: { plan: secondFrom } } },
+		// Holders built against an earlier version ask for a report as then, and those of version 2 read its plan.
+		accepts: {
+			1: { methods: { report: { args: (asked) => asked } } },
+			2: { state: { plan: secondFrom }, methods: { report: { args: (asked) => asked } } },
+		},
 		making: async ({ thing, workspace, input }, ctx) => {
 			const place = await ctx.get(WorkspaceKindOf, { workspace });
 			if ((await until(place.kind, (kind) => kind !== undefined, ctx)) !== Project.name) {
