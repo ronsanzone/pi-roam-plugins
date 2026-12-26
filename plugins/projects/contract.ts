@@ -54,6 +54,8 @@ export const Told = obj({
 	at: int({ min: 0 }),
 	/** The start of its answer, or why its run failed. */
 	said: str(),
+	/** An answer to what a person wrote to the worker themselves, not to the coordinator's message. */
+	person: bool(),
 });
 export type Told = Static<typeof Told>;
 

@@ -43,6 +43,7 @@ import { projectsPlugin } from "../plugin.ts";
 import { Coordinators } from "../store.ts";
 import { COORDINATOR_RULES as RULES_V1 } from "./fixtures/v0.1.0/brief.ts";
 import { Coordinators as CoordinatorsV1 } from "./fixtures/v0.1.0/store.ts";
+import { COORDINATOR_RULES as RULES_V031 } from "./fixtures/v0.3.1/brief.ts";
 import { Coordinators as CoordinatorsV2 } from "./fixtures/v0.3.1/store.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -735,7 +736,12 @@ it("counts a worker at work on a run a person started against the limit, and hea
 		assert.ok(busy!.startedAt > busy!.last!.at, "at work since the person's message");
 		await go("person");
 		await heard(lead, "Heard the second.");
-		assert.match((await entriesWith(lead, NEWS))[1]!, /- finished · .*First.*Answered the person\./);
+		// Marked as what came of the person's own message to the worker, not of the coordinator's.
+		assert.match((await entriesWith(lead, NEWS))[0]!, /- finished · .*First.*First is done\./);
+		assert.match(
+			(await entriesWith(lead, NEWS))[1]!,
+			/- finished, answering the person · .*First.*Answered the person\./,
+		);
 		assert.deepEqual(
 			(await board()).workers.map(({ name, awaiting }) => [name, awaiting]),
 			[
@@ -1006,6 +1012,7 @@ it("takes over a plan of version 0.3.1: a worker at work, two not heard of yet, 
 			(await ctx.get(CoordinatorsV2, {})).queue({ thing, session: shelved!.session, message, now: Date.now() }, ctx),
 		);
 		await pause(500);
+		assert.equal(await rulesOf(lead), RULES_V031);
 		await upgrade();
 		await pause(1_000);
 		const after = await board();
@@ -1054,6 +1061,9 @@ it("takes over a plan of version 0.3.1: a worker at work, two not heard of yet, 
 				["Shelved", false, true],
 			],
 		);
+		// It had the rules of 0.3.1 word for word: today's took their place.
+		for (let n = 0; n < 100 && (await rulesOf(lead)) !== COORDINATOR_RULES; n++) await pause(50);
+		assert.equal(await rulesOf(lead), COORDINATOR_RULES, "today's rules");
 		await say(lead, "Go on");
 		await heard(lead, "Heard two.");
 		const [news] = await entriesWith(lead, NEWS);

@@ -45,6 +45,8 @@ const FORMER_RULES = new Set([
 	"913fc2393ed009699d5fbe5c214b0a8324bad49d48cd91345f38202d8967417b",
 	"79969db97119809d121064e9d257279ad2d63eead1d6c7e2f1da2ab5dc63be9c",
 	"1114991e8cfbe59615eada519445b7c192fe1304dc9f9001c786e50134c590d0",
+	// 0.3.1's.
+	"5a3eeb919bae7fa910af3c5ce185fc7fee0b5643d63d9bb4c5057c27559b3d97",
 ]);
 
 /** Gives `session` today's rules where it has a former version's word for word; a person's own edits stay. */
@@ -155,7 +157,12 @@ async function lookAt(
 					facts: { run: now.run, busy: now.busy, answeredAt: now.answeredAt, touchedAt: now.touchedAt },
 					answers: (read?.answers ?? [])
 						.filter(({ at }) => at > worker.seen.answered)
-						.map(({ at, text }) => ({ at, said: text.slice(0, KEPT) })),
+						// Whose message it answers: a person's own to the worker, or anyone else's (the coordinator's, as a rule).
+						.map(({ at, text, author }) => ({
+							at,
+							said: text.slice(0, KEPT),
+							person: author?.kind === "person",
+						})),
 					reason: now.reason ?? "",
 					now: Date.now(),
 				},

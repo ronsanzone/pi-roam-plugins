@@ -189,6 +189,27 @@ it("dates a failure by when it was seen, so that a first run failing at once sti
 	);
 });
 
+it("marks an answer to what a person wrote to the worker themselves", () => {
+	const answers = [
+		{ at: 8, said: "As you told me.", person: false },
+		{ at: 9, said: "Blue, as the person chose.", person: true },
+	];
+	const one = withNews(board(worker("a")), "a", { ...IDLE, answeredAt: 9 }, answers.slice(1), 100);
+	assert.deepEqual(one.workers[0]?.news, [
+		{ kind: "finished", at: 9, said: "Blue, as the person chose.", person: true },
+	]);
+	assert.match(
+		batched(one, "b", 200, PACE).batch?.text ?? "",
+		/^- finished, answering the person · "a" \(a\): "Blue, as the person chose\."$/m,
+	);
+	const both = withNews(board(worker("a")), "a", { ...IDLE, answeredAt: 9 }, answers, 100);
+	assert.match(
+		batched(both, "b", 200, PACE).batch?.text ?? "",
+		/^- finished, answering the person · "a" \(a\): 2 since you last heard, oldest first: finished "As you told me\.", then finished, answering the person "Blue, as the person chose\."$/m,
+	);
+	assert.equal(both.workers[0]?.last?.said, "Blue, as the person chose.");
+});
+
 it("keeps the coordinator's own stop quiet, and tells a person's", () => {
 	const stop: Facts = { ...IDLE, run: "stopped", touchedAt: 5 };
 	const own = withNews(board(worker("a", { stopping: true })), "a", stop, [], 100);
@@ -216,7 +237,7 @@ it("waits for the turn, the gathering and the gap; a failure breaks the gap", ()
 it("is one bounded message however many workers there are, failures first", () => {
 	const many = Array.from({ length: 50 }, (_, n) => {
 		const last = { kind: n === 49 ? "failed" : "finished", at: n, said: 'He said "hi"\n'.repeat(500) } as const;
-		return worker(`w${n}`, { awaiting: false, last, news: [last] });
+		return worker(`w${n}`, { awaiting: false, last, news: [{ ...last, person: false }] });
 	});
 	const next = batched({ ...board(...many), newsAt: 1 }, "b", 100);
 	const text = next.batch?.text ?? "";
@@ -279,7 +300,7 @@ it("lets a worker go whose session a person archived or deleted, tells of it onc
 	const archived = withAway(plan, "a", "archived", 100);
 	const [a] = archived.workers;
 	assert.deepEqual([a?.away, a?.awaiting, a?.note, a?.outgoing], ["archived", false, "", queued], "what waits stays");
-	assert.deepEqual([a?.news, archived.newsAt], [[{ kind: "archived", at: 100, said: "" }], 100]);
+	assert.deepEqual([a?.news, archived.newsAt], [[{ kind: "archived", at: 100, said: "", person: false }], 100]);
 	assert.equal(archived.goals[0]?.nudged, false, "something moved on its goal");
 	assert.equal(withAway(archived, "a", "archived", 200), archived, "the same again is no news");
 	assert.equal(due({ ...archived, batchedAt: 90 }, REST, 110, PACE), true, "it does not wait for the gap");
@@ -468,7 +489,7 @@ it("takes a board of the first version over, and shows it to its holders", () =>
 
 it("takes a plan of the second version over: what was not heard yet is a worker's news, and shows it to its holders", () => {
 	const last = { kind: "finished", at: 7, said: "Done" } as const;
-	const unheard = worker("a", { awaiting: false, last, news: [last] });
+	const unheard = worker("a", { awaiting: false, last, news: [{ ...last, person: false }] });
 	const second = secondFrom({ ...board(unheard, worker("b", { awaiting: false, last })), goals: [goal("themes")] });
 	assert.deepEqual(
 		second.workers.map((each) => each.unheard),
@@ -478,7 +499,7 @@ it("takes a plan of the second version over: what was not heard yet is a worker'
 	assert.deepEqual(
 		plan.workers.map(({ news, more }) => [news, more]),
 		[
-			[[last], 0],
+			[[{ ...last, person: false }], 0],
 			[[], 0],
 		],
 	);

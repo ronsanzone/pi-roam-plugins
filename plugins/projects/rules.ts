@@ -61,7 +61,7 @@ export function planOf(old: BoardV1 | PlanV2, now: number = Date.now()): Plan {
 		takeover: "none",
 		workers: second.workers.map(({ unheard, ...worker }) => ({
 			...worker,
-			news: unheard && worker.last !== null ? [kept(worker.last)] : [],
+			news: unheard && worker.last !== null ? [kept({ ...worker.last, person: false })] : [],
 			more: 0,
 			away: null,
 		})),
@@ -157,8 +157,8 @@ const withWorker = (plan: Plan, next: Worker): Plan => ({
 	workers: plan.workers.map((each) => (each.session === next.session ? next : each)),
 });
 
-/** An answer a worker gave, as its session has it. */
-export type Answer = Pick<News, "at" | "said">;
+/** An answer a worker gave, as its session has it; `person`: to what a person wrote to it themselves. */
+export type Answer = Pick<News, "at" | "said"> & { readonly person?: boolean | undefined };
 
 /**
  * `plan` with the news of worker `session` taken in: every one of `answers` (the newest its session has, oldest first)
@@ -176,17 +176,18 @@ export function withNews(
 	const worker = plan.workers.find((each) => each.session === session);
 	const happened = worker && newsOf(worker.seen, facts);
 	if (worker === undefined || happened === undefined) return plan;
-	const given: News[] = answers
+	const given: Told[] = answers
 		.filter(({ at }) => at > worker.seen.answered)
-		.map(({ at, said }) => ({ kind: "finished", at, said }));
+		.map(({ at, said, person }) => ({ kind: "finished", at, said, person: person === true }));
 	// It came to rest with an answer that has no words to read: still heard of, so that it is known to have finished.
 	if (given.length === 0 && happened.answered && !happened.working && happened.ended === undefined)
-		given.push({ kind: "finished", at: facts.answeredAt, said: "" });
+		given.push({ kind: "finished", at: facts.answeredAt, said: "", person: false });
 	// Dated by when it was seen: the facts' time is the session's last message, which a run failing at once never
 	// moves, so the page would take the failure for older than the worker's start.
 	const ended = happened.ended && { kind: happened.ended.kind, at: now, said: reason };
 	const own = worker.stopping && ended?.kind === "stopped";
-	const told = [...given, ...(ended === undefined || own ? [] : [ended])];
+	const told = [...given, ...(ended === undefined || own ? [] : [{ ...ended, person: false }])];
+	const newest = given.at(-1);
 	const seen = {
 		answered: Math.max(worker.seen.answered, facts.answeredAt, ...given.map(({ at }) => at)),
 		ended: happened.ended?.at ?? worker.seen.ended,
@@ -199,7 +200,7 @@ export function withNews(
 		// At work on what came next. At rest, work handed to it that has not reached it yet still counts.
 		awaiting: rests ? worker.outgoing.length > 0 : worker.awaiting,
 		note: rests ? "" : worker.note,
-		last: ended ?? given.at(-1) ?? worker.last,
+		last: ended ?? (newest && { kind: "finished", at: newest.at, said: newest.said }) ?? worker.last,
 		stopping: rests ? false : worker.stopping,
 		seen,
 	};
@@ -221,7 +222,7 @@ export function withAway(plan: Plan, session: string, away: NonNullable<Worker["
 	// Deleted from the archive before the coordinator heard it was archived: only the last is worth telling.
 	const news = worker.news.filter(({ kind }) => kind !== "archived");
 	const next: Worker = {
-		...telling({ ...worker, news }, [{ kind: away, at: now, said: "" }]),
+		...telling({ ...worker, news }, [{ kind: away, at: now, said: "", person: false }]),
 		away,
 		awaiting: false,
 		note: "",
@@ -406,10 +407,12 @@ function lineOf(worker: Worker, plan: Plan): { item: Wake["items"][number]; text
 		? ` · goal ${goal.id}, done means ${quoted(goal.done)}, your next step was ${quoted(goal.next)}`
 		: "";
 	/** Each as the line says it, alone or after others, and as the transcript shows it. */
-	const parts = news.map(({ kind }, at) => {
+	const parts = news.map(({ kind, person }, at) => {
 		if (kind !== "archived" && kind !== "deleted") {
 			const words = quoted(said[at] ?? "");
-			return { label: kind, words, after: `${kind} ${words}`, shown: said[at] ?? "" };
+			// What came of the person's own message to the worker: theirs to have decided, not the coordinator's to undo.
+			const label = person ? `${kind}, answering the person` : kind;
+			return { label, words, after: `${label} ${words}`, shown: said[at] ?? "" };
 		}
 		const words = awayText({ ...worker, away: kind });
 		return { label: ACT[kind].label, words, after: `${ACT[kind].label}: ${words}`, shown: ACT[kind].shown };

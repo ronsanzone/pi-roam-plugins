@@ -64,7 +64,7 @@ export const Coordinators = projectsPlugin.local("coordinators", {
 				thing: CoordinatorId,
 				session: SessionId,
 				facts: FactsSchema,
-				answers: arr(obj({ at: int(), said: str() })),
+				answers: arr(obj({ at: int(), said: str(), person: bool() })),
 				reason: str(),
 				now: int(),
 			}),
