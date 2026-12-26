@@ -109,6 +109,18 @@ export const ICON_ITEMS: readonly IconManifestItem[] = [
 		...itemPaths("projects"),
 	},
 	{
+		slug: "bots",
+		title: "Bots",
+		pluginName: "ronsanzone.bots",
+		issueNumber: null,
+		tier: "tier1",
+		tierLabel: "CORE",
+		roamManifestIcon: "smart_toy",
+		subtitle: "A Face in the Sidebar",
+		summary: "Shows a project as a bot: a face with a mood, a bubble of what it is doing, and its chats behind it.",
+		...itemPaths("bots"),
+	},
+	{
 		slug: "wake",
 		title: "Wake",
 		pluginName: "ronsanzone.wake",
@@ -377,6 +389,14 @@ export const ICON_SPECS: Record<string, IconGeometrySpec> = {
 					[0, 1, "cyan"],
 				],
 			},
+		],
+	},
+	bots: {
+		wire: [`<path d="M20 14H44Q51 14 51 21V37Q51 44 44 44H31L22 51V44H20Q13 44 13 37V21Q13 14 20 14Z"/>`],
+		groups: [
+			{ originX: 23, originY: 21, cellSize: 5, cells: [[0, 0, "blue"], [0, 1, "blue"]] },
+			{ originX: 36, originY: 21, cellSize: 5, cells: [[0, 0, "blue"], [0, 1, "blue"]] },
+			{ originX: 23, originY: 34, cellSize: 5, cells: [[0, 0, "coral"], [1, 0, "yellow"], [2, 0, "cyan"]] },
 		],
 	},
 	wake: {
