@@ -50,3 +50,5 @@ Visual and icon conventions are in [`DESIGN.md`](DESIGN.md), the rules for plugi
 ## Credits
 
 The catalog site, its scripts, workflows and the Pi Mosaic & Wire design system are adapted from [rcarmo/pi-roam-plugins](https://github.com/rcarmo/pi-roam-plugins) by Rui Carmo, under the MIT License.
+
+There is no shared Git history. The first copy matches upstream `0dd6989` (25 December 2026); this repository is level with upstream [`9505f1a`](https://github.com/rcarmo/pi-roam-plugins/commit/9505f1a) (26 December 2026). For the next update, read [what changed since](https://github.com/rcarmo/pi-roam-plugins/compare/9505f1a...main), take what is useful here, and move this line on. Upstream's own plugins and their shared parts, its component gallery, its screenshots and its visitor analytics are left out on purpose.
