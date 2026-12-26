@@ -34,6 +34,7 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { type Plan as Board, type CoordinatorId, CoordinatorKind, type Wake } from "../contract.ts";
+import { CoordinatorKindV2 } from "../contract-v2.ts";
 import { projectsPlugin } from "../plugin.ts";
 import { Coordinators } from "../store.ts";
 import { Coordinators as CoordinatorsV1 } from "./fixtures/v0.1.0/store.ts";
@@ -989,6 +990,22 @@ it("takes over a plan of version 0.3.1: a worker at work, two not heard of yet, 
 		assert.deepEqual(
 			[after.coordinator, after.limit, after.batch, after.model, after.takeover],
 			[lead, before.limit, null, null, "none"],
+		);
+		// A holder built against version 2 of the kind, as a page open since before, reads the plan as it was then.
+		const held = await asOwner(async (ctx) =>
+			until(
+				withTicks(await ctx.get(CoordinatorKindV2.contract, { workspace: home, thing }), "read")!.plan,
+				() => true,
+				ctx,
+			),
+		);
+		assert.deepEqual(
+			held.workers.map(({ name, awaiting, unheard }) => [name, awaiting, unheard]),
+			[
+				["Builder", true, false],
+				["Quick", false, true],
+				["Shelved", false, true],
+			],
 		);
 		await say(lead, "Go on");
 		await heard(lead, "Heard two.");
