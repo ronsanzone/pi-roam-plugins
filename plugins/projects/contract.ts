@@ -120,6 +120,11 @@ export const Plan = obj({
 	 * down here, so that a server stopped in between finds it again; `unsaid` until a wake-up told it that it took over.
 	 */
 	takeover: oneOf("none", "making", "unsaid"),
+	/**
+	 * When the take-over under way was marked `making`; 0: none is. A session found later is the one that take-over made
+	 * only if it was made after this (a session's id says when).
+	 */
+	markedAt: int(),
 	limit: int(),
 	/** What the project is for, in the person's words; empty: not said. */
 	aim: str(),
@@ -137,6 +142,7 @@ export const EMPTY: Plan = {
 	coordinator: null,
 	model: null,
 	takeover: "none",
+	markedAt: 0,
 	limit: DEFAULT_LIMIT,
 	aim: "",
 	goals: [],

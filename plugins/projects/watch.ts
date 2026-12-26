@@ -128,7 +128,19 @@ async function lookAt(
 	);
 	// The coordinator's own session deleted: another takes over, and the next look goes on with that one.
 	// Archived, it is the person's to restore: the workers are looked at, and their news waits for it.
-	if (lost.get(board.coordinator) === "deleted") return takeOver(thing, workspace, board, root);
+	const gone = lost.get(board.coordinator) === "deleted";
+	if (gone) {
+		const taken = await takeOver(thing, workspace, board, root).then(
+			() => true,
+			(error: unknown) => {
+				console.error(`ronsanzone.projects: coordinator ${thing} has no session, and none could be made`, error);
+				return false;
+			},
+		);
+		if (taken) return;
+		// No session could be made (the next look tries again). The workers are looked at all the same, so that what they
+		// come to is kept and their places are right; nothing is sent in the name of a session that is gone.
+	}
 	// Its rules are looked at once per server, and only where the session is there: a deleted one has none to read,
 	// the one made in its place is looked at in the next look, an archived one once a person restored it.
 	if (facts.has(board.coordinator) && !renewed.has(board.coordinator)) {
@@ -179,6 +191,7 @@ async function lookAt(
 		// in has done that.)
 		else if (worker.awaiting && !worker.handed && !isBusy(now) && happened === undefined)
 			await store.atRest({ thing, session: worker.session, facts: seenFacts }, root);
+		if (gone) return;
 		const goal = board.goals.find(({ id }) => id === worker.goal)?.title ?? null;
 		await deliver(thing, worker.session, from, worker.outgoing, goal, root);
 	};

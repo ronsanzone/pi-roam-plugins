@@ -68,6 +68,7 @@ export function planOf(old: BoardV1 | PlanV2, now: number = Date.now()): Plan {
 		...second,
 		model: null,
 		takeover: "none",
+		markedAt: 0,
 		workers: second.workers.map(({ unheard, ...worker }) => ({
 			...worker,
 			// Earlier versions knew no work but what the coordinator handed out.
@@ -80,7 +81,7 @@ export function planOf(old: BoardV1 | PlanV2, now: number = Date.now()): Plan {
 }
 
 /** `plan` as a holder of the second version reads it. */
-export function secondFrom({ model: _model, takeover: _takeover, ...plan }: Plan): PlanV2 {
+export function secondFrom({ model: _model, takeover: _takeover, markedAt: _markedAt, ...plan }: Plan): PlanV2 {
 	return {
 		...plan,
 		workers: plan.workers.map(({ news, more: _more, away: _away, handed: _handed, ...worker }) => ({
@@ -408,9 +409,9 @@ export function takenOver(before: Plan, session: Plan["coordinator"], now: numbe
 		.filter(({ state, request }) => state === "waiting" && request !== "")
 		.reduce((next, { id }) => unanswered(next, id, now), before);
 	const { batch } = plan;
-	if (batch === null) return { ...plan, coordinator: session, takeover: "unsaid" };
+	if (batch === null) return { ...plan, coordinator: session, takeover: "unsaid", markedAt: 0 };
 	const text = batch.text.startsWith(TAKEOVER) ? batch.text : `${TAKEOVER}\n${batch.text}`;
-	return { ...plan, coordinator: session, takeover: "none", batch: { ...batch, text } };
+	return { ...plan, coordinator: session, takeover: "none", markedAt: 0, batch: { ...batch, text } };
 }
 
 /** The most characters of a goal's line: the tool's bound for `next`. */

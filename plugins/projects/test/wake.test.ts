@@ -834,6 +834,64 @@ it("has the new coordinator session ask again what the person had not answered t
 	);
 });
 
+it("takes over on the project's model when the one the coordinator was made with is no longer offered", async () => {
+	const lead = await coordinator(await model("Hello."));
+	const kept = await board();
+	const gone = { provider: uuidv7(), model: "retired-1", thinking: "off" };
+	await server(async (ctx) => {
+		const store = await ctx.get(Coordinators, {});
+		await store.clear({ thing }, ctx);
+		await store.put({ thing, workspace: home, board: { ...kept, model: gone } }, ctx);
+	});
+	await remove(lead);
+	const next = (await boardWhen(({ coordinator }) => coordinator !== lead)).coordinator!;
+	assert.deepEqual(await sessionsNamed("Coordinator"), [next]);
+	assert.equal(await rulesOf(next), COORDINATOR_RULES);
+});
+
+it("still looks at the workers while a new coordinator session can't be made, and keeps their news", async () => {
+	const worker = await model(waits("go"), "Built it.");
+	const lead = await coordinator(
+		await model(calls(["start", { name: "Builder", brief: "Build.", model: worker }]), "Handed out."),
+	);
+	const error = console.error;
+	const said: string[] = [];
+	console.error = (...words: unknown[]) => void said.push(words.map(String).join(" "));
+	try {
+		await say(lead, "Go");
+		await began("go");
+		await heard(lead, "Handed out.");
+		// A place that takes no session, as a project that lost what a make needs: every take-over fails there.
+		const leaf = await server(async (ctx) => {
+			const by = { kind: "person", person: owner.person } as const;
+			const args = { workspace: home, name: "No place for it", input: {}, by };
+			const made = await makeWorkspace(await ctx.get(Things, {}), SessionWorkspace, args, ctx);
+			const store = await ctx.get(Coordinators, {});
+			const kept = await board();
+			await store.clear({ thing }, ctx);
+			await store.put({ thing, workspace: made.workspace, board: kept }, ctx);
+			return made.workspace;
+		});
+		await remove(lead);
+		await go("go");
+		const now = await boardWhen(({ workers }) => workers[0]?.news.length === 1);
+		assert.deepEqual(
+			[now.coordinator, now.workers[0]?.awaiting, now.workers[0]?.last?.said, now.batch],
+			[lead, false, "Built it.", null],
+			"taken in, and waiting for a coordinator to tell",
+		);
+		assert.ok(
+			said.some((line) => line.includes(`coordinator ${thing}`)),
+			"the failed take-over is said in the log",
+		);
+		assert.deepEqual(await sessionsNamed("Coordinator"), []);
+		assert.ok(leaf);
+	} finally {
+		console.error = error;
+		await go("go");
+	}
+});
+
 it("leaves an archived coordinator session to the person, and finds a new one a stopped server made before it wrote it down", async () => {
 	const worker = await model("Done meanwhile.");
 	const lead = await coordinator(
@@ -850,23 +908,67 @@ it("leaves an archived coordinator session to the person, and finds a new one a 
 	await heard(lead, "Heard it.");
 	await batches(lead, 1);
 
-	// As a server left it that stopped after it made the new session: marked on the board, the session not written down.
-	const made = await server(async (ctx) => {
-		const by = { kind: "plugin", plugin: projectsPlugin.name, name: "Coordinator" } as const;
-		const things = await ctx.get(Things, {});
-		const args = { workspace: home, name: "Coordinator", input: {}, by };
-		const session = sessionOf((await makeWorkspace(things, SessionWorkspace, args, ctx)).workspace);
-		const store = await ctx.get(Coordinators, {});
+	// A session of that name from before (one kept from a coordinator since removed, say), then the board as a server
+	// left it that stopped after it marked the take-over, and the session it made after that and never wrote down.
+	const named = () =>
+		server(async (ctx) => {
+			const by = { kind: "plugin", plugin: projectsPlugin.name, name: "Coordinator" } as const;
+			const args = { workspace: home, name: "Coordinator", input: {}, by };
+			return sessionOf((await makeWorkspace(await ctx.get(Things, {}), SessionWorkspace, args, ctx)).workspace);
+		});
+	const mark = async () => {
 		const kept = await board();
-		await store.clear({ thing }, ctx);
-		await store.put({ thing, workspace: home, board: { ...kept, takeover: "making" } }, ctx);
-		return session;
-	});
+		await server(async (ctx) => {
+			const store = await ctx.get(Coordinators, {});
+			await store.clear({ thing }, ctx);
+			await store.put({ thing, workspace: home, board: { ...kept, takeover: "making", markedAt: Date.now() } }, ctx);
+		});
+	};
+	const before = await named();
+	await pause(5);
+	await mark();
+	const made = await named();
 	await remove(lead);
 	const next = (await boardWhen(({ coordinator }) => coordinator !== lead)).coordinator!;
-	assert.equal(next, made, "that one, not another");
+	assert.equal(next, made, "the one made after the mark, not the older one of that name");
 	await pause(1_000);
-	assert.deepEqual(await sessionsNamed("Coordinator"), [made]);
+	assert.deepEqual(await sessionsNamed("Coordinator"), [before, made]);
+
+	// Stopped right after the mark, before it made anything: the older one is nobody's to take, and one is made.
+	await mark();
+	await remove(made);
+	const last = (await boardWhen(({ coordinator }) => coordinator !== made)).coordinator!;
+	assert.ok(last !== before && last !== made, "a new one");
+	assert.deepEqual([(await board()).takeover, (await board()).markedAt], ["unsaid", 0]);
+	assert.deepEqual(await sessionsNamed("Coordinator"), [before, last]);
+});
+
+it("never takes a session another coordinator's row names for its own", async () => {
+	const lead = await coordinator(await model("Hello."));
+	const kept = await board();
+	// Marked, as after a stop; then a session of the coordinator's name that another coordinator's row names (a project
+	// has one coordinator, so only a row left from elsewhere could: it is not this one's to take all the same).
+	const other = ids.thing("another", CoordinatorKind);
+	const taken = await server(async (ctx) => {
+		const store = await ctx.get(Coordinators, {});
+		await store.clear({ thing }, ctx);
+		await store.put({ thing, workspace: home, board: { ...kept, takeover: "making", markedAt: Date.now() } }, ctx);
+		const by = { kind: "plugin", plugin: projectsPlugin.name, name: "Coordinator" } as const;
+		const args = { workspace: home, name: "Coordinator", input: {}, by };
+		const session = sessionOf(
+			(await makeWorkspace(await ctx.get(Things, {}), SessionWorkspace, args, ctx)).workspace,
+		);
+		await store.put({ thing: other, workspace: home, board: { ...kept, coordinator: session, workers: [] } }, ctx);
+		return session;
+	});
+	try {
+		await remove(lead);
+		const next = (await boardWhen(({ coordinator }) => coordinator !== lead)).coordinator!;
+		assert.notEqual(next, taken, "one of its own");
+		assert.deepEqual((await sessionsNamed("Coordinator")).sort(), [taken, next].sort());
+	} finally {
+		await server(async (ctx) => (await ctx.get(Coordinators, {})).clear({ thing: other }, ctx));
+	}
 });
 
 it("takes over from a session deleted before this server looked at it, without a word in the log, and renews the new one's rules", async () => {
@@ -881,7 +983,9 @@ it("takes over from a session deleted before this server looked at it, without a
 				const args = { workspace: home, name, input: {}, by };
 				return (await makeWorkspace(await ctx.get(Things, {}), SessionWorkspace, args, ctx)).workspace;
 			});
-		// One a stopped server made and gave the rules of then; and one the board names that is gone.
+		// One a stopped server made after it marked the take-over, and gave the rules of then; and one the board names
+		// that is gone.
+		const markedAt = Date.now();
 		const left = await session("Coordinator");
 		const gone = sessionOf(await session("Gone"));
 		await remove(gone);
@@ -892,7 +996,8 @@ it("takes over from a session deleted before this server looked at it, without a
 			const store = await ctx.get(Coordinators, {});
 			const kept = await board();
 			await store.clear({ thing }, ctx);
-			await store.put({ thing, workspace: home, board: { ...kept, coordinator: gone, takeover: "making" } }, ctx);
+			const marked = { ...kept, coordinator: gone, takeover: "making" as const, markedAt };
+			await store.put({ thing, workspace: home, board: marked }, ctx);
 		});
 		const made = sessionOf(left);
 		await boardWhen(({ coordinator }) => coordinator === made);

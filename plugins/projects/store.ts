@@ -60,7 +60,7 @@ export const Coordinators = projectsPlugin.local("coordinators", {
 		/** Writes down the coordinator's first session, and the model it was made with. */
 		setCoordinator: method(obj({ thing: CoordinatorId, session: SessionId, model: nullable(KeptModel) })),
 		/** Marks that a new coordinator session is being made in place of a deleted one. */
-		remaking: method(obj({ thing: CoordinatorId })),
+		remaking: method(obj({ thing: CoordinatorId, now: int() })),
 		/** Writes down the coordinator session made in place of a deleted one. */
 		takenOver: method(obj({ thing: CoordinatorId, session: SessionId, now: int() })),
 		/** Gives a goal back to the coordinator whose question can no longer be answered: to be asked again. */
@@ -169,7 +169,14 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				}, ctx),
 			setCoordinator: ({ thing, session, model }, ctx) =>
 				change(thing, (board) => [{ ...board, coordinator: session, model }, null], null, ctx),
-			remaking: ({ thing }, ctx) => change(thing, (board) => [{ ...board, takeover: "making" }, null], null, ctx),
+			remaking: ({ thing, now }, ctx) =>
+				change(
+					thing,
+					// One marked before keeps its time: the session that take-over may have made is told by it.
+					(board) => [board.takeover === "making" ? board : { ...board, takeover: "making", markedAt: now }, null],
+					null,
+					ctx,
+				),
 			takenOver: ({ thing, session, now }, ctx) =>
 				change(thing, (board) => [takenOver(board, session, now), null], null, ctx),
 			unanswered: ({ thing, id, now }, ctx) =>
