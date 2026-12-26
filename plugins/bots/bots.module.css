@@ -25,30 +25,27 @@ section[data-coding-section="ronsanzone.bots.chats"] ~ section[data-coding-secti
 	display: none;
 }
 
-/* The figure: squares in the logo's colours, its hat between the logo's blue and the page's text, so it stands out in
- * light and dark whatever the theme. A square is one unit of its picture, so a move of 1px is a move of one square. */
+/* The figure: its face in the logo's coral whatever the theme, so it stays itself, its clothes in the page's accent, so
+ * they change with the theme. A square is one unit of its picture, so a move of 1px is a move of one square. */
 
 .face {
 	display: block;
 	flex: none;
 	overflow: visible;
-	--bot-hat: color-mix(in oklab, var(--semantic-color-logo-symbol-1) 45%, var(--semantic-color-text-primary));
-	--bot-band: var(--semantic-color-logo-symbol-4);
+	--bot-cloth: var(--semantic-color-background-fill-primary);
 }
 
+/* The bots after the first dress in other colours of the theme: the ones furthest from its accent in most themes. */
 .face[data-hat="1"] {
-	--bot-hat: #9a5038;
-	--bot-band: var(--semantic-color-logo-symbol-3);
+	--bot-cloth: var(--semantic-color-text-code-keyword);
 }
 
 .face[data-hat="2"] {
-	--bot-hat: #77804c;
-	--bot-band: var(--semantic-color-logo-symbol-3);
+	--bot-cloth: var(--semantic-color-text-positive);
 }
 
 .face[data-hat="3"] {
-	--bot-hat: var(--semantic-color-logo-symbol-1);
-	--bot-band: var(--semantic-color-logo-symbol-2);
+	--bot-cloth: var(--semantic-color-text-information);
 }
 
 .face[data-bot-face="asleep"] {
@@ -56,12 +53,17 @@ section[data-coding-section="ronsanzone.bots.chats"] ~ section[data-coding-secti
 }
 
 .face rect {
-	--ink: var(--bot-hat);
+	--ink: color-mix(in oklab, var(--bot-cloth) 45%, var(--semantic-color-text-primary));
 	fill: var(--ink);
 }
 
 .face rect[data-ink="H"] {
-	--ink: var(--bot-band);
+	--ink: var(--bot-cloth);
+}
+
+/* The brim lies on the face: nearly the text's colour, so it holds apart from the coral under an orange accent too. */
+.face rect[data-ink="E"] {
+	--ink: color-mix(in oklab, var(--bot-cloth) 10%, var(--semantic-color-text-primary));
 }
 
 .face rect[data-ink="C"] {
@@ -69,11 +71,11 @@ section[data-coding-section="ronsanzone.bots.chats"] ~ section[data-coding-secti
 }
 
 .face rect[data-ink="B"] {
-	--ink: var(--semantic-color-logo-symbol-1);
+	--ink: var(--bot-cloth);
 }
 
 .face rect[data-ink="Y"] {
-	--ink: var(--semantic-color-logo-symbol-3);
+	--ink: color-mix(in oklab, var(--bot-cloth) 55%, var(--semantic-color-background-canvas));
 }
 
 .face rect[data-ink="F"] {

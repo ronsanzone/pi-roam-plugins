@@ -7,7 +7,7 @@
       "pluginName": "ronsanzone.bots",
       "packageName": "@ronsanzone/pi-roam-plugin-bots",
       "title": "Bots",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "description": "A project becomes a bot in the sidebar: a face with a mood, a bubble that says what it is doing, and its chats folded behind it.",
       "icon": "smart_toy",
       "iconSvg": "plugins/bots/icon.svg",

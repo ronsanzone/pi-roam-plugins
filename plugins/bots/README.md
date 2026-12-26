@@ -18,7 +18,7 @@ A press on the bot opens its main chat: the one with the bot's own name, else it
 | Turns red and loses a leg | A chat stopped before it was done. It goes once you open that chat, or after a day |
 | Folds up under its hat | Nothing for twelve hours |
 
-Each bot after the first wears a hat of another colour. The figure stands still if your device asks for less motion.
+Its hat and trousers take your theme's accent colour and change with it; its face stays coral. Each bot after the first dresses in another colour of the theme. The figure stands still if your device asks for less motion.
 
 ## The bubble
 

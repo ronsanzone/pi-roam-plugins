@@ -7,7 +7,7 @@ import styles from "./bots.module.css";
 import type { Mood } from "./rules.ts";
 
 /** The colours by the letter that draws them (`bots.module.css`); `W` is an eye's light. */
-type Ink = "T" | "H" | "C" | "F" | "B" | "Y" | "O" | "R" | "K" | "W" | "P";
+type Ink = "T" | "E" | "H" | "C" | "F" | "B" | "Y" | "O" | "R" | "K" | "W" | "P";
 /** Colours one square wide or part of a face: never shaded. */
 const PLAIN = new Set(["F", "H", "K", "W", "P"]);
 /** The gap between two squares, as a part of a square's side. */
@@ -38,7 +38,7 @@ function squares(rows: readonly string[], x: number, y: number): ReactNode {
 	);
 }
 
-const HAT = squares(["....TTTTT....", "...TTTTTTT...", "..TTTTTTTTT..", "T.HHHHHHHHH.T", "TTTTTTTTTTTTT"], 0, 0);
+const HAT = squares(["....TTTTT....", "...TTTTTTT...", "..TTTTTTTTT..", "E.HHHHHHHHH.E", "EEEEEEEEEEEEE"], 0, 0);
 const headOf = (ink: "C" | "F") =>
 	squares(
 		["..CCCCCCCCCCC", ".CCCCCCCCCCCC", "CCCCCCCCCCCCC", "CCCCCCCCCCCCC", "CCCCCCCCCCCCC"].map((row) =>
@@ -190,7 +190,7 @@ const BUST: Record<Mood, ReactNode> = {
 
 /** A square with its gap, in CSS pixels: 2 and a hairline of a half, whole pixels on a sharp screen. */
 const PITCH = 2.5;
-/** The hats in turn, so several bots differ: slate, brown, green, blue. */
+/** The clothes' colours in turn, so several bots differ: the theme's accent first (`bots.module.css`). */
 const HATS = 4;
 
 export function Face({
