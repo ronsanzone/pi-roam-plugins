@@ -79,6 +79,8 @@ flowchart LR
   A message to a worker that was sent just before a crash can arrive twice if the coordinator session was deleted in
   between.
 - Only what you type into a worker is told as an answer to you; your answer to a worker's question card is not.
+- An answer further back than the server can read (more than 100 transcript entries since the last look, as when the
+  plugin was off), or one without words, isn't brought whole: the coordinator is told when the newest could not be read.
 - Worktrees are the coordinator's judgement, by its rules: the server makes none and checks none.
 - A person's Stop in the instant a batch is queued can drop that batch from the chat; the Overview still has the news.
 - A crash while the coordinator session or a worker session is being made can leave one session too many.

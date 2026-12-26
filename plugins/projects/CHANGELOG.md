@@ -19,8 +19,8 @@
   longer keeps its goal open. The Overview shows it as archived or deleted. The coordinator is told once if the worker was
   at work, had a message waiting or had news it hadn't heard; a finished one goes without a word. An archived worker gets
   what was waiting for it when you restore it.
-- Every answer of a worker reaches the coordinator, in order. Before, a worker told something while it worked lost its
-  first answer. `report` reads several of the newest answers with `last`.
+- Every answer of a worker reaches the coordinator, in order, as far back as a session lets them be read. Before, a
+  worker told something while it worked lost its first answer. `report` reads several of the newest answers with `last`.
 - A worker that is at work because you wrote to it counts against the limit, and gives its place back when it rests.
 - A coordinator session you delete is made anew, with the rules as shipped and the model of the first, or the project's
   if that one is no longer offered. It takes over the goals, the workers and the news that waited, and asks again what
