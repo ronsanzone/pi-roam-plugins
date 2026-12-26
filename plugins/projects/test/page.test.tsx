@@ -183,15 +183,24 @@ it("sets a worker that asked the person a question under Needs you, with its goa
 	const asks = [
 		{ request: "r1" as RequestId, session: palettes!.session, raisedAt: 1, description: "Light or dark first?" },
 	];
-	await shown(PLAN, <Overview asks={asks} />);
+	// It asked and ended its turn: at rest, and not finished at all.
+	const rests = {
+		...palettes!,
+		awaiting: false,
+		handed: false,
+		note: "",
+		last: { kind: "finished", at: 5, said: "I asked you." } as const,
+	};
+	await shown({ ...PLAN, workers: [rests] }, <Overview asks={asks} />);
 	const needs = within(await page.screen.findByRole("region", { name: "Needs you" }));
-	await needs.findByRole("button", { name: "Palettes, Working" });
+	await needs.findByRole("button", { name: "Palettes, asks you" });
+	assert.equal(needs.queryByRole("button", { name: "Palettes, Finished" }), null);
 	await needs.findByText("Goal: Pi has themes");
 	await needs.findByText("Light or dark first?");
-	// Still a plain row of its goal, which is in progress.
+	// Still a plain row of its goal, which is in progress: there it is what it last came to.
 	const progress = within(await page.screen.findByRole("region", { name: "In progress" }));
 	await progress.findByText("Next: Split it");
-	await progress.findByRole("button", { name: "Palettes, Working" });
+	await progress.findByRole("button", { name: "Palettes, Finished" });
 	assert.deepEqual(page.errors, []);
 });
 

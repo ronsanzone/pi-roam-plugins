@@ -217,7 +217,7 @@ function Asks({ asking: { worker, goal, asks } }: { readonly asking: Asking }) {
 	const { t } = useMessages(messages);
 	return (
 		<div data-asking={worker.session}>
-			<WorkerRow worker={worker} />
+			<WorkerRow asks worker={worker} />
 			{goal !== undefined && <p className={styles.askGoal}>{t("forGoal", goal.title)}</p>}
 			{asks.map(({ request, description }) => (
 				<Question fallback={description} key={request} request={request} />

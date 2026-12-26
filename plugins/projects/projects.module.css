@@ -19,6 +19,9 @@
 .mark[data-state="failed"] {
 	color: var(--semantic-color-icon-negative);
 }
+.mark[data-state="asking"] {
+	color: var(--semantic-color-text-warning);
+}
 .mark[data-state="done"] {
 	color: var(--semantic-color-icon-positive);
 }

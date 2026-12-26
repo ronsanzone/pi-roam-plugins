@@ -57,6 +57,7 @@ export const messages = projectsPlugin.messages({
 		finishedWord: "Finished",
 		failedWord: "Failed",
 		stoppedWord: "Stopped",
+		asksYou: (name: string) => `${name}, asks you`,
 		archivedWord: "Archived",
 		deletedWord: "Deleted",
 		finishedLower: "finished",
