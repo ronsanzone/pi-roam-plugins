@@ -41,7 +41,7 @@
       "pluginName": "ronsanzone.projects",
       "packageName": "@ronsanzone/pi-roam-plugin-projects",
       "title": "Project coordinator",
-      "version": "0.3.1",
+      "version": "0.4.0",
       "description": "A long-lived coordinator session for a project: it starts worker sessions, and the server wakes it when one finishes, fails or is stopped.",
       "icon": "group",
       "iconSvg": "plugins/projects/icon.svg",
@@ -70,7 +70,7 @@
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
         "enable": "pi-roam plugin on ronsanzone.projects"
       },
-      "updatedAt": "2026-12-25",
+      "updatedAt": "2026-12-26",
       "owner": {
         "login": "ronsanzone",
         "url": "https://github.com/ronsanzone"

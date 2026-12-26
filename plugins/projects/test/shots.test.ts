@@ -351,8 +351,8 @@ describe("the coordinator's page in a browser", () => {
 				);
 			// Its session can't be read: nothing to press.
 			assert.equal(
-				await b.evaluate(`document.querySelector('${OVERVIEW} [data-worker="archived"] button')`),
-				null,
+				await b.evaluate(`document.querySelector('${OVERVIEW} [data-worker="archived"] button') === null`),
+				true,
 				"an archived worker is no button",
 			);
 			await rested(OVERVIEW);
