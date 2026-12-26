@@ -145,6 +145,36 @@ it("shows goals over their workers, and starts and dismisses what is offered", a
 	assert.deepEqual(page.errors, []);
 });
 
+it("shows a worker whose session is archived or deleted as that, with nothing to press", async () => {
+	const [palettes] = PLAN.workers;
+	const away = (name: string, how: "archived" | "deleted") => ({
+		...palettes!,
+		session: `s-${name}` as Session,
+		name,
+		goal: null,
+		awaiting: false,
+		note: "",
+		last: { kind: "finished", at: 5, said: `${name} reported this` } as const,
+		away: how,
+	});
+	await shown(
+		{ ...PLAN, workers: [palettes!, away("Shelved", "archived"), away("Binned", "deleted")] },
+		<>
+			<Overview />
+			<StatusLine session={LEAD} />
+		</>,
+	);
+	await page.screen.findByText("Archived");
+	await page.screen.findByText("Deleted");
+	await page.screen.findByText("Shelved reported this");
+	await page.screen.findByRole("button", { name: "Palettes, Working" });
+	assert.equal(page.screen.queryByRole("button", { name: /Shelved|Binned/ }), null, "not to be opened");
+	assert.equal(page.screen.getAllByRole("button", { name: "Open in full" }).length, 1, "only the one that is there");
+	await page.screen.findByRole("region", { name: "Done" });
+	assert.equal((await page.screen.findAllByRole("button", { name: "1 working" })).length, 1);
+	assert.deepEqual(page.errors, []);
+});
+
 it("takes the project's goal in a new coordinator's Overview", async () => {
 	const calls = await shown({ ...EMPTY, coordinator: LEAD }, <Overview />);
 	await page.screen.findByText("Nothing started yet");

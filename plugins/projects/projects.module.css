@@ -93,8 +93,8 @@
 	.row:focus-within .full {
 		display: inline-flex;
 	}
-	.row:hover .when,
-	.row:focus-within .when {
+	.row:has(.full):hover .when,
+	.row:has(.full):focus-within .when {
 		visibility: hidden;
 	}
 }

@@ -72,3 +72,34 @@ it("puts questions and failures nothing followed first", () => {
 it("lets a failure of no goal go once other work was started after it", () => {
 	assert.deepEqual(shape({ workers: [worker("c", failed), worker("d", { startedAt: 10 })] }).needs, []);
 });
+
+it("sets a worker whose session is archived or deleted with the done ones, whatever it last came to", () => {
+	const away = [
+		worker("binned", { ...failed, away: "deleted" }),
+		// As a plan might have it for a moment: away counts, whatever else it says.
+		worker("shelved", { awaiting: true, startedAt: 20, away: "archived" }),
+	];
+	assert.deepEqual(shape({ workers: away }), {
+		needs: [],
+		progress: [],
+		done: ["shelved", "binned"],
+		facts: [0, 0, 0],
+	});
+
+	const plan = {
+		goals: [goal("themes", "active")],
+		workers: [
+			worker("gone", { goal: "themes", ...failed, startedAt: 30, away: "deleted" }),
+			worker("done", { goal: "themes", startedAt: 10 }),
+			worker("at it", { goal: "themes", awaiting: true, startedAt: 5 }),
+		],
+	};
+	assert.deepEqual(shape(plan), { needs: [], progress: ["themes"], done: [], facts: [0, 0, 1] });
+	assert.deepEqual(
+		overviewOf({ ...EMPTY, ...plan }).progress.goals[0]?.workers.map(({ name }) => name),
+		["at it", "done", "gone"],
+		"after those at work and those that came back",
+	);
+	const left = { ...plan, workers: plan.workers.slice(0, 2) };
+	assert.deepEqual(shape(left).needs, [], "its failure is no longer the goal's: the goal is not stuck on it");
+});
