@@ -477,7 +477,11 @@ function wakeText(told: readonly string[], { more, stalled: still }: Wake, plan:
 			: [
 					`Worker news (${told.length + more}). ${HEAD}`,
 					...told,
-					...(more > 0 ? [`- and ${more} more: call list.`] : []),
+					...(more > 0
+						? [
+								`- and ${more} more: list has each worker's last news, report with last reads a worker's earlier answers.`,
+							]
+						: []),
 					"For each: does it get its goal to done? Then choose the next move, do it, and save the goal's next step.",
 				];
 	const working = plan.workers.filter((worker) => worker.awaiting);

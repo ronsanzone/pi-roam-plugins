@@ -117,7 +117,7 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 					if (working(board, facts).length >= board.limit) {
 						throw invalid(
 							"args",
-							`${board.limit} workers are at work, the limit: start this once news of a finished one comes`,
+							`${board.limit} workers are at work, the limit: save this as its goal's next step (goal with next), and start it when news of a finished worker comes`,
 							{ message: messages.message("limitReached", String(board.limit)) },
 						);
 					}

@@ -202,7 +202,10 @@ it("is one bounded message however many workers there are, failures first", () =
 	const text = next.batch?.text ?? "";
 	assert.ok(text.length < 5_000, String(text.length));
 	assert.match(text, /^- failed · "w49"/m);
-	assert.match(text, /and 42 more/);
+	assert.match(
+		text,
+		/^- and 42 more: list has each worker's last news, report with last reads a worker's earlier answers\.$/m,
+	);
 	assert.equal(text.split("\n").length, 11, "a worker's line breaks stay in its line");
 	assert.deepEqual([next.batch?.wake.items.length, next.batch?.wake.more], [8, 42]);
 	assert.ok(next.workers.every(({ news }) => news.length === 0));

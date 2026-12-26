@@ -415,7 +415,10 @@ it("holds the limit, and takes no other session's word", async () => {
 	await say(lead, "Go");
 	await heard(lead, "Handed out.");
 	assert.equal((await board()).workers.length, 1);
-	assert.ok((await entriesWith(lead, "1 workers are at work, the limit")).length > 0);
+	assert.ok(
+		(await entriesWith(lead, "1 workers are at work, the limit: save this as its goal's next step")).length > 0,
+		"refused, with where to keep the work",
+	);
 
 	const other = await server(async (ctx) => {
 		const by = { kind: "person", person: owner.person } as const;
