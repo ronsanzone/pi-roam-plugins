@@ -414,6 +414,7 @@ main {
   margin: 0;
   padding: 0;
   border: 0;
+  border-radius: 0; /* Rounded scroll corners clip the first glyph without padding. */
   background: transparent;
   font-size: 0.81rem;
   line-height: 1.5;
@@ -891,7 +892,7 @@ function renderShell(opts: {
       </a>
       <div class="nav-links">
         <a href="${r}" class="${opts.activeNav === "catalog" ? "active" : ""}">Catalog</a>
-${hasRoadmap ? `        <a href="${r}#roadmap">Roadmap</a>\n` : ""}        <a href="${r}design/" class="${opts.activeNav === "design" ? "active" : ""}">Design</a>
+${hasRoadmap ? `        <a href="${r}#roadmap">Roadmap</a>\n` : ""}        <a href="${r}design/"${opts.activeNav === "design" ? ' class="active" aria-current="page"' : ""}>Design</a>
         <a href="${r}catalog.json">JSON</a>
         <a href="${REPO_URL}">GitHub</a>
       </div>
