@@ -1,12 +1,14 @@
 // The coordinator's parts on page stand-ins: what shows in its session alone, and what the presses call.
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT as context, type RequestId } from "@earendil-works/pi-roam/v1";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { ids } from "@earendil-works/pi-roam/v1/testing";
 import { type PageStandIns, pageStandIns, standIn, standInValue } from "@earendil-works/pi-roam/v1/testing/page";
+import { within } from "@testing-library/dom";
 import type { ReactElement } from "react";
 import { CoordinatorKind, EMPTY, type Plan, type Session } from "../contract.ts";
+import type { Ask } from "../groups.ts";
 import { OverviewView } from "../overview.tsx";
 import { boardOf } from "../rules.ts";
 import { StatusLine } from "../status.tsx";
@@ -116,9 +118,9 @@ async function shown(plan: Plan, body: ReactElement) {
 	return calls;
 }
 
-function Overview() {
+function Overview({ asks }: { readonly asks?: readonly Ask[] }) {
 	const planned = usePlan(LEAD);
-	return planned === undefined ? null : <OverviewView planned={planned} />;
+	return planned === undefined ? null : <OverviewView asks={asks ?? []} planned={planned} />;
 }
 
 it("says what moves in the coordinator's session alone", async () => {
@@ -172,6 +174,23 @@ it("shows a worker whose session is archived or deleted as that, with nothing to
 	assert.equal(page.screen.getAllByRole("button", { name: "Open in full" }).length, 1, "only the one that is there");
 	await page.screen.findByRole("region", { name: "Done" });
 	assert.equal((await page.screen.findAllByRole("button", { name: "1 working" })).length, 1);
+	assert.deepEqual(page.errors, []);
+});
+
+it("sets a worker that asked the person a question under Needs you, with its goal and the question", async () => {
+	const [palettes] = PLAN.workers;
+	const asks = [
+		{ request: "r1" as RequestId, session: palettes!.session, raisedAt: 1, description: "Light or dark first?" },
+	];
+	await shown(PLAN, <Overview asks={asks} />);
+	const needs = within(await page.screen.findByRole("region", { name: "Needs you" }));
+	await needs.findByRole("button", { name: "Palettes, Working" });
+	await needs.findByText("Goal: Pi has themes");
+	await needs.findByText("Light or dark first?");
+	// Still a plain row of its goal, which is in progress.
+	const progress = within(await page.screen.findByRole("region", { name: "In progress" }));
+	await progress.findByText("Next: Split it");
+	await progress.findByRole("button", { name: "Palettes, Working" });
 	assert.deepEqual(page.errors, []);
 });
 

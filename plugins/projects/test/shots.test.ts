@@ -1,6 +1,6 @@
 // The coordinator's page in a real browser, on a real server with scripted models: a project with its goal line, a goal
-// that waits for the person, one a worker is at, a worker that failed, a goal that is done, an archived worker and two
-// suggestions. It checks what a person must see and be able to do there, and that the page logs no error. Runs only
+// that waits for the person, one a worker is at, a worker that asks the person itself, a worker that failed, a goal that
+// is done, an archived worker and two suggestions. It checks what a person must see and be able to do there, and that the page logs no error. Runs only
 // with `CHROMIUM_BIN` (a Chromium or Chrome; the driver starts its own headless one on a profile of its own). With
 // `PROJECTS_SHOTS` naming a folder it leaves screenshots there: desktop and phone width, light and dark.
 import assert from "node:assert/strict";
@@ -177,6 +177,19 @@ async function world(): Promise<void> {
 				await model(waits("shortcuts"), "Listed the 12 shortcuts in docs/shortcuts.md."),
 			),
 			start(
+				"Pick the accent colour",
+				"Pick it.",
+				await model(
+					waits("accent"),
+					callAnswer("codemode", {
+						code: `return JSON.stringify(await tools.pi__things__workspace__ask({ question: "Teal or amber as the accent colour?", choices: ["Teal", "Amber"], why: "Both pass the contrast check on every palette." }));`,
+					}),
+					"I asked you which accent colour to use, teal or amber, and go on once you answered.",
+					"Teal is the accent colour now, set in the tokens.",
+				),
+				"themes",
+			),
+			start(
 				"Check the contrast",
 				"Run the contrast check.",
 				await model(`${callAnswer("codemode", {}).replace(/ .*$/s, "")} nonsense`),
@@ -191,12 +204,14 @@ async function world(): Promise<void> {
 				},
 			],
 		),
-		"Four workers are on it: the palettes, the icons, the old shortcuts and the contrast check. One question for you, in the card above.",
+		"Five workers are on it: the palettes, the accent colour, the icons, the old shortcuts and the contrast check. One question for you, in the card above.",
 		"The contrast check failed before it ran anything. I will start it again once the palettes are mapped.",
 		calls(["goal", { id: "icons", state: "done", result: "All 87 icons read in light and dark; 4 were changed" }]),
 		"The icons are done: all 87 read in both schemes, 4 were changed.",
 		"The old shortcuts are listed in docs/shortcuts.md.",
 		"Noted: you archived the shortcuts worker. Its list is in docs/shortcuts.md, nothing more is needed from it.",
+		"The accent colour worker waits for your answer: teal or amber, beside this chat.",
+		"Teal is the accent colour.",
 		"Inter it is. I will have it set everywhere once the themes are in.",
 		"Starting the density setting.",
 	);
@@ -205,7 +220,7 @@ async function world(): Promise<void> {
 		const made = await makeThing(
 			await ctx.get(Things, {}),
 			CoordinatorKind,
-			{ workspace: home, name: "Coordinator", input: { model: choice, limit: 4 }, by },
+			{ workspace: home, name: "Coordinator", input: { model: choice, limit: 6 }, by },
 			ctx,
 		);
 		return made.thing;
@@ -229,12 +244,17 @@ async function world(): Promise<void> {
 		);
 	});
 	await heard(lead, "Noted: you archived the shortcuts worker.");
+	await go("accent");
+	await heard(lead, "The accent colour worker waits for your answer");
 	await boardWhen(({ workers }) => workers.find(({ name }) => name === "Map the palettes")?.note !== "");
 }
 
 const AIM = "Themes for Pi that people can switch, readable in light and dark";
 const OVERVIEW = "[data-projects-overview]";
 const NEEDS = `${OVERVIEW} section[aria-label="Needs you"]`;
+/** The coordinator's own question, with its goal; and a worker's, with the worker. */
+const OWN = `${NEEDS} [data-goal="waiting"]`;
+const ASKING = `${NEEDS} [data-asking]`;
 
 const shown = (selector: string) =>
 	`document.querySelector(${JSON.stringify(selector)})?.checkVisibility({ visibilityProperty: true, opacityProperty: true }) === true`;
@@ -244,12 +264,13 @@ const says = (selector: string, text: string) =>
 
 /**
  * Waits until what `selector` matches has finished appearing: fully opaque, and nothing in it still moves into place.
- * A mark that turns for as long as a worker works never ends, and is let turn (the driver's `settled` waits for it).
+ * A mark that turns for as long as a worker works never ends, and is let turn (the driver's `settled` waits for it);
+ * an animation that ended and keeps its last frame is at rest.
  */
 const rested = (selector: string) =>
 	page.browser.wait(
 		`(() => { const e = document.querySelector(${JSON.stringify(selector)}); return e !== null && getComputedStyle(e).opacity === "1"` +
-			" && e.getAnimations({ subtree: true }).every((each) => each.effect?.getComputedTiming().iterations === Infinity); })()",
+			' && e.getAnimations({ subtree: true }).every((each) => each.playState !== "running" || each.effect?.getComputedTiming().iterations === Infinity); })()',
 	);
 
 /** Saves the page as `<name>.png` in `PROJECTS_SHOTS`, where that is given. */
@@ -267,7 +288,7 @@ async function at(viewport: Viewport, scheme: "light" | "dark"): Promise<void> {
 	await b.colorScheme(scheme);
 	await page.open(`/at/w/${lead}`);
 	await b.wait(shown("[data-projects-status]"));
-	await b.wait(says("body", "Noted: you archived the shortcuts worker."));
+	await b.wait(says("body", "The accent colour worker waits for your answer"));
 }
 
 describe("the coordinator's page in a browser", () => {
@@ -297,7 +318,7 @@ describe("the coordinator's page in a browser", () => {
 			await b.wait(shown("[data-projects-overview]"));
 			await b.wait(says(OVERVIEW, "Mapping palette 17 of 41 to tokens"));
 			const status = await b.text("[data-projects-status]");
-			for (const fact of ["1 needs you", "1 failed", "1 working"])
+			for (const fact of ["2 need you", "1 failed", "1 working"])
 				assert.ok(status.includes(fact), `${fact}: ${status}`);
 			assert.ok(await b.evaluate(says(OVERVIEW, AIM)), "the project's goal line");
 			const sections = await b.evaluate<Record<string, string>>(
@@ -307,6 +328,9 @@ describe("the coordinator's page in a browser", () => {
 			for (const [section, words] of [
 				["Needs you", "One interface font"],
 				["Needs you", "Inter or IBM Plex Sans for the interface?"],
+				["Needs you", "Pick the accent colour"],
+				["Needs you", "Goal: Pi has themes you can switch"],
+				["Needs you", "Teal or amber as the accent colour?"],
 				["Needs you", "Check the contrast"],
 				["In progress", "Pi has themes you can switch"],
 				["In progress", "Next: When the palettes are mapped"],
@@ -319,11 +343,12 @@ describe("the coordinator's page in a browser", () => {
 				["Done", "Archived"],
 			] as const)
 				assert.ok(sections[section]?.includes(words), `${section}: ${words}\n${sections[section]}`);
-			assert.equal(
-				await b.evaluate(`document.querySelectorAll('${NEEDS} [role="radio"]').length`),
-				2,
-				"the choices",
-			);
+			for (const question of [OWN, ASKING])
+				assert.equal(
+					await b.evaluate(`document.querySelectorAll('${question} [role="radio"]').length`),
+					2,
+					question,
+				);
 			// Its session can't be read: nothing to press.
 			assert.equal(
 				await b.evaluate(`document.querySelector('${OVERVIEW} [data-worker="archived"] button')`),
@@ -346,11 +371,12 @@ describe("the coordinator's page in a browser", () => {
 			await at(PHONE, scheme);
 			assert.equal(await b.evaluate(shown(OVERVIEW)), false, "the chat alone at first");
 			// The first of its facts, where there is no room for all.
-			assert.equal((await b.text("[data-projects-status]")).trim(), "1 needs you");
+			assert.equal((await b.text("[data-projects-status]")).trim(), "2 need you");
 			await rested("[data-projects-status]");
 			await shot(`phone-${scheme}-chat`);
 			await b.click("[data-projects-status]");
-			await b.wait(shown(`${NEEDS} [role="radio"]`));
+			await b.wait(shown(`${OWN} [role="radio"]`));
+			await b.wait(shown(`${ASKING} [role="radio"]`));
 			await b.wait(says(OVERVIEW, "Mapping palette 17 of 41 to tokens"));
 			await rested(OVERVIEW);
 			await shot(`phone-${scheme}-overview`);
@@ -365,12 +391,15 @@ describe("the coordinator's page in a browser", () => {
 	});
 
 	it(
-		"lets a person open a worker beside the chat, answer the question in the Overview and start a suggestion",
+		"lets a person open a worker beside the chat, answer a worker's and the coordinator's question in the Overview and start a suggestion",
 		BROWSER,
 		async () => {
 			const b = page.browser;
 			await at(DESKTOP, "light");
 			await b.wait(shown(OVERVIEW));
+			// Both questions' forms are drawn: nothing above the row to press moves any more.
+			for (const question of [OWN, ASKING]) await b.wait(shown(`${question} [role="radio"]`));
+			await rested(OVERVIEW);
 			const worker = await sessionOfWorker("Map the palettes");
 			await b.click(`${OVERVIEW} button[aria-label^="Map the palettes"]`);
 			await b.wait(shown(`[data-projects-worker="${worker}"]`));
@@ -379,8 +408,17 @@ describe("the coordinator's page in a browser", () => {
 			await shot("desktop-light-worker");
 
 			await b.click("[data-projects-status]");
-			await b.click(`${NEEDS} [role="radio"]`);
-			await b.click(`${NEEDS} button[type="submit"]`);
+			// The worker's own question, answered where the person looks: the worker goes on, and no longer needs them.
+			await b.click(`${ASKING} [role="radio"]`);
+			await b.click(`${ASKING} button[type="submit"]`);
+			await heard(lead, "Teal is the accent colour.");
+			await b.wait(`document.querySelector('${ASKING}') === null`);
+			await b.wait(says("[data-projects-status]", "1 needs you"));
+			await rested(OVERVIEW);
+			await shot("desktop-light-answered");
+
+			await b.click(`${OWN} [role="radio"]`);
+			await b.click(`${OWN} button[type="submit"]`);
 			await heard(lead, "Inter it is.");
 			assert.equal(
 				(await boardWhen(({ goals }) => goals.find(({ id }) => id === "font")?.state === "active")).batch,

@@ -222,6 +222,13 @@
 	grid-column: 1 / -1;
 	color: var(--semantic-color-text-secondary);
 }
+/* The goal of a worker that asks, under its row and in line with its words. */
+.askGoal {
+	margin: 0;
+	padding-inline: var(--semantic-dimension-space-padding-medium);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
 .goal[aria-expanded="false"] .goalSub {
 	display: -webkit-box;
 	-webkit-box-orient: vertical;
@@ -533,6 +540,7 @@ button.aimText:hover {
 	.line,
 	.offerWhy,
 	.goalSub,
+	.askGoal,
 	.when,
 	.head,
 	.label,
