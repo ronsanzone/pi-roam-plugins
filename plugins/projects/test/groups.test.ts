@@ -11,6 +11,7 @@ const worker = (name: string, more: Partial<Worker> = {}): Worker => ({
 	note: "",
 	startedAt: 1,
 	awaiting: false,
+	handed: false,
 	last: { kind: "finished", at: 5, said: "" },
 	news: [],
 	more: 0,

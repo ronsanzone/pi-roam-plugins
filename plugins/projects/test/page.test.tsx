@@ -47,6 +47,7 @@ const PLAN: Plan = {
 			call: "1",
 			goal: "themes",
 			awaiting: true,
+			handed: true,
 			note: "Mapping palette 17",
 			startedAt: 1,
 			last: null,

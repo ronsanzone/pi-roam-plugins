@@ -70,6 +70,8 @@ export function planOf(old: BoardV1 | PlanV2, now: number = Date.now()): Plan {
 		takeover: "none",
 		workers: second.workers.map(({ unheard, ...worker }) => ({
 			...worker,
+			// Earlier versions knew no work but what the coordinator handed out.
+			handed: worker.awaiting,
 			news: unheard && worker.last !== null ? [kept({ ...worker.last, person: false })] : [],
 			more: 0,
 			away: null,
@@ -81,7 +83,7 @@ export function planOf(old: BoardV1 | PlanV2, now: number = Date.now()): Plan {
 export function secondFrom({ model: _model, takeover: _takeover, ...plan }: Plan): PlanV2 {
 	return {
 		...plan,
-		workers: plan.workers.map(({ news, more: _more, away: _away, ...worker }) => ({
+		workers: plan.workers.map(({ news, more: _more, away: _away, handed: _handed, ...worker }) => ({
 			...worker,
 			unheard: news.length > 0,
 		})),
@@ -211,6 +213,7 @@ export function withNews(
 		...telling(worker, told),
 		// At work on what came next. At rest, work handed to it that has not reached it yet still counts.
 		awaiting: rests ? worker.outgoing.length > 0 : worker.awaiting,
+		handed: rests ? worker.outgoing.length > 0 : worker.handed,
 		note: rests ? "" : worker.note,
 		last: ended ?? (newest && { kind: "finished", at: newest.at, said: newest.said }) ?? worker.last,
 		stopping: rests ? false : worker.stopping,
@@ -235,6 +238,7 @@ export function withAway(plan: Plan, session: string, away: NonNullable<Worker["
 	const gone = {
 		away,
 		awaiting: false,
+		handed: false,
 		note: "",
 		stopping: false,
 		outgoing: away === "archived" ? worker.outgoing : [],
@@ -254,6 +258,28 @@ export function withAway(plan: Plan, session: string, away: NonNullable<Worker["
 }
 
 /**
+ * `plan` with worker `session` at work because its session was seen at work on a run nobody here handed it: a person
+ * wrote to it, or to one of its subagents. It counts as any worker at work, for as long as its session works.
+ */
+export function withSeenAtWork(plan: Plan, session: string, now: number): Plan {
+	const worker = plan.workers.find((each) => each.session === session);
+	if (worker === undefined || worker.awaiting || worker.away !== null) return plan;
+	return moved(withWorker(plan, { ...worker, awaiting: true, handed: false, startedAt: now }), worker.goal, now);
+}
+
+/**
+ * `plan` with a worker that was only seen at work at rest again, once `facts` say its session rests. Such a run may
+ * end with nothing to tell (a subagent's, an answer without words), and no news would ever give its place back. Work
+ * the coordinator handed out is not ended this way: its run may not have begun yet.
+ */
+export function withRest(plan: Plan, session: string, facts: Pick<Facts, "run" | "busy">): Plan {
+	const worker = plan.workers.find((each) => each.session === session);
+	if (worker === undefined || !worker.awaiting || worker.handed || worker.outgoing.length > 0 || isBusy(facts))
+		return plan;
+	return withWorker(plan, { ...worker, awaiting: false, note: "" });
+}
+
+/**
  * `plan` with `message` waiting to be sent to worker `session`, which is at work from then on; one of that id is not
  * queued twice. One sent just as its session was archived or deleted is news, also where the worker was let go without
  * a word: the coordinator takes it for sent. An archived worker keeps it for a restore; a deleted one never reads it.
@@ -266,6 +292,7 @@ export function withMessage(plan: Plan, session: string, message: Outgoing, now:
 		const next = {
 			...worker,
 			awaiting: true,
+			handed: true,
 			startedAt: worker.awaiting ? worker.startedAt : now,
 			outgoing: [...worker.outgoing, message],
 		};
@@ -291,6 +318,7 @@ export function withBack(plan: Plan, session: string, now: number): Plan {
 		away: null,
 		news: worker.news.filter(({ kind }) => kind !== "archived" && kind !== "deleted"),
 		awaiting: waits,
+		handed: waits,
 		startedAt: waits ? now : worker.startedAt,
 	};
 	const back = withWorker(plan, next);

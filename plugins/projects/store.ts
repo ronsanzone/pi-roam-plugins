@@ -24,7 +24,19 @@ import { Batch, CoordinatorId, type Goal, GoalArgs, KeptModel, Offer, Outgoing, 
 import { BoardV1 } from "./contract-v1.ts";
 import { PlanV2 } from "./contract-v2.ts";
 import { projectsPlugin } from "./plugin.ts";
-import { batched, moved, planOf, secondOf, takenOver, withAway, withBack, withMessage, withNews } from "./rules.ts";
+import {
+	batched,
+	moved,
+	planOf,
+	secondOf,
+	takenOver,
+	withAway,
+	withBack,
+	withMessage,
+	withNews,
+	withRest,
+	withSeenAtWork,
+} from "./rules.ts";
 
 const Row = obj({ thing: CoordinatorId, workspace: WorkspaceId, board: Plan });
 const Of = obj({ thing: CoordinatorId });
@@ -56,6 +68,8 @@ export const Coordinators = projectsPlugin.local("coordinators", {
 		queue: method(obj({ thing: CoordinatorId, session: SessionId, message: Outgoing, now: int() })),
 		/** Marks a worker as at work that was seen at work on a run nobody here handed it. */
 		atWork: method(obj({ thing: CoordinatorId, session: SessionId, now: int() })),
+		/** Ends the work of a worker that was only seen at work, where the facts given say its session rests. */
+		atRest: method(obj({ thing: CoordinatorId, session: SessionId, facts: FactsSchema })),
 		stopping: method(obj({ thing: CoordinatorId, session: SessionId, on: bool() })),
 		sent: method(obj({ thing: CoordinatorId, session: SessionId, id: str() })),
 		/** Takes in what a worker came to: the answers its session has, oldest first, and why its run failed or stopped. */
@@ -165,25 +179,9 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 			queue: ({ thing, session, message, now }, ctx) =>
 				change(thing, (board) => [withMessage(board, session, message, now), null], null, ctx),
 			atWork: ({ thing, session, now }, ctx) =>
-				change(
-					thing,
-					(board) => {
-						const idle = board.workers.some(
-							(each) => each.session === session && !each.awaiting && each.away === null,
-						);
-						if (!idle) return [board, null];
-						return [
-							worker(moved(board, goalOf(board, session), now), session, (each) => ({
-								...each,
-								awaiting: true,
-								startedAt: now,
-							})),
-							null,
-						];
-					},
-					null,
-					ctx,
-				),
+				change(thing, (board) => [withSeenAtWork(board, session, now), null], null, ctx),
+			atRest: ({ thing, session, facts }, ctx) =>
+				change(thing, (board) => [withRest(board, session, facts), null], null, ctx),
 			stopping: ({ thing, session, on }, ctx) =>
 				change(thing, (board) => [worker(board, session, (each) => ({ ...each, stopping: on })), null], null, ctx),
 			sent: ({ thing, session, id }, ctx) =>
@@ -261,9 +259,6 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 		};
 	});
 }
-
-const goalOf = (board: Plan, session: SessionId) =>
-	board.workers.find((each) => each.session === session)?.goal ?? null;
 
 /** `board` with goal `args.id` made, or the fields given changed. */
 function withGoal(board: Plan, { id, ...given }: Static<typeof GoalArgs>, now: number): Plan {

@@ -21,6 +21,8 @@ import {
 	withBack,
 	withMessage,
 	withNews,
+	withRest,
+	withSeenAtWork,
 	working,
 } from "../rules.ts";
 
@@ -34,6 +36,7 @@ const worker = (name: string, more: Partial<Worker> = {}): Worker => ({
 	note: "",
 	startedAt: 0,
 	awaiting: true,
+	handed: true,
 	last: null,
 	news: [],
 	more: 0,
@@ -221,6 +224,44 @@ it("marks an answer to what a person wrote to the worker themselves", () => {
 		/^- finished, answering the person · "a" \(a\): 2 since you last heard, oldest first: finished "As you told me\.", then finished, answering the person "Blue, as the person chose\."$/m,
 	);
 	assert.equal(both.workers[0]?.last?.said, "Blue, as the person chose.");
+});
+
+it("gives back the place of a worker that was only seen at work, once its session rests", () => {
+	const AT_WORK: Facts = { ...IDLE, busy: 1 };
+	const idle = board(worker("a", { awaiting: false, handed: false, startedAt: 5 }));
+	// A person wrote to one of its subagents: at work, though nobody here handed it anything.
+	const seen = withSeenAtWork(idle, "a", 100);
+	assert.deepEqual(
+		[seen.workers[0]?.awaiting, seen.workers[0]?.handed, seen.workers[0]?.startedAt],
+		[true, false, 100],
+	);
+	assert.equal(withSeenAtWork(seen, "a", 200), seen);
+	assert.equal(withRest(seen, "a", AT_WORK), seen, "still at it");
+	// The subagent is done and the main agent said nothing new: no news will ever come of it.
+	const rests = withRest(seen, "a", IDLE);
+	assert.deepEqual([rests.workers[0]?.awaiting, rests.workers[0]?.handed, rests.newsAt], [false, false, null]);
+	assert.deepEqual(working(rests, new Map([["a", IDLE]])), []);
+
+	// Work the coordinator handed out counts until its news comes: its run may not have begun yet.
+	const handed = board(worker("a"));
+	assert.equal(handed.workers[0]?.handed, true);
+	assert.equal(withRest(handed, "a", IDLE), handed);
+	// Told something while seen at work: handed work from then on.
+	const told = withMessage(seen, "a", { id: "tell:1", text: "And the logout?" }, 150);
+	assert.deepEqual([told.workers[0]?.handed, told.workers[0]?.startedAt], [true, 100]);
+	assert.equal(
+		withRest({ ...told, workers: told.workers.map((each) => ({ ...each, outgoing: [] })) }, "a", IDLE).workers[0]
+			?.awaiting,
+		true,
+	);
+	// News ends either kind.
+	const done = withNews(seen, "a", { ...IDLE, answeredAt: 9 }, [{ at: 9, said: "Done." }], 200);
+	assert.deepEqual([done.workers[0]?.awaiting, done.workers[0]?.handed], [false, false]);
+	assert.equal(
+		planOf(secondFrom(handed)).workers[0]?.handed,
+		true,
+		"what an earlier version had at work was handed out",
+	);
 });
 
 it("keeps the coordinator's own stop quiet, and tells a person's", () => {

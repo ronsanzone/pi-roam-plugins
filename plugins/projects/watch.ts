@@ -147,6 +147,7 @@ async function lookAt(
 		}
 		// Restored: a worker again, and what waited for it goes out below.
 		if (worker.away !== null) await store.back({ thing, session: worker.session, now: Date.now() }, root);
+		const seenFacts = { run: now.run, busy: now.busy, answeredAt: now.answeredAt, touchedAt: now.touchedAt };
 		const happened = newsOf(worker.seen, now);
 		const read = happened?.answered ? await answersOf(worker.session, root) : undefined;
 		// Seen at work, yet at rest once its answers were read: the next look sees how it rests, and takes it in whole.
@@ -155,7 +156,7 @@ async function lookAt(
 				{
 					thing,
 					session: worker.session,
-					facts: { run: now.run, busy: now.busy, answeredAt: now.answeredAt, touchedAt: now.touchedAt },
+					facts: seenFacts,
 					answers: (read?.answers ?? [])
 						.filter(({ at }) => at > worker.seen.answered)
 						// Whose message it answers: a person's own to the worker, or anyone else's (the coordinator's, as a rule).
@@ -174,6 +175,10 @@ async function lookAt(
 		// coordinator sees says so. Its news comes as any worker's.
 		if (!worker.awaiting && isBusy(now))
 			await store.atWork({ thing, session: worker.session, now: Date.now() }, root);
+		// Seen at work before and at rest now, with nothing new to tell: its place is free again. (With news, taking it
+		// in has done that.)
+		else if (worker.awaiting && !worker.handed && !isBusy(now) && happened === undefined)
+			await store.atRest({ thing, session: worker.session, facts: seenFacts }, root);
 		const goal = board.goals.find(({ id }) => id === worker.goal)?.title ?? null;
 		await deliver(thing, worker.session, from, worker.outgoing, goal, root);
 	};

@@ -147,6 +147,7 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 								call,
 								goal: goal ?? null,
 								awaiting: true,
+								handed: true,
 								note: "",
 								startedAt: Date.now(),
 								last: null,

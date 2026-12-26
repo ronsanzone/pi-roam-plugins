@@ -67,6 +67,11 @@ export const Worker = obj({
 	goal: nullable(str()),
 	/** At work: given work it has not come back from, or seen at work on a run someone else started in its session. */
 	awaiting: bool(),
+	/**
+	 * The coordinator handed it the work it is at: it counts until its news comes. Not so one only seen at work, which
+	 * is at work for as long as its session is.
+	 */
+	handed: bool(),
 	/** What it says it is doing, in a line. */
 	note: str(),
 	startedAt: int(),

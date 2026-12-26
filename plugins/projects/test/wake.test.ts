@@ -705,7 +705,7 @@ it("brings both answers when a worker told something while it worked gave them b
 });
 
 it("counts a worker at work on a run a person started against the limit, and hears of that run", async () => {
-	const first = await model("First is done.", waits("person"), "Answered the person.");
+	const first = await model("First is done.", waits("person"), "Answered the person.", waits("quiet"), "");
 	const second = ["start", { name: "Second", brief: "2", model: await model("Second is done.") }] as const;
 	const lead = await coordinator(
 		await model(
@@ -749,8 +749,17 @@ it("counts a worker at work on a run a person started against the limit, and hea
 				["Second", false],
 			],
 		);
+		// A run of the person's that ends without a word: nothing to tell, and its place is free again all the same.
+		await say(session, "Once more, and say nothing");
+		await began("quiet");
+		await boardWhen(({ workers }) => workers[0]?.awaiting === true);
+		await go("quiet");
+		const rests = await boardWhen(({ workers }) => workers[0]?.awaiting === false);
+		assert.deepEqual([rests.workers[0]?.news, rests.workers[0]?.last?.said], [[], "Answered the person."]);
+		await batches(lead, 3);
 	} finally {
 		await go("person");
+		await go("quiet");
 	}
 });
 
