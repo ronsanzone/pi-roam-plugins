@@ -15,6 +15,7 @@ import {
 	secondFrom,
 	stalled,
 	stateText,
+	takenOver,
 	withAway,
 	withBack,
 	withNews,
@@ -321,6 +322,24 @@ it("lets a worker go whose session a person archived or deleted, tells of it onc
 	assert.equal(both.batch?.wake.items[0]?.said, "Done. → Archived by a person.");
 });
 
+it("tells a coordinator session made anew that it took over, once, with its first wake-up", () => {
+	const SAYS = /^You are a new coordinator session: a person deleted the one before, .*\nWorker news \(1\)/;
+	const plan = withNews(board(worker("a")), "a", { ...IDLE, answeredAt: 9 }, [{ at: 9, said: "Done." }], 100);
+	const next = takenOver(plan, "n" as Session);
+	assert.deepEqual([next.coordinator, next.takeover, next.batch], ["n", "unsaid", null]);
+	const told = batched(next, "b", 200, PACE);
+	assert.match(told.batch?.text ?? "", SAYS);
+	assert.equal(told.takeover, "none");
+	const again = withNews({ ...told, batch: null }, "a", { ...IDLE, answeredAt: 10 }, [{ at: 10, said: "More." }], 300);
+	assert.match(batched(again, "c", 400, PACE).batch?.text ?? "", /^Worker news \(1\)/);
+
+	// A batch on its way to the deleted session goes to the new one, and says it.
+	const waiting = takenOver(batched(plan, "b", 200, PACE), "n" as Session);
+	assert.match(waiting.batch?.text ?? "", SAYS);
+	assert.deepEqual([waiting.batch?.id, waiting.takeover], ["b", "none"]);
+	assert.equal(takenOver(waiting, "m" as Session).batch?.text, waiting.batch?.text, "said once");
+});
+
 it("says a worker's goal and the saved next step with its news", () => {
 	const plan = { ...board(worker("a", { goal: "themes" })), goals: [goal("themes")] };
 	const next = batched(
@@ -440,7 +459,7 @@ it("takes a plan of the second version over: what was not heard yet is a worker'
 			[[], 0],
 		],
 	);
-	assert.deepEqual(plan.goals, [goal("themes")]);
+	assert.deepEqual([plan.goals, plan.model, plan.takeover], [[goal("themes")], null, "none"]);
 	assert.deepEqual(secondFrom(plan), second);
 	assert.match(batched({ ...plan, newsAt: 1 }, "b", 200, PACE).batch?.text ?? "", /- finished · "a" \(a\): "Done"/);
 });

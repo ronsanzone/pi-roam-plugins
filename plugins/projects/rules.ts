@@ -57,6 +57,8 @@ export function planOf(old: BoardV1 | PlanV2, now: number = Date.now()): Plan {
 	const second = "goals" in old ? old : secondOf(old, now);
 	return {
 		...second,
+		model: null,
+		takeover: "none",
 		workers: second.workers.map(({ unheard, ...worker }) => ({
 			...worker,
 			news: unheard && worker.last !== null ? [kept(worker.last)] : [],
@@ -67,7 +69,7 @@ export function planOf(old: BoardV1 | PlanV2, now: number = Date.now()): Plan {
 }
 
 /** `plan` as a holder of the second version reads it. */
-export function secondFrom(plan: Plan): PlanV2 {
+export function secondFrom({ model: _model, takeover: _takeover, ...plan }: Plan): PlanV2 {
 	return {
 		...plan,
 		workers: plan.workers.map(({ news, more: _more, away: _away, ...worker }) => ({
@@ -315,6 +317,21 @@ export function due(
 	return stalled(plan, now, pace).length + goals.length + workers.length > 0;
 }
 
+/** What a coordinator session made anew is told first: it knows nothing of the one before. */
+const TAKEOVER =
+	"You are a new coordinator session: a person deleted the one before, and you have none of its conversation. project_state has the goals and workers as they are, and each worker still has its own conversation: go on from there.";
+
+/**
+ * `plan` with `session` as its coordinator session, made in place of one a person deleted. Its first wake-up says so:
+ * the batch that waited for the old one, which now goes to it, or else its next.
+ */
+export function takenOver(plan: Plan, session: Plan["coordinator"]): Plan {
+	const { batch } = plan;
+	if (batch === null) return { ...plan, coordinator: session, takeover: "unsaid" };
+	const text = batch.text.startsWith(TAKEOVER) ? batch.text : `${TAKEOVER}\n${batch.text}`;
+	return { ...plan, coordinator: session, takeover: "none", batch: { ...batch, text } };
+}
+
 /** `plan` with its news and stalled goals put into one batch named `id`; without one when there is neither. */
 export function batched(plan: Plan, id: string, now: number, pace: Pace = PACE): Plan {
 	const unheard = plan.workers
@@ -333,18 +350,16 @@ export function batched(plan: Plan, id: string, now: number, pace: Pace = PACE):
 			...late.workers.map(({ session, name }) => ({ id: session, title: name, next: "" })),
 		].slice(0, LINES),
 	};
+	const text = wakeText(
+		told.map((each) => each.text),
+		wake,
+		plan,
+		now,
+	);
 	return {
 		...plan,
-		batch: {
-			id,
-			text: wakeText(
-				told.map(({ text }) => text),
-				wake,
-				plan,
-				now,
-			),
-			wake,
-		},
+		batch: { id, text: plan.takeover === "unsaid" ? `${TAKEOVER}\n${text}` : text, wake },
+		takeover: plan.takeover === "unsaid" ? "none" : plan.takeover,
 		newsAt: null,
 		batchedAt: now,
 		workers: plan.workers.map((worker) => (worker.news.length > 0 ? { ...worker, news: [], more: 0 } : worker)),

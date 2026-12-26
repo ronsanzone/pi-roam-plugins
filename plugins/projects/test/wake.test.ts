@@ -739,6 +739,85 @@ it("counts a worker at work on a run a person started against the limit, and hea
 	}
 });
 
+it("makes the coordinator a new session when a person deleted its own, which takes over with the news that waited", async () => {
+	const worker = await model(waits("go"), "Built it.");
+	const lead = await coordinator(
+		await model(
+			calls(
+				["goal", { id: "build", title: "It is built", done: "It runs" }],
+				["start", { name: "Builder", brief: "Build.", goal: "build", model: worker }],
+			),
+			"Handed out.",
+			// The new session's turn: it has the tools now.
+			calls(["goal", { id: "build", state: "done", result: "It runs" }]),
+			"Took over.",
+			"Woken once too often.",
+		),
+	);
+	try {
+		await say(lead, "Go");
+		await began("go");
+		await heard(lead, "Handed out.");
+		await remove(lead);
+		const next = (await boardWhen(({ coordinator }) => coordinator !== lead)).coordinator!;
+		// Many looks later there is still that one.
+		await pause(1_500);
+		assert.equal((await board()).coordinator, next);
+		assert.deepEqual(await sessionsNamed("Coordinator"), [next]);
+		assert.equal((await entriesWith(next, NEWS)).length, 0, "nothing to tell it yet: not woken");
+		await go("go");
+		await heard(next, "Took over.");
+		const [news] = await entriesWith(next, NEWS);
+		assert.match(
+			news!,
+			/You are a new coordinator session: a person deleted the one before.*- finished · .*Built it\./,
+		);
+		assert.ok((await entriesWith(next, "you keep choosing the next move")).length > 0, "it has the rules");
+		assert.ok((await entriesWith(next, "The project as the server has it now")).length > 0, "and the state");
+		assert.equal((await board()).goals[0]?.state, "done", "the tools are the new session's");
+		await batches(next, 1);
+		assert.equal((await entriesWith(next, "Woken once too often.")).length, 0);
+		assert.equal((await board()).takeover, "none");
+	} finally {
+		await go("go");
+	}
+});
+
+it("leaves an archived coordinator session to the person, and finds a new one a stopped server made before it wrote it down", async () => {
+	const worker = await model("Done meanwhile.");
+	const lead = await coordinator(
+		await model(calls(["start", { name: "Quick", brief: "Go.", model: worker }]), "Handed out.", "Heard it."),
+	);
+	await say(lead, "Go");
+	await heard(lead, "Handed out.");
+	await archive(lead, true);
+	await boardWhen(({ workers }) => workers[0]?.news.length === 1);
+	await pause(1_500);
+	assert.equal((await board()).coordinator, lead, "nobody takes its place");
+	assert.deepEqual(await sessionsNamed("Coordinator"), []);
+	await archive(lead, false);
+	await heard(lead, "Heard it.");
+	await batches(lead, 1);
+
+	// As a server left it that stopped after it made the new session: marked on the board, the session not written down.
+	const made = await server(async (ctx) => {
+		const by = { kind: "plugin", plugin: projectsPlugin.name, name: "Coordinator" } as const;
+		const things = await ctx.get(Things, {});
+		const args = { workspace: home, name: "Coordinator", input: {}, by };
+		const session = sessionOf((await makeWorkspace(things, SessionWorkspace, args, ctx)).workspace);
+		const store = await ctx.get(Coordinators, {});
+		const kept = await board();
+		await store.clear({ thing }, ctx);
+		await store.put({ thing, workspace: home, board: { ...kept, takeover: "making" } }, ctx);
+		return session;
+	});
+	await remove(lead);
+	const next = (await boardWhen(({ coordinator }) => coordinator !== lead)).coordinator!;
+	assert.equal(next, made, "that one, not another");
+	await pause(1_000);
+	assert.deepEqual(await sessionsNamed("Coordinator"), [made]);
+});
+
 it("lets go of a worker a person archived or deleted: its place and its goal are free, and the coordinator hears of it once", async () => {
 	const hangs = async () => await model(waits("never"));
 	const start = async (name: string, goal?: string) =>
@@ -907,7 +986,10 @@ it("takes over a plan of version 0.3.1: a worker at work, two not heard of yet, 
 				],
 			],
 		);
-		assert.deepEqual([after.coordinator, after.limit, after.batch], [lead, before.limit, null]);
+		assert.deepEqual(
+			[after.coordinator, after.limit, after.batch, after.model, after.takeover],
+			[lead, before.limit, null, null, "none"],
+		);
 		await say(lead, "Go on");
 		await heard(lead, "Heard two.");
 		const [news] = await entriesWith(lead, NEWS);
@@ -927,7 +1009,16 @@ it("takes over a plan of version 0.3.1: a worker at work, two not heard of yet, 
 	}
 });
 
-/** Deletes worker `session` as a person does. */
+/** The live sessions right below the project that are named `name`. */
+const sessionsNamed = (name: string) =>
+	asOwner(async (ctx) => {
+		const children = await (await ctx.get(Workspace, { workspace: home })).children.watch(ctx);
+		const { rows } = children.value;
+		await children.stop();
+		return rows.filter((row) => row.kind === SessionWorkspace.name && row.name === name).map((row) => row.workspace);
+	});
+
+/** Deletes session `session` as a person does. */
 const remove = (session: SessionId) =>
 	asOwner(async (ctx) => {
 		await withTicks(await ctx.get(Workspace, { workspace: home }), "move")!.removeWorkspace(
@@ -936,7 +1027,7 @@ const remove = (session: SessionId) =>
 		);
 	});
 
-/** Archives worker `session` as a person does, or restores it. */
+/** Archives session `session` as a person does, or restores it. */
 const archive = (session: SessionId, archived: boolean) =>
 	asOwner(async (ctx) => {
 		await withTicks(await ctx.get(Workspace, { workspace: home }), "move")!.archiveWorkspace(

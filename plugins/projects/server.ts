@@ -15,18 +15,10 @@ import {
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
-import { InstructionsKind } from "@earendil-works/pi-roam/v1/prompt";
-import {
-	makeThing,
-	makeWorkspace,
-	ServerRuntime,
-	Things,
-	thingServer,
-	WorkspaceKindOf,
-} from "@earendil-works/pi-roam/v1/server";
+import { makeWorkspace, ServerRuntime, Things, thingServer, WorkspaceKindOf } from "@earendil-works/pi-roam/v1/server";
 import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
 import { SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { COORDINATOR_RULES, RULES_NAME, workerBrief } from "./brief.ts";
+import { workerBrief } from "./brief.ts";
 import {
 	CoordinatorKind,
 	DEFAULT_LIMIT,
@@ -37,12 +29,10 @@ import {
 	type StartArgs as StartSchema,
 } from "./contract.ts";
 import { messages } from "./messages.ts";
-import { projectsPlugin } from "./plugin.ts";
 import { awayRefusal, boardOf, secondFrom, working } from "./rules.ts";
+import { BY, giveRules, makeSession } from "./session.ts";
 import { Coordinators, serveStore } from "./store.ts";
 import { answersOf, BRIEF, deliver, factsOf, send, serveWatch } from "./watch.ts";
-
-const BY = { kind: "plugin", plugin: projectsPlugin.name, name: "Coordinator" } as const;
 
 type Ctx = Scope<PiRoamPrincipal>;
 type StartArgs = Static<typeof StartSchema>;
@@ -293,20 +283,9 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 			const store = await ctx.get(Coordinators, {});
 			const row = await store.read({ thing }, ctx);
 			if (row === null || row.board.coordinator !== null) return;
-			const things = await ctx.get(Things, {});
-			const made = await makeWorkspace(
-				things,
-				SessionWorkspace,
-				{ workspace, name: "Coordinator", input: input.model === undefined ? {} : { model: input.model }, by: BY },
-				ctx,
-			);
-			await makeThing(
-				things,
-				InstructionsKind,
-				{ workspace: made.workspace, name: RULES_NAME, input: { text: COORDINATOR_RULES }, by: BY },
-				ctx,
-			);
-			await store.setCoordinator({ thing, session: sessionOf(made.workspace) }, ctx);
+			const session = await makeSession(workspace, input.model, ctx);
+			await giveRules(session, ctx);
+			await store.setCoordinator({ thing, session, model: input.model ?? null }, ctx);
 		},
 		// Its sessions stay: they hold the person's conversations.
 		deleted: async (thing, ctx) => {

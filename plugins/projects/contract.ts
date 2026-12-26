@@ -98,8 +98,21 @@ export const PressedEntry = projectsPlugin.entry<Pressed>("pressed");
 export type Brief = { readonly brief: string; readonly goal: string | null };
 export const BriefEntry = projectsPlugin.entry<Brief>("brief");
 
+/**
+ * A model choice as the plan keeps it: plain texts, so that a new thinking level of Pi Roam's changes nothing stored.
+ * Checked as a `ModelChoice` when used.
+ */
+export const KeptModel = obj({ provider: str(), model: str(), thinking: str() });
+
 export const Plan = obj({
 	coordinator: nullable(SessionId),
+	/** The model its session was made with, for one made anew; `null`: the project's. */
+	model: nullable(KeptModel),
+	/**
+	 * A new coordinator session in place of one a person deleted: `making` from before it is made until it is written
+	 * down here, so that a server stopped in between finds it again; `unsaid` until a wake-up told it that it took over.
+	 */
+	takeover: oneOf("none", "making", "unsaid"),
 	limit: int(),
 	/** What the project is for, in the person's words; empty: not said. */
 	aim: str(),
@@ -115,6 +128,8 @@ export const Plan = obj({
 export type Plan = Static<typeof Plan>;
 export const EMPTY: Plan = {
 	coordinator: null,
+	model: null,
+	takeover: "none",
 	limit: DEFAULT_LIMIT,
 	aim: "",
 	goals: [],
@@ -130,7 +145,8 @@ export const REPORT_MAX = 10;
 
 /**
  * Version 3: a worker's news is a list, so that none takes another's place before the coordinator heard it, and a
- * worker whose session a person archived or deleted is `away`; `report` reads more than the newest answer (`last`).
+ * worker whose session a person archived or deleted is `away`; `report` reads more than the newest answer (`last`);
+ * the plan knows of a coordinator session made anew.
  */
 export const CoordinatorKind = CoordinatorKindV2.evolve((e) =>
 	e.state("plan", Plan).args("report", obj({ session: SessionId, last: opt(int({ min: 1, max: REPORT_MAX })) })),

@@ -20,11 +20,11 @@ import {
 	str,
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
-import { Batch, CoordinatorId, type Goal, GoalArgs, Offer, Outgoing, Plan, Worker } from "./contract.ts";
+import { Batch, CoordinatorId, type Goal, GoalArgs, KeptModel, Offer, Outgoing, Plan, Worker } from "./contract.ts";
 import { BoardV1 } from "./contract-v1.ts";
 import { PlanV2 } from "./contract-v2.ts";
 import { projectsPlugin } from "./plugin.ts";
-import { batched, moved, planOf, secondOf, withAway, withBack, withNews } from "./rules.ts";
+import { batched, moved, planOf, secondOf, takenOver, withAway, withBack, withNews } from "./rules.ts";
 
 const Row = obj({ thing: CoordinatorId, workspace: WorkspaceId, board: Plan });
 const Of = obj({ thing: CoordinatorId });
@@ -44,7 +44,12 @@ export const Coordinators = projectsPlugin.local("coordinators", {
 		read: method(Of, nullable(Row)),
 		put: method(Row),
 		clear: method(Of),
-		setCoordinator: method(obj({ thing: CoordinatorId, session: SessionId })),
+		/** Writes down the coordinator's first session, and the model it was made with. */
+		setCoordinator: method(obj({ thing: CoordinatorId, session: SessionId, model: nullable(KeptModel) })),
+		/** Marks that a new coordinator session is being made in place of a deleted one. */
+		remaking: method(obj({ thing: CoordinatorId })),
+		/** Writes down the coordinator session made in place of a deleted one. */
+		takenOver: method(obj({ thing: CoordinatorId, session: SessionId })),
 		setLimit: method(obj({ thing: CoordinatorId, limit: int() })),
 		addWorker: method(obj({ thing: CoordinatorId, worker: Worker })),
 		/** Queues a message for a worker; one with that id queued or sent by the same call is not queued twice. */
@@ -145,8 +150,10 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					tx.delete(rows, { thing });
 					return null;
 				}, ctx),
-			setCoordinator: ({ thing, session }, ctx) =>
-				change(thing, (board) => [{ ...board, coordinator: session }, null], null, ctx),
+			setCoordinator: ({ thing, session, model }, ctx) =>
+				change(thing, (board) => [{ ...board, coordinator: session, model }, null], null, ctx),
+			remaking: ({ thing }, ctx) => change(thing, (board) => [{ ...board, takeover: "making" }, null], null, ctx),
+			takenOver: ({ thing, session }, ctx) => change(thing, (board) => [takenOver(board, session), null], null, ctx),
 			setLimit: ({ thing, limit }, ctx) => change(thing, (board) => [{ ...board, limit }, null], null, ctx),
 			addWorker: ({ thing, worker: added }, ctx) =>
 				change(

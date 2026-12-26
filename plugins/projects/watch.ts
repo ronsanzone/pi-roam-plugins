@@ -24,6 +24,7 @@ import { COORDINATOR_RULES, ownWords, RULES_NAME } from "./brief.ts";
 import { BriefEntry, type CoordinatorId, type Outgoing, type Plan, WakeEntry } from "./contract.ts";
 import { projectsPlugin } from "./plugin.ts";
 import { due, type Facts, isBusy, newsOf, PACE } from "./rules.ts";
+import { takeOver } from "./session.ts";
 import { Coordinators } from "./store.ts";
 
 type Root = Ctx<PiRoamPrincipal>;
@@ -95,20 +96,20 @@ export function serveWatch(host: FacetHost<PiRoamPrincipal>): void {
 async function lookOnce(root: Root, renewed: Set<SessionId>): Promise<void> {
 	const store = await root.get(Coordinators, {});
 	const rows = await store.all({}, root);
-	for (const { thing, board } of rows) {
+	for (const { thing, workspace, board } of rows) {
 		try {
 			if (board.coordinator !== null && !renewed.has(board.coordinator)) {
 				renewed.add(board.coordinator);
 				await renewRules(board.coordinator, root);
 			}
-			await lookAt(thing, board, root);
+			await lookAt(thing, workspace, board, root);
 		} catch (error) {
 			console.error(`ronsanzone.projects: coordinator ${thing} waits for the next look`, error);
 		}
 	}
 }
 
-async function lookAt(thing: CoordinatorId, board: Plan, root: Root): Promise<void> {
+async function lookAt(thing: CoordinatorId, workspace: WorkspaceId, board: Plan, root: Root): Promise<void> {
 	if (board.coordinator === null) return;
 	const store = await root.get(Coordinators, {});
 	const sessions = [board.coordinator, ...board.workers.map(({ session }) => session)];
@@ -121,6 +122,9 @@ async function lookAt(thing: CoordinatorId, board: Plan, root: Root): Promise<vo
 		sessions.filter((session) => !facts.has(session) && !deleted.has(session)),
 		root,
 	);
+	// The coordinator's own session deleted by a person: another takes over, and the next look goes on with that one.
+	// Archived, it is the person's to restore: the workers are looked at, and their news waits for it.
+	if (lost.get(board.coordinator) === "deleted") return takeOver(thing, workspace, board, root);
 	const lookAtWorker = async (worker: Plan["workers"][number], from: SessionId) => {
 		const now = facts.get(worker.session);
 		if (now === undefined) {
