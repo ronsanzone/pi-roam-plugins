@@ -692,14 +692,21 @@ it("brings both answers when a worker told something while it worked gave them b
 	await say(lead, "Ask it about the logout too");
 	await heard(lead, "Told it.");
 	await go("go");
-	await boardWhen(({ workers }) => workers[0]?.last?.said === "Second answer." && workers[0].news.length === 0);
+	// Both taken in, batched and sent, in one batch or in two, as the looks fell.
+	await boardWhen(
+		({ workers, batch }) =>
+			workers[0]?.last?.said === "Second answer." && workers[0].news.length === 0 && batch === null,
+	);
 	await heard(lead, "Heard it.");
 	await pause(1_500);
-	// In one batch or in two, as the looks fell: each once in what the coordinator reads, the first before the second.
 	const news = (await entriesWith(lead, NEWS)).join("\n");
+	// Each answer's words reached the coordinator, the first before the second, and neither twice.
+	assert.match(news, /finished \\"First answer\.\\"|: \\"First answer\.\\"/, "the first answer");
+	assert.match(news, /finished \\"Second answer\.\\"|: \\"Second answer\.\\"/, "the second answer");
 	assert.deepEqual(
 		[...news.matchAll(/(First|Second) answer\.\\"/g)].map(([, which]) => which),
 		["First", "Second"],
+		"each once in what the coordinator reads, in order",
 	);
 	assert.equal((await board()).workers[0]?.awaiting, false);
 });
