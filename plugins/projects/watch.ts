@@ -65,6 +65,28 @@ async function renewRules(session: SessionId, root: Root): Promise<void> {
 		await rules.set({ text: COORDINATOR_RULES }, root);
 }
 
+/**
+ * Looks at the rules of coordinator session `session` once per server: written down in `renewed` once `renew` is done.
+ * A renewal that fails is said in the log and tried again at the next look; it never ends the look, whose workers are
+ * looked at whatever became of the rules.
+ */
+export async function renewOnce(
+	session: SessionId,
+	renewed: Set<SessionId>,
+	renew: () => Promise<void>,
+): Promise<void> {
+	if (renewed.has(session)) return;
+	try {
+		await renew();
+		renewed.add(session);
+	} catch (error) {
+		console.error(
+			`ronsanzone.projects: the rules of coordinator session ${session} could not be looked at; the next look tries again`,
+			error,
+		);
+	}
+}
+
 export function serveWatch(host: FacetHost<PiRoamPrincipal>): void {
 	contribute(host, projectsPlugin.id("watch"), (self) => {
 		const runtime = self.registry(ServerRuntime);
@@ -143,11 +165,8 @@ async function lookAt(
 	}
 	// Its rules are looked at once per server, and only where the session is there: a deleted one has none to read,
 	// the one made in its place is looked at in the next look, an archived one once a person restored it.
-	if (facts.has(board.coordinator) && !renewed.has(board.coordinator)) {
-		// Written down once it was done: a read that failed is tried again at the next look.
-		await renewRules(board.coordinator, root);
-		renewed.add(board.coordinator);
-	}
+	const lead = board.coordinator;
+	if (facts.has(lead)) await renewOnce(lead, renewed, () => renewRules(lead, root));
 	const lookAtWorker = async (worker: Plan["workers"][number], from: SessionId) => {
 		const now = facts.get(worker.session);
 		if (now === undefined) {

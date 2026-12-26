@@ -41,6 +41,7 @@ import { type Plan as Board, type CoordinatorId, CoordinatorKind, type Wake } fr
 import { CoordinatorKindV2 } from "../contract-v2.ts";
 import { projectsPlugin } from "../plugin.ts";
 import { Coordinators } from "../store.ts";
+import { renewOnce } from "../watch.ts";
 import { COORDINATOR_RULES as RULES_V1 } from "./fixtures/v0.1.0/brief.ts";
 import { Coordinators as CoordinatorsV1 } from "./fixtures/v0.1.0/store.ts";
 import { COORDINATOR_RULES as RULES_V031 } from "./fixtures/v0.3.1/brief.ts";
@@ -975,6 +976,31 @@ it("never takes a session another coordinator's row names for its own", async ()
 		assert.deepEqual((await sessionsNamed("Coordinator")).sort(), [taken, next].sort());
 	} finally {
 		await server(async (ctx) => (await ctx.get(Coordinators, {})).clear({ thing: other }, ctx));
+	}
+});
+
+it("goes on with the look when the rules can't be read, and reads them again at the next", async () => {
+	const error = console.error;
+	const said: string[] = [];
+	console.error = (...words: unknown[]) => void said.push(words.map(String).join(" "));
+	try {
+		const renewed = new Set<SessionId>();
+		const lead = "s-lead" as SessionId;
+		let tries = 0;
+		const renew = async () => {
+			tries += 1;
+			if (tries < 3) throw new Error("the rules can't be read just now");
+		};
+		// Resolves, whatever became of the renewal: the workers are looked at after it.
+		await renewOnce(lead, renewed, renew);
+		await renewOnce(lead, renewed, renew);
+		assert.deepEqual([tries, renewed.has(lead), said.length], [2, false, 2], "said in the log, and not written down");
+		assert.match(said[0]!, /ronsanzone\.projects: the rules of coordinator session s-lead could not be looked at/);
+		await renewOnce(lead, renewed, renew);
+		await renewOnce(lead, renewed, renew);
+		assert.deepEqual([tries, renewed.has(lead), said.length], [3, true, 2], "once it worked, not again");
+	} finally {
+		console.error = error;
 	}
 });
 
