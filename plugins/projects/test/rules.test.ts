@@ -19,6 +19,7 @@ import {
 	takenOver,
 	withAway,
 	withBack,
+	withMessage,
 	withNews,
 	working,
 } from "../rules.ts";
@@ -382,6 +383,79 @@ it("tells a coordinator session made anew that it took over, once, with its firs
 	assert.match(waiting.batch?.text ?? "", SAYS);
 	assert.deepEqual([waiting.batch?.id, waiting.takeover], ["b", "none"]);
 	assert.equal(takenOver(waiting, "m" as Session).batch?.text, waiting.batch?.text, "said once");
+});
+
+it("lets an idle worker go without a word, and re-dates no goal that is closed", () => {
+	const last = { kind: "finished", at: 7, said: "Done." } as const;
+	const plan = {
+		...board(worker("idle", { goal: "over", awaiting: false, last })),
+		goals: [goal("over", { state: "done", updatedAt: 5 })],
+	};
+	for (const how of ["archived", "deleted"] as const) {
+		const gone = withAway(plan, "idle", how, 100);
+		assert.deepEqual(
+			[gone.workers[0]?.away, gone.workers[0]?.news, gone.newsAt],
+			[how, [], null],
+			"heard and at rest: nothing to tell",
+		);
+		assert.equal(gone.goals[0]?.updatedAt, 5, "its goal was done long ago");
+		assert.equal(due(gone, REST, 10_000, PACE), false);
+		assert.match(stateText(gone), new RegExp(`- "idle" \\(idle\\) · goal over · ${how} · last reported "Done\\."`));
+	}
+	// What the coordinator has not heard, was waiting to send, or had at work, is worth a line.
+	const told = ({ kind }: { kind: string }) => kind;
+	const unheard = withAway(
+		board(worker("a", { awaiting: false, last, news: [{ ...last, person: false }] })),
+		"a",
+		"archived",
+		100,
+	);
+	assert.deepEqual(unheard.workers[0]?.news.map(told), ["finished", "archived"]);
+	const queued = withAway(
+		board(worker("a", { awaiting: false, outgoing: [{ id: "t", text: "x" }] })),
+		"a",
+		"deleted",
+		100,
+	);
+	assert.deepEqual(queued.workers[0]?.news.map(told), ["deleted"]);
+	assert.deepEqual(withAway(board(worker("a")), "a", "archived", 100).workers[0]?.news.map(told), ["archived"]);
+	// Deleted from the archive later: silent if its archiving was heard, the one line if it was not.
+	assert.deepEqual(
+		withAway(batched(withAway(board(worker("a")), "a", "archived", 100), "b", 200, PACE), "a", "deleted", 300)
+			.workers[0]?.news,
+		[],
+	);
+	assert.deepEqual(
+		withAway(withAway(board(worker("a")), "a", "archived", 100), "a", "deleted", 300).workers[0]?.news.map(told),
+		["deleted"],
+	);
+
+	// A message that crossed with a silent archive or delete is news after all: the coordinator thinks it was sent.
+	const message = { id: "tell:1", text: "And the logout?" };
+	const idle = board(worker("a", { awaiting: false, last }));
+	const crossed = withMessage(withAway(idle, "a", "archived", 100), "a", message, 110);
+	assert.deepEqual(
+		[crossed.workers[0]?.outgoing, crossed.workers[0]?.awaiting, crossed.workers[0]?.news.map(told), crossed.newsAt],
+		[[message], false, ["archived"], 110],
+	);
+	assert.equal(withMessage(crossed, "a", message, 120), crossed, "the same message again is not queued twice");
+	const lost = withMessage(withAway(idle, "a", "deleted", 100), "a", message, 110);
+	assert.deepEqual([lost.workers[0]?.outgoing, lost.workers[0]?.news.map(told)], [[], ["deleted"]]);
+	const sent = withMessage(idle, "a", message, 110);
+	assert.deepEqual(
+		[sent.workers[0]?.outgoing, sent.workers[0]?.awaiting, sent.workers[0]?.startedAt, sent.newsAt],
+		[[message], true, 110, null],
+		"to a worker that is there: at work from then on",
+	);
+
+	const done = withNews(
+		{ ...board(worker("late", { goal: "over" })), goals: [goal("over", { state: "done", updatedAt: 5 })] },
+		"late",
+		{ ...IDLE, answeredAt: 9 },
+		[{ at: 9, said: "Also done." }],
+		100,
+	);
+	assert.equal(done.goals[0]?.updatedAt, 5, "news of a worker on a closed goal leaves the goal's date");
 });
 
 it("says a worker's goal and the saved next step with its news", () => {

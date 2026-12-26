@@ -24,7 +24,7 @@ import { Batch, CoordinatorId, type Goal, GoalArgs, KeptModel, Offer, Outgoing, 
 import { BoardV1 } from "./contract-v1.ts";
 import { PlanV2 } from "./contract-v2.ts";
 import { projectsPlugin } from "./plugin.ts";
-import { batched, moved, planOf, secondOf, takenOver, withAway, withBack, withNews } from "./rules.ts";
+import { batched, moved, planOf, secondOf, takenOver, withAway, withBack, withMessage, withNews } from "./rules.ts";
 
 const Row = obj({ thing: CoordinatorId, workspace: WorkspaceId, board: Plan });
 const Of = obj({ thing: CoordinatorId });
@@ -163,26 +163,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					ctx,
 				),
 			queue: ({ thing, session, message, now }, ctx) =>
-				change(
-					thing,
-					(board) => [
-						worker(moved(board, goalOf(board, session), now), session, (each) =>
-							// A deleted worker reads nothing any more. An archived one is given it once a person restores it,
-							// and is not at work until then.
-							each.outgoing.some(({ id }) => id === message.id) || each.away === "deleted"
-								? each
-								: {
-										...each,
-										awaiting: each.away === null,
-										startedAt: each.awaiting || each.away !== null ? each.startedAt : now,
-										outgoing: [...each.outgoing, message],
-									},
-						),
-						null,
-					],
-					null,
-					ctx,
-				),
+				change(thing, (board) => [withMessage(board, session, message, now), null], null, ctx),
 			atWork: ({ thing, session, now }, ctx) =>
 				change(
 					thing,

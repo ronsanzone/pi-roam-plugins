@@ -953,7 +953,11 @@ it("keeps what waits for an archived worker, and takes it back as a worker when 
 	await heard(lead, "Heard it.");
 	const { session } = (await board()).workers[0]!;
 	await archive(session, true);
-	// A message that was on its way when the person archived it.
+	// At rest and heard: it is let go without a word.
+	await boardWhen(({ workers }) => workers[0]?.away === "archived");
+	await batches(lead, 1);
+	assert.deepEqual((await board()).workers[0]?.news, []);
+	// A message that was on its way when the person archived it: the coordinator takes it for sent, so it is told.
 	const message = { id: "tell:late", text: "LEFT-QUEUED" };
 	await server(async (ctx) =>
 		(await ctx.get(Coordinators, {})).queue({ thing, session, message, now: Date.now() }, ctx),
@@ -976,11 +980,14 @@ it("keeps what waits for an archived worker, and takes it back as a worker when 
 	assert.deepEqual([back?.away, back?.awaiting, back?.outgoing, back?.news], [null, false, [], []]);
 });
 
-it("takes over a plan of version 0.3.1: a worker at work, two not heard of yet, and a message still to send", async () => {
+it("takes over a plan of version 0.3.1: a worker at work, two not heard of yet, one archived long ago, and a message still to send", async () => {
 	await serveEarlier("0.3.1");
 	const start = (name: string, choice: ModelChoice) => ["start", { name, brief: name, model: choice }] as const;
 	const lead = await coordinator(
 		await model(
+			calls(start("Old", await model("Old is done."))),
+			"Handed out the old one.",
+			"Heard the old one.",
 			calls(
 				start("Builder", await model(waits("go"), "Built it.")),
 				start("Quick", await model("Quick is done.")),
@@ -994,14 +1001,18 @@ it("takes over a plan of version 0.3.1: a worker at work, two not heard of yet, 
 		),
 	);
 	try {
+		// A worker that finished, was heard and then archived, as a person tidies up: long before the update.
+		await say(lead, "First the old thing");
+		await heard(lead, "Heard the old one.");
+		await archive((await board()).workers[0]!.session, true);
 		await say(lead, "Go");
 		await began("never");
 		await began("go");
 		// Stopped by a person: what the workers come to waits on the board.
 		await asOwner(async (ctx) => withTicks(await conversation(lead, ctx), "stop")!.abort(ctx));
 		const unheard = (now: Board) => (now.workers as unknown as { unheard: boolean }[]).map((each) => each.unheard);
-		const before = await boardWhen((now) => unheard(now).join() === "false,true,true");
-		const [, , shelved] = before.workers;
+		const before = await boardWhen((now) => unheard(now).join() === "false,false,true,true");
+		const [, , , shelved] = before.workers;
 		// Version 0.3.1 sends an archived worker nothing: what is queued for it stays.
 		await archive(shelved!.session, true);
 		const message = { id: "tell:left", text: "LEFT-QUEUED" };
@@ -1023,6 +1034,8 @@ it("takes over a plan of version 0.3.1: a worker at work, two not heard of yet, 
 				away,
 			]),
 			[
+				// Found archived at the first look, and nothing to say of it.
+				["Old", false, [], [], "archived"],
 				["Builder", true, [], [], null],
 				["Quick", false, [["finished", "Quick is done."]], [], null],
 				// At work for good in 0.3.1; today's look finds it archived, and keeps what waits for it.
@@ -1053,6 +1066,7 @@ it("takes over a plan of version 0.3.1: a worker at work, two not heard of yet, 
 		assert.deepEqual(
 			held.workers.map(({ name, awaiting, unheard }) => [name, awaiting, unheard]),
 			[
+				["Old", false, false],
 				["Builder", true, false],
 				["Quick", false, true],
 				["Shelved", false, true],
@@ -1063,15 +1077,20 @@ it("takes over a plan of version 0.3.1: a worker at work, two not heard of yet, 
 		assert.equal(await rulesOf(lead), COORDINATOR_RULES, "today's rules");
 		await say(lead, "Go on");
 		await heard(lead, "Heard two.");
-		const [news] = await entriesWith(lead, NEWS);
+		const [, news] = await entriesWith(lead, NEWS);
+		assert.match(news!, /Worker news \(2\)/);
+		assert.doesNotMatch(news!, /Old/, "no word of the one archived long ago");
 		assert.match(news!, /- finished · .*Quick is done\./);
-		assert.match(news!, /- archived · .*2 since you last heard, oldest first: finished .*Shelved is done\./);
+		assert.match(
+			news!,
+			/- archived · .*2 since you last heard, oldest first: finished .*Shelved is done\..*1 message of yours waits/,
+		);
 		await go("go");
 		await heard(lead, "Heard the builder.");
 		await archive(shelved!.session, false);
 		await heard(lead, "Heard the rest.");
 		assert.equal((await entriesWith(shelved!.session, "LEFT-QUEUED")).length, 1);
-		await batches(lead, 3);
+		await batches(lead, 4);
 	} finally {
 		await go("never");
 	}

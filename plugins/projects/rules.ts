@@ -3,7 +3,16 @@
 // (github.com/backnotprop/plannotator, Apache-2.0, packages/shared/inbox/coordinator-batch.ts): news gathers, batches
 // keep a gap, failures break it, and a batch has one bounded size however much happened. Written anew for Pi Roam.
 
-import { type Goal, type News, type Plan, REPORT_MAX, type Told, type Wake, type Worker } from "./contract.ts";
+import {
+	type Goal,
+	type News,
+	type Outgoing,
+	type Plan,
+	REPORT_MAX,
+	type Told,
+	type Wake,
+	type Worker,
+} from "./contract.ts";
 import type { BoardV1 } from "./contract-v1.ts";
 import type { PlanV2 } from "./contract-v2.ts";
 
@@ -142,13 +151,17 @@ export function newsOf(seen: Worker["seen"], facts: Facts): Happened | undefined
 	return answered ? { answered, working: false } : undefined;
 }
 
-/** `plan` with something having moved on goal `id`: it may be reminded of again. */
+/** `plan` with something having moved on goal `id`: it may be reminded of again. A goal that is closed stays as it is. */
 export const moved = (plan: Plan, id: string | null, now: number): Plan =>
 	id === null
 		? plan
 		: {
 				...plan,
-				goals: plan.goals.map((goal) => (goal.id === id ? { ...goal, nudged: false, updatedAt: now } : goal)),
+				goals: plan.goals.map((goal) =>
+					goal.id === id && (goal.state === "active" || goal.state === "waiting")
+						? { ...goal, nudged: false, updatedAt: now }
+						: goal,
+				),
 			};
 
 /** `plan` with worker `session` in place of the one it has. */
@@ -213,24 +226,57 @@ export function withNews(
 
 /**
  * `plan` with worker `session` away: its session was archived or deleted (by a person, or archived by its own agent).
- * It is no longer at work, so it holds
- * no place and keeps no goal open, and the coordinator hears of it once. What waited to be sent stays with an archived
- * one, which a person may restore; a deleted one will never read it.
+ * It is no longer at work, so it holds no place and keeps no goal open, and the coordinator hears of it once where it
+ * has reason to. What waited to be sent stays with an archived one, which a person may restore; a deleted one will
+ * never read it.
  */
 export function withAway(plan: Plan, session: string, away: NonNullable<Worker["away"]>, now: number): Plan {
 	const worker = plan.workers.find((each) => each.session === session);
 	if (worker === undefined || worker.away === away) return plan;
-	// Deleted from the archive before the coordinator heard it was archived: only the last is worth telling.
-	const news = worker.news.filter(({ kind }) => kind !== "archived");
-	const next: Worker = {
-		...telling({ ...worker, news }, [{ kind: away, at: now, said: "", person: false }]),
+	const gone = {
 		away,
 		awaiting: false,
 		note: "",
 		stopping: false,
 		outgoing: away === "archived" ? worker.outgoing : [],
 	};
+	// News only where it changes what the coordinator does: work under way, a message it sent that was never read, or
+	// something of the worker it has not heard yet. One at rest and heard goes without a word: finished workers are
+	// archived all the time, and an update finds every one archived before it.
+	if (!worker.awaiting && worker.outgoing.length === 0 && worker.news.length === 0)
+		return withWorker(plan, { ...worker, ...gone });
+	// Deleted from the archive before the coordinator heard it was archived: only the last is worth telling.
+	const news = worker.news.filter(({ kind }) => kind !== "archived");
+	const next: Worker = {
+		...telling({ ...worker, news }, [{ kind: away, at: now, said: "", person: false }]),
+		...gone,
+	};
 	return moved(withWorker({ ...plan, newsAt: plan.newsAt ?? now }, next), worker.goal, now);
+}
+
+/**
+ * `plan` with `message` waiting to be sent to worker `session`, which is at work from then on; one of that id is not
+ * queued twice. One sent just as its session was archived or deleted is news, also where the worker was let go without
+ * a word: the coordinator takes it for sent. An archived worker keeps it for a restore; a deleted one never reads it.
+ */
+export function withMessage(plan: Plan, session: string, message: Outgoing, now: number): Plan {
+	const worker = plan.workers.find((each) => each.session === session);
+	if (worker === undefined || worker.outgoing.some(({ id }) => id === message.id)) return plan;
+	const { away } = worker;
+	if (away === null) {
+		const next = {
+			...worker,
+			awaiting: true,
+			startedAt: worker.awaiting ? worker.startedAt : now,
+			outgoing: [...worker.outgoing, message],
+		};
+		return moved(withWorker(plan, next), worker.goal, now);
+	}
+	const told = worker.news.some(({ kind }) => kind === away)
+		? worker
+		: telling(worker, [{ kind: away, at: now, said: "", person: false }]);
+	const outgoing = away === "archived" ? [...worker.outgoing, message] : [];
+	return withWorker({ ...plan, newsAt: plan.newsAt ?? now }, { ...told, outgoing });
 }
 
 /**

@@ -209,7 +209,6 @@ async function world(): Promise<void> {
 		calls(["goal", { id: "icons", state: "done", result: "All 87 icons read in light and dark; 4 were changed" }]),
 		"The icons are done: all 87 read in both schemes, 4 were changed.",
 		"The old shortcuts are listed in docs/shortcuts.md.",
-		"Noted: you archived the shortcuts worker. Its list is in docs/shortcuts.md, nothing more is needed from it.",
 		"The accent colour worker waits for your answer: teal or amber, beside this chat.",
 		"Teal is the accent colour.",
 		"Inter it is. I will have it set everywhere once the themes are in.",
@@ -243,7 +242,8 @@ async function world(): Promise<void> {
 			ctx,
 		);
 	});
-	await heard(lead, "Noted: you archived the shortcuts worker.");
+	// Heard and at rest: it goes without a word to the coordinator.
+	await boardWhen(({ workers }) => workers.find(({ name }) => name === "List the old shortcuts")?.away === "archived");
 	await go("accent");
 	await heard(lead, "The accent colour worker waits for your answer");
 	await boardWhen(({ workers }) => workers.find(({ name }) => name === "Map the palettes")?.note !== "");
