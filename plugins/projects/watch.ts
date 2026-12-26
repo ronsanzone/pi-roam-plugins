@@ -23,7 +23,7 @@ import { ANSWER_ENTRIES_MAX, SessionControl, type SessionSummary } from "@earend
 import { COORDINATOR_RULES, ownWords, RULES_NAME } from "./brief.ts";
 import { BriefEntry, type CoordinatorId, type Outgoing, type Plan, WakeEntry } from "./contract.ts";
 import { projectsPlugin } from "./plugin.ts";
-import { due, type Facts, newsOf, PACE } from "./rules.ts";
+import { due, type Facts, isBusy, newsOf, PACE } from "./rules.ts";
 import { Coordinators } from "./store.ts";
 
 type Root = Ctx<PiRoamPrincipal>;
@@ -150,6 +150,10 @@ async function lookAt(thing: CoordinatorId, board: Plan, root: Root): Promise<vo
 				root,
 			);
 		}
+		// At work on a run nobody here handed it (a person wrote to it): it counts as any worker at work, and what the
+		// coordinator sees says so. Its news comes as any worker's.
+		if (!worker.awaiting && isBusy(now))
+			await store.atWork({ thing, session: worker.session, now: Date.now() }, root);
 		const goal = board.goals.find(({ id }) => id === worker.goal)?.title ?? null;
 		await deliver(thing, worker.session, from, worker.outgoing, goal, root);
 	};
@@ -262,7 +266,8 @@ async function lostOf(
 	);
 }
 
-async function factsOf(sessions: readonly SessionId[], root: Root): Promise<ReadonlyMap<string, Facts>> {
+/** The run facts of those of `sessions` that are there: an archived or a deleted one has none. */
+export async function factsOf(sessions: readonly SessionId[], root: Root): Promise<ReadonlyMap<string, Facts>> {
 	const things = await root.get(Things, {});
 	const found = await things.factsOf(
 		{ rows: sessions as readonly string[] as readonly WorkspaceId[] as WorkspaceId[] },

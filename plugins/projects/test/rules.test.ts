@@ -9,6 +9,7 @@ import {
 	checkDue,
 	due,
 	type Facts,
+	isBusy,
 	newsOf,
 	planOf,
 	secondFrom,
@@ -17,6 +18,7 @@ import {
 	withAway,
 	withBack,
 	withNews,
+	working,
 } from "../rules.ts";
 
 const PACE = { gather: 5, gap: 60, stall: 100, check: 100_000 };
@@ -144,6 +146,26 @@ it("takes in every answer a worker gave since the last, in order, the first whil
 		batched(long, "b", 200, PACE).batch?.text ?? "",
 		/finished "Answer 8\. .*…", then finished "Answer 9\. .*…" · not all of it is here: report with last 2 reads its 2 newest answers whole$/m,
 	);
+});
+
+it("counts every worker at work against the limit once, whoever started its run", () => {
+	const plan = board(
+		worker("handed"),
+		worker("asked", { awaiting: false }),
+		worker("idle", { awaiting: false }),
+		worker("archived", { awaiting: false, away: "archived" }),
+	);
+	const facts = new Map<string, Facts>([
+		["handed", IDLE],
+		// A person wrote to it, and it has two subagents at it.
+		["asked", { ...IDLE, run: "busy", busy: 3 }],
+		["idle", IDLE],
+	]);
+	assert.deepEqual(
+		working(plan, facts).map(({ name }) => name),
+		["handed", "asked"],
+	);
+	assert.deepEqual([isBusy({ run: "idle", busy: 1 }), isBusy(IDLE), isBusy(undefined)], [true, false, false]);
 });
 
 it("keeps the coordinator's own stop quiet, and tells a person's", () => {

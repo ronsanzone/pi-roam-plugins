@@ -100,6 +100,20 @@ function telling(worker: Worker, news: readonly Told[]): Worker {
 	return { ...worker, news: all.slice(over), more: worker.more + over };
 }
 
+/** Whether a session works now, its main agent or a subagent of it, whoever started that. */
+export const isBusy = (facts: Pick<Facts, "run" | "busy"> | undefined): boolean =>
+	facts !== undefined && (facts.run === "busy" || facts.busy > 0);
+
+/**
+ * The workers at work, each once however much runs in its session: those given work they have not come back from, and
+ * those whose session works now by `facts`, also on a run a person started. What the limit counts.
+ */
+export function working(plan: Plan, facts: ReadonlyMap<string, Pick<Facts, "run" | "busy">>): Worker[] {
+	return plan.workers.filter(
+		(worker) => worker.away === null && (worker.awaiting || isBusy(facts.get(worker.session))),
+	);
+}
+
 /**
  * What happened to a worker since `seen`: it gave an answer not taken in yet (`answered`: to be read from its session),
  * its run failed or was stopped (`ended`), and whether it is at work (`working`).

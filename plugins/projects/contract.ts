@@ -63,7 +63,7 @@ export const Worker = obj({
 	/** The tool call that started it: the same call again starts nothing. */
 	call: str(),
 	goal: nullable(str()),
-	/** Given work it has not come back from. */
+	/** At work: given work it has not come back from, or seen at work on a run someone else started in its session. */
 	awaiting: bool(),
 	/** What it says it is doing, in a line. */
 	note: str(),

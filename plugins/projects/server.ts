@@ -38,9 +38,9 @@ import {
 } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
-import { awayRefusal, boardOf, secondFrom } from "./rules.ts";
+import { awayRefusal, boardOf, secondFrom, working } from "./rules.ts";
 import { Coordinators, serveStore } from "./store.ts";
-import { answersOf, BRIEF, deliver, send, serveWatch } from "./watch.ts";
+import { answersOf, BRIEF, deliver, factsOf, send, serveWatch } from "./watch.ts";
 
 const BY = { kind: "plugin", plugin: projectsPlugin.name, name: "Coordinator" } as const;
 
@@ -115,7 +115,16 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 					const aimed = goal === undefined ? undefined : board.goals.find(({ id }) => id === goal);
 					if (goal !== undefined && aimed === undefined)
 						throw invalid("args", `no goal ${goal}: make it with goal first`);
-					if (board.workers.filter((worker) => worker.awaiting).length >= board.limit) {
+					// Counted as the sessions are now: a run a person started in a worker takes a place as any other.
+					const facts = await runtime.value.host.root(
+						(root) =>
+							factsOf(
+								board.workers.map((worker) => worker.session),
+								root,
+							),
+						ctx,
+					);
+					if (working(board, facts).length >= board.limit) {
 						throw invalid(
 							"args",
 							`${board.limit} workers are at work, the limit: start this once news of a finished one comes`,

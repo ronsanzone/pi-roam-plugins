@@ -49,6 +49,8 @@ export const Coordinators = projectsPlugin.local("coordinators", {
 		addWorker: method(obj({ thing: CoordinatorId, worker: Worker })),
 		/** Queues a message for a worker; one with that id queued or sent by the same call is not queued twice. */
 		queue: method(obj({ thing: CoordinatorId, session: SessionId, message: Outgoing, now: int() })),
+		/** Marks a worker as at work that was seen at work on a run nobody here handed it. */
+		atWork: method(obj({ thing: CoordinatorId, session: SessionId, now: int() })),
 		stopping: method(obj({ thing: CoordinatorId, session: SessionId, on: bool() })),
 		sent: method(obj({ thing: CoordinatorId, session: SessionId, id: str() })),
 		/** Takes in what a worker came to: the answers its session has, oldest first, and why its run failed or stopped. */
@@ -171,6 +173,26 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 						),
 						null,
 					],
+					null,
+					ctx,
+				),
+			atWork: ({ thing, session, now }, ctx) =>
+				change(
+					thing,
+					(board) => {
+						const idle = board.workers.some(
+							(each) => each.session === session && !each.awaiting && each.away === null,
+						);
+						if (!idle) return [board, null];
+						return [
+							worker(moved(board, goalOf(board, session), now), session, (each) => ({
+								...each,
+								awaiting: true,
+								startedAt: now,
+							})),
+							null,
+						];
+					},
 					null,
 					ctx,
 				),

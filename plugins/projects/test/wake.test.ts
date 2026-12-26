@@ -694,6 +694,51 @@ it("brings both answers when a worker told something while it worked gave them b
 	assert.equal((await board()).workers[0]?.awaiting, false);
 });
 
+it("counts a worker at work on a run a person started against the limit, and hears of that run", async () => {
+	const first = await model("First is done.", waits("person"), "Answered the person.");
+	const second = ["start", { name: "Second", brief: "2", model: await model("Second is done.") }] as const;
+	const lead = await coordinator(
+		await model(
+			calls(["start", { name: "First", brief: "1", model: first }]),
+			"Handed out.",
+			"Heard the first.",
+			calls(second),
+			"Tried.",
+			calls(second),
+			"Started the second.",
+			"Heard the second.",
+		),
+		1,
+	);
+	try {
+		await say(lead, "Go");
+		await heard(lead, "Heard the first.");
+		const { session } = (await board()).workers[0]!;
+		// The person goes on with the worker themselves: nothing the coordinator handed out.
+		await say(session, "One more thing");
+		await began("person");
+		await say(lead, "Start the second");
+		await heard(lead, "Tried.");
+		assert.ok((await entriesWith(lead, "REFUSED 1 workers are at work, the limit")).length > 0, "refused");
+		assert.equal((await board()).workers.length, 1);
+		// What the coordinator sees says the same as the limit.
+		const [busy] = (await boardWhen(({ workers }) => workers[0]?.awaiting === true)).workers;
+		assert.ok(busy!.startedAt > busy!.last!.at, "at work since the person's message");
+		await go("person");
+		await heard(lead, "Heard the second.");
+		assert.match((await entriesWith(lead, NEWS))[1]!, /- finished · .*First.*Answered the person\./);
+		assert.deepEqual(
+			(await board()).workers.map(({ name, awaiting }) => [name, awaiting]),
+			[
+				["First", false],
+				["Second", false],
+			],
+		);
+	} finally {
+		await go("person");
+	}
+});
+
 it("lets go of a worker a person archived or deleted: its place and its goal are free, and the coordinator hears of it once", async () => {
 	const hangs = async () => await model(waits("never"));
 	const start = async (name: string, goal?: string) =>
