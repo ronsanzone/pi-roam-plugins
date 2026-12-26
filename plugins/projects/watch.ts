@@ -132,8 +132,9 @@ async function lookAt(
 	// Its rules are looked at once per server, and only where the session is there: a deleted one has none to read,
 	// the one made in its place is looked at in the next look, an archived one once a person restored it.
 	if (facts.has(board.coordinator) && !renewed.has(board.coordinator)) {
-		renewed.add(board.coordinator);
+		// Written down once it was done: a read that failed is tried again at the next look.
 		await renewRules(board.coordinator, root);
+		renewed.add(board.coordinator);
 	}
 	const lookAtWorker = async (worker: Plan["workers"][number], from: SessionId) => {
 		const now = facts.get(worker.session);
