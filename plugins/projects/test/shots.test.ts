@@ -349,6 +349,14 @@ describe("the coordinator's page in a browser", () => {
 					2,
 					question,
 				);
+			// At rest since it asked, and no finished worker for that.
+			assert.equal(
+				await b.evaluate(
+					`document.querySelector('${ASKING} button[aria-label="Pick the accent colour, asks you"]') !== null`,
+				),
+				true,
+				"the asking worker's name",
+			);
 			// Its session can't be read: nothing to press.
 			assert.equal(
 				await b.evaluate(`document.querySelector('${OVERVIEW} [data-worker="archived"] button') === null`),
