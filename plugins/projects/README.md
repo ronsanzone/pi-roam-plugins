@@ -75,6 +75,9 @@ flowchart LR
 - The server can't see a question a worker asks you itself: the Overview shows it at once, but the coordinator learns of
   it from the worker's own words, or at the check on quiet work.
 - The notice to your phone is a rule the coordinator follows, not something the server sends.
+- A coordinator session made anew after you deleted its own has the rules as shipped: your edits went with the old one.
+  A message to a worker that was sent just before a crash can arrive twice if the coordinator session was deleted in
+  between.
 - Only what you type into a worker is told as an answer to you; your answer to a worker's question card is not.
 - Worktrees are the coordinator's judgement, by its rules: the server makes none and checks none.
 - A person's Stop in the instant a batch is queued can drop that batch from the chat; the Overview still has the news.

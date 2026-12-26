@@ -5,7 +5,7 @@
 ### Added
 
 - A question a worker asks you itself shows under **Needs you** in the Overview, where you can answer it, and counts in
-  the line under the message box. The coordinator is told that the worker waits for you.
+  the line under the message box.
 - Asked how things stand, the coordinator begins with whether anything needs you. Woken by reports with nothing for you
   yet, it answers "✓". Coordinators that still have the rules as shipped get the new ones; rules you edited stay yours.
 - With Reach on, the coordinator sends one notice to your phone when something needs you and you didn't just write to
@@ -16,13 +16,15 @@
 ### Fixed
 
 - A worker whose session you archive or delete no longer counts as at work: it frees its place under the limit and no
-  longer keeps its goal open. The coordinator is told once, and the Overview shows it as archived or deleted. An archived
-  worker gets what was waiting for it when you restore it.
+  longer keeps its goal open. The Overview shows it as archived or deleted. The coordinator is told once if the worker was
+  at work, had a message waiting or had news it hadn't heard; a finished one goes without a word. An archived worker gets
+  what was waiting for it when you restore it.
 - Every answer of a worker reaches the coordinator, in order. Before, a worker told something while it worked lost its
   first answer. `report` reads several of the newest answers with `last`.
-- A worker that is at work because you wrote to it counts against the limit.
-- A coordinator session you delete is made anew, with the rules and the model of the first; it takes over the goals,
-  the workers and the news that waited. An archived one is left for you to restore.
+- A worker that is at work because you wrote to it counts against the limit, and gives its place back when it rests.
+- A coordinator session you delete is made anew, with the rules as shipped and the model of the first, or the project's
+  if that one is no longer offered. It takes over the goals, the workers and the news that waited, and asks again what
+  you had not answered. Rules you had edited go with the deleted session. An archived one is left for you to restore.
 - A worker whose first run fails at once shows under Needs you, not under Done.
 
 ### Changed
