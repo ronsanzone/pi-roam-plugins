@@ -445,6 +445,7 @@ it("has the coordinator check on work gone quiet: a goal's, a worker's on none, 
 	const woken = batched(hung, "b", 1_100, pace);
 	const text = woken.batch?.text ?? "";
 	assert.match(text, /Check on work that has gone quiet/);
+	assert.match(text, /Getting on: end your turn; your whole answer is "✓"\./);
 	assert.match(text, /- themes .*"a" \(a\) is at work, last said it does "Mapping"/);
 	assert.match(text, /- b · "b" · nothing heard/);
 	assert.doesNotMatch(text, /asked|Nothing moves/);

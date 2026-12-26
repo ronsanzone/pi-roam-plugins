@@ -519,7 +519,7 @@ function wakeText(told: readonly string[], { more, stalled: still }: Wake, plan:
 			: [
 					"Check on work that has gone quiet.",
 					...busy.map(({ line }) => line),
-					"Look at what it was to change; report has only what it finished. Getting on: end your turn, saying nothing to the person. Hanging, or waiting for an answer in the Inbox: tell the person what it needs, or stop it and start again.",
+					'Look at what it was to change; report has only what it finished. Getting on: end your turn; your whole answer is "✓". Hanging, or waiting for an answer in the Inbox: tell the person what it needs, or stop it and start again.',
 				]),
 	];
 	return (quiet.length === 0 ? news : [...news, ...reminder]).join("\n");
