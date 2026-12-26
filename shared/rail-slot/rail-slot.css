@@ -1,0 +1,17 @@
+[data-ronsanzone-rail-dock] {
+	display: flex;
+	flex-direction: column;
+	flex: none;
+	min-inline-size: 0;
+}
+
+[data-ronsanzone-rail-dock]:empty,
+[data-ronsanzone-rail-slot]:empty {
+	display: none;
+}
+
+[data-ronsanzone-rail-slot] {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+}

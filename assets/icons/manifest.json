@@ -103,6 +103,34 @@
       "darkAssetPath": "assets/icons/dark/homescreen.svg"
     },
     {
+      "slug": "usage",
+      "title": "Usage",
+      "pluginName": "ronsanzone.usage",
+      "issueNumber": null,
+      "tier": "tier2",
+      "tierLabel": "OBS",
+      "roamManifestIcon": "monitoring",
+      "subtitle": "Tokens & Cost Burn",
+      "summary": "Per-provider token accounting, cache-hit efficiency, budget burn charts, and workspace cost rollups.",
+      "assetPath": "assets/icons/usage.svg",
+      "lightAssetPath": "assets/icons/light/usage.svg",
+      "darkAssetPath": "assets/icons/dark/usage.svg"
+    },
+    {
+      "slug": "subscriptions",
+      "title": "Subscriptions",
+      "pluginName": "ronsanzone.subscriptions",
+      "issueNumber": null,
+      "tier": "tier2",
+      "tierLabel": "OBS",
+      "roamManifestIcon": "dock_to_right",
+      "subtitle": "Subscription & Credit Meters",
+      "summary": "Provider subscription windows, pace markers, reset forecasts, and multi-account credit balances.",
+      "assetPath": "assets/icons/subscriptions.svg",
+      "lightAssetPath": "assets/icons/light/subscriptions.svg",
+      "darkAssetPath": "assets/icons/dark/subscriptions.svg"
+    },
+    {
       "slug": "tldraw",
       "title": "tldraw boards",
       "pluginName": "ronsanzone.tldraw",

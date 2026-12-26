@@ -50,6 +50,16 @@
         "@earendil-works/pi-roam": "^1.11.0",
       },
     },
+    "plugins/subscriptions": {
+      "name": "@ronsanzone/pi-roam-plugin-subscriptions",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@earendil-works/pi-roam": "^1.11.0",
+      },
+      "peerDependencies": {
+        "@earendil-works/pi-roam": "^1.11.0",
+      },
+    },
     "plugins/themes": {
       "name": "@ronsanzone/pi-roam-plugin-themes",
       "version": "0.3.0",
@@ -62,6 +72,16 @@
     },
     "plugins/tldraw": {
       "name": "@ronsanzone/pi-roam-plugin-tldraw",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@earendil-works/pi-roam": "^1.11.0",
+      },
+      "peerDependencies": {
+        "@earendil-works/pi-roam": "^1.11.0",
+      },
+    },
+    "plugins/usage": {
+      "name": "@ronsanzone/pi-roam-plugin-usage",
       "version": "0.1.0",
       "devDependencies": {
         "@earendil-works/pi-roam": "^1.11.0",
@@ -334,9 +354,13 @@
 
     "@ronsanzone/pi-roam-plugin-reach": ["@ronsanzone/pi-roam-plugin-reach@workspace:plugins/reach"],
 
+    "@ronsanzone/pi-roam-plugin-subscriptions": ["@ronsanzone/pi-roam-plugin-subscriptions@workspace:plugins/subscriptions"],
+
     "@ronsanzone/pi-roam-plugin-themes": ["@ronsanzone/pi-roam-plugin-themes@workspace:plugins/themes"],
 
     "@ronsanzone/pi-roam-plugin-tldraw": ["@ronsanzone/pi-roam-plugin-tldraw@workspace:plugins/tldraw"],
+
+    "@ronsanzone/pi-roam-plugin-usage": ["@ronsanzone/pi-roam-plugin-usage@workspace:plugins/usage"],
 
     "@ronsanzone/pi-roam-plugin-wake": ["@ronsanzone/pi-roam-plugin-wake@workspace:plugins/wake"],
 
