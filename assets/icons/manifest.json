@@ -61,6 +61,20 @@
       "darkAssetPath": "assets/icons/dark/projects.svg"
     },
     {
+      "slug": "bots",
+      "title": "Bots",
+      "pluginName": "ronsanzone.bots",
+      "issueNumber": null,
+      "tier": "tier1",
+      "tierLabel": "CORE",
+      "roamManifestIcon": "smart_toy",
+      "subtitle": "A Face in the Sidebar",
+      "summary": "Shows a project as a bot: a face with a mood, a bubble of what it is doing, and its chats behind it.",
+      "assetPath": "assets/icons/bots.svg",
+      "lightAssetPath": "assets/icons/light/bots.svg",
+      "darkAssetPath": "assets/icons/dark/bots.svg"
+    },
+    {
       "slug": "wake",
       "title": "Wake",
       "pluginName": "ronsanzone.wake",

@@ -3,6 +3,46 @@
   "source": "git:github.com/ronsanzone/pi-roam-plugins",
   "plugins": [
     {
+      "slug": "bots",
+      "pluginName": "ronsanzone.bots",
+      "packageName": "@ronsanzone/pi-roam-plugin-bots",
+      "title": "Bots",
+      "version": "0.1.0",
+      "description": "A project becomes a bot in the sidebar: a face with a mood, a bubble that says what it is doing, and its chats folded behind it.",
+      "icon": "smart_toy",
+      "iconSvg": "plugins/bots/icon.svg",
+      "default": "off",
+      "path": "plugins/bots",
+      "facets": [
+        "server",
+        "web"
+      ],
+      "requires": [
+        "pi.chrome",
+        "pi.coding",
+        "pi.sessions",
+        "pi.transcript"
+      ],
+      "tags": [
+        "agents",
+        "bots",
+        "mobile",
+        "sidebar"
+      ],
+      "compatibleVersions": "^1.11.0",
+      "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/bots/",
+      "install": {
+        "source": "git:github.com/ronsanzone/pi-roam-plugins",
+        "enable": "pi-roam plugin on ronsanzone.bots"
+      },
+      "updatedAt": "2026-12-26",
+      "owner": {
+        "login": "ronsanzone",
+        "url": "https://github.com/ronsanzone"
+      },
+      "contributors": []
+    },
+    {
       "slug": "homescreen",
       "pluginName": "ronsanzone.homescreen",
       "packageName": "@ronsanzone/pi-roam-plugin-homescreen",

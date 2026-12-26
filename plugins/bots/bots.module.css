@@ -1,0 +1,400 @@
+/* Bots in the sidebar and the title bar, on the coding rail's own grid (its `--rail-row-start`, `--rail-row-end` and
+ * `--rail-depth`). Elanor's tokens only. */
+
+.label {
+	display: flex;
+	align-items: center;
+	min-block-size: var(--semantic-dimension-size-medium);
+	padding-inline: var(--rail-row-start) var(--rail-row-end);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	font-weight: var(--semantic-font-weight-ui-selected);
+}
+
+/* No second gap: the tree below starts as close to its label as the others do. */
+.label[data-bots-chats] {
+	margin-block-end: calc(-1 * var(--semantic-dimension-space-gap-small));
+}
+
+/* The rail's own tree right after the Chats label keeps its chats alone: its places show as Bots and Projects. */
+section[data-coding-section="ronsanzone.bots.chats"] ~ section[data-coding-section="pi.coding.places"]
+	> [data-coding-places]
+	> [data-coding-level]
+	> ul
+	> [data-coding-item-of="place"] {
+	display: none;
+}
+
+/* The face */
+
+.face {
+	display: block;
+	flex: none;
+	overflow: visible;
+	--bot-tint: var(--semantic-color-background-fill-primary);
+}
+
+.face[data-tint="1"] {
+	--bot-tint: var(--semantic-color-icon-information);
+}
+
+.face[data-tint="2"] {
+	--bot-tint: var(--semantic-color-icon-warning);
+}
+
+.face[data-tint="3"] {
+	--bot-tint: var(--semantic-color-icon-positive);
+}
+
+.face[data-bot-face="failed"] {
+	--bot-tint: var(--semantic-color-icon-negative);
+}
+
+.lit {
+	fill: var(--bot-tint);
+}
+
+.dot {
+	fill: var(--bot-tint);
+	opacity: 0.32;
+}
+
+.face[data-bot-face="asleep"] .dot {
+	opacity: 0.18;
+}
+
+/* At work the unlit dots run in the colours of Pi's working mark. */
+.face[data-bot-face="working"] .dot {
+	fill: #7fa9c9;
+	opacity: 1;
+	animation: run 1.5s infinite;
+}
+
+.face[data-bot-face="working"] .dot[data-hue="1"] {
+	fill: #d9a640;
+}
+
+.face[data-bot-face="working"] .dot[data-hue="2"] {
+	fill: #d8735f;
+}
+
+@keyframes run {
+	0%,
+	100% {
+		opacity: 0.25;
+	}
+
+	40% {
+		opacity: 1;
+	}
+}
+
+/* A bot's row: face, name over status, its mark, ⋯ and the fold. */
+
+.bot {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: 48px;
+	padding-inline: calc(var(--rail-row-start) - 6px) var(--rail-row-end);
+	border-radius: var(--semantic-dimension-radius-small);
+}
+
+.bot[data-selected] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+
+.name {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-inline-size: 0;
+	padding-inline-start: 4px;
+	color: var(--semantic-color-text-primary);
+	text-decoration: none;
+	outline: none;
+}
+
+/* The whole row opens the bot's chat, under its own buttons. */
+.name::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+}
+
+.bot:has(> .name:focus-visible) {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+}
+
+.bot > button {
+	position: relative;
+	z-index: 1;
+	flex: none;
+}
+
+.title,
+.status {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.title {
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: var(--semantic-font-weight-ui-selected);
+}
+
+.status {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.fold {
+	display: inline-flex;
+	align-items: center;
+	inline-size: auto;
+}
+
+.count {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+}
+
+.chevron {
+	display: inline-flex;
+	transition: rotate var(--semantic-transition-movement-disclosure);
+}
+
+.chevron > svg {
+	inline-size: 16px;
+	block-size: 16px;
+}
+
+.fold[aria-expanded="false"] .chevron {
+	rotate: -90deg;
+}
+
+.mark {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+}
+
+/* The bubble: one step tighter than a row's text, its tail under the face. As tall as its line; once a
+ * bot at work has said a longer one it keeps that height, so the list below stays put. */
+
+.bubble {
+	position: relative;
+	display: flex;
+	align-items: center;
+	box-sizing: border-box;
+	margin: 3px var(--rail-row-end) 4px calc(var(--rail-row-start) - 6px);
+	padding: 3px 10px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: 8px;
+	background: var(--semantic-color-background-canvas);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-tertiary);
+	font-weight: 400;
+	line-height: 16px;
+	text-decoration: none;
+}
+
+.bubble[data-tall] {
+	min-block-size: 40px;
+}
+
+.bubble::before {
+	content: "";
+	position: absolute;
+	inset-block-start: -5px;
+	inset-inline-start: 11px;
+	inline-size: 8px;
+	block-size: 8px;
+	border: inherit;
+	border-inline-end: 0;
+	border-block-end: 0;
+	background: inherit;
+	rotate: 45deg;
+}
+
+.bubble:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+}
+
+.line {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	overflow-wrap: anywhere;
+	animation: say 0.25s ease-out;
+}
+
+@keyframes say {
+	from {
+		opacity: 0;
+		translate: 0 3px;
+	}
+}
+
+@media (hover: hover) {
+	.bot:not([data-selected]):hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
+
+	.bubble:hover {
+		border-color: var(--semantic-color-border-primary);
+	}
+}
+
+/* ⋯ shows as the rail's own does: on a hover or the keyboard's focus on a desktop; on a phone, where the row is
+ * narrow, while its chats are open. */
+@media (hover: hover) and (width >= 48rem) {
+	.more {
+		margin-inline: -28px -6px;
+		opacity: 0;
+	}
+
+	.mark:empty + .more {
+		margin-inline-start: -32px;
+	}
+
+	.bot:is(:hover, :has(:focus-visible)) .more,
+	.more[data-popup-open] {
+		opacity: 1;
+	}
+
+	.bot:is(:hover, :has(:focus-visible), :has([data-popup-open])) .mark {
+		opacity: 0;
+	}
+}
+
+@media (width < 48rem) {
+	.bot {
+		min-block-size: 56px;
+	}
+
+	.label {
+		font: var(--semantic-typography-ui-secondary);
+		font-weight: var(--semantic-font-weight-ui-selected);
+	}
+
+	.title {
+		font: var(--semantic-typography-ui-primary);
+		font-weight: var(--semantic-font-weight-ui-selected);
+	}
+
+	.bot > button {
+		min-inline-size: 40px;
+		min-block-size: 44px;
+	}
+
+	.more:not([data-open]) {
+		display: none;
+	}
+
+	.bubble {
+		font: var(--semantic-typography-ui-secondary);
+		font-weight: 400;
+		line-height: 18px;
+	}
+
+	.bubble[data-tall] {
+		min-block-size: 44px;
+	}
+}
+
+/* A bot's chats start under its name. */
+.chats {
+	--rail-depth: 1;
+}
+
+.moreChats {
+	min-block-size: var(--semantic-dimension-size-medium);
+	inline-size: 100%;
+	padding-inline: calc(var(--rail-row-start) + var(--rail-step)) var(--rail-row-end);
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	text-align: start;
+	cursor: pointer;
+}
+
+@media (hover: hover) {
+	.moreChats:hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
+}
+
+.moreChats:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+}
+
+/* The title bar */
+
+.barTitle {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+}
+
+.barName {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.bar {
+	position: relative;
+	display: inline-flex;
+}
+
+.barFace {
+	position: relative;
+	display: grid;
+	place-items: center;
+	inline-size: 40px;
+	block-size: 40px;
+	border-radius: var(--semantic-dimension-radius-small);
+	outline-offset: -2px;
+}
+
+.barMark {
+	position: absolute;
+	inset-block-start: 2px;
+	inset-inline-end: 2px;
+	display: inline-flex;
+}
+
+.bubble[data-peek] {
+	position: absolute;
+	z-index: 1;
+	inset-block-start: calc(100% + 2px);
+	inset-inline-end: 0;
+	inline-size: max-content;
+	max-inline-size: 260px;
+	margin: 0;
+	box-shadow: 0 4px 14px rgb(0 0 0 / 0.14);
+}
+
+.bubble[data-peek]::before {
+	inset-inline: auto 15px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.face[data-bot-face="working"] .dot,
+	.line {
+		animation: none;
+	}
+
+	.chevron {
+		transition: none;
+	}
+}
