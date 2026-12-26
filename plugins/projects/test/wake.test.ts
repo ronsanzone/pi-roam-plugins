@@ -615,6 +615,113 @@ it("takes over a coordinator of version 0.1.0 with its workers, and gives it tod
 	assert.ok((await entriesWith(lead, "you keep choosing the next move")).length > 0, "today's rules");
 });
 
+it("lets go of a worker a person archived or deleted: its place and its goal are free, and the coordinator hears of it once", async () => {
+	const hangs = async () => await model(waits("never"));
+	const start = async (name: string, goal?: string) =>
+		["start", { name, brief: name, ...(goal === undefined ? {} : { goal }), model: await hangs() }] as const;
+	/** Tries what a coordinator would with the worker named `name`, and what it can do without it. */
+	const without = (name: string, ...then: readonly (readonly [string, JsonValue])[]) =>
+		callAnswer("codemode", {
+			code: `const T = "ronsanzone__projects__coordinator__"; const { workers } = await tools[T + "list"]({}); const { session } = workers.find((each) => each.name === ${JSON.stringify(name)}); const out = [workers.map((each) => [each.name, each.working, each.away].join(":")).join()]; for (const [tool, args] of [["tell", { session, message: "Go on." }], ["report", { session }], ["stop", { session }], ...${JSON.stringify(then)}]) { try { out.push(await tools[T + tool](args)); } catch (e) { out.push("REFUSED " + tool + ": " + e.message); } } return JSON.stringify(out);`,
+		});
+	const lead = await coordinator(
+		await model(
+			calls(
+				["goal", { id: "login", title: "Login works", done: "Its test passes" }],
+				await start("Shelved", "login"),
+				await start("Binned", "login"),
+				await start("Refused"),
+			),
+			"Handed out.",
+			without("Shelved", await start("Third")),
+			"Went on without it.",
+			without("Binned", ["goal", { id: "login", state: "done", result: "It works" }], await start("Fourth")),
+			"Closed it.",
+			"Woken once too often.",
+		),
+		2,
+	);
+	try {
+		await say(lead, "Go");
+		await heard(lead, "Handed out.");
+		assert.ok((await entriesWith(lead, "2 workers are at work, the limit")).length > 0, "the limit holds");
+		const [shelved, binned] = (await board()).workers;
+		await archive(shelved!.session, true);
+		// No longer at work, though its run never ended.
+		await boardWhen(({ workers }) => workers[0]?.awaiting === false);
+		await heard(lead, "Went on without it.");
+		await remove(binned!.session);
+		await boardWhen(({ workers }) => workers[1]?.awaiting === false);
+		await heard(lead, "Closed it.");
+		await batches(lead, 2);
+		const [first, second] = await entriesWith(lead, NEWS);
+		assert.match(first!, /- archived by a person · .*Shelved/);
+		assert.match(second!, /- deleted by a person · .*Binned/);
+		for (const why of [
+			"REFUSED tell: Shelved is archived",
+			"REFUSED report: Shelved is archived",
+			"REFUSED stop: Shelved is archived",
+			"REFUSED tell: Binned was deleted",
+			"Shelved:false:archived,Binned:false:deleted",
+			`(${shelved!.session}) · goal login · archived`,
+		])
+			assert.ok((await entriesWith(lead, why)).length > 0, why);
+		const now = await board();
+		assert.deepEqual(
+			now.workers.map(({ name, awaiting, away }) => [name, awaiting, away]),
+			[
+				["Shelved", false, "archived"],
+				["Binned", false, "deleted"],
+				["Third", true, null],
+				["Fourth", true, null],
+			],
+		);
+		assert.equal(now.goals[0]?.state, "done");
+		assert.equal((await entriesWith(lead, "Woken once too often.")).length, 0);
+	} finally {
+		await go("never");
+	}
+});
+
+it("keeps what waits for an archived worker, and takes it back as a worker when a person restores it", async () => {
+	const worker = await model("Shelved is done.", "Read it.", "Hello to you.");
+	const lead = await coordinator(
+		await model(
+			calls(["start", { name: "Shelved", brief: "Go.", model: worker }]),
+			"Handed out.",
+			"Heard it.",
+			"Heard it is archived.",
+			"Heard it read that.",
+			"Heard what it told the person.",
+		),
+	);
+	await say(lead, "Go");
+	await heard(lead, "Heard it.");
+	const { session } = (await board()).workers[0]!;
+	await archive(session, true);
+	// A message that was on its way when the person archived it.
+	const message = { id: "tell:late", text: "LEFT-QUEUED" };
+	await server(async (ctx) =>
+		(await ctx.get(Coordinators, {})).queue({ thing, session, message, now: Date.now() }, ctx),
+	);
+	await heard(lead, "Heard it is archived.");
+	const [shelved] = (await board()).workers;
+	assert.deepEqual(
+		[shelved?.away, shelved?.awaiting, shelved?.outgoing, shelved?.last?.said],
+		["archived", false, [message], "Shelved is done."],
+	);
+	await archive(session, false);
+	await heard(lead, "Heard it read that.");
+	assert.equal((await entriesWith(session, "LEFT-QUEUED")).length, 1);
+	// A run a person starts in it is heard of as any worker's.
+	await say(session, "Hello");
+	await heard(lead, "Heard what it told the person.");
+	await batches(lead, 4);
+	assert.match((await entriesWith(lead, NEWS))[1]!, /- archived by a person · .*Shelved.*1 message of yours waits/);
+	const [back] = (await board()).workers;
+	assert.deepEqual([back?.away, back?.awaiting, back?.outgoing, back?.news], [null, false, [], []]);
+});
+
 it("takes over a plan of version 0.3.1: a worker at work, two not heard of yet, and a message still to send", async () => {
 	await serveEarlier("0.3.1");
 	const start = (name: string, choice: ModelChoice) => ["start", { name, brief: name, model: choice }] as const;
@@ -651,20 +758,40 @@ it("takes over a plan of version 0.3.1: a worker at work, two not heard of yet, 
 		await upgrade();
 		await pause(1_000);
 		const after = await board();
+		const said = ({ kind, said: words }: Board["workers"][number]["news"][number]) => [kind, words];
 		assert.deepEqual(
-			after.workers.map(({ name, awaiting, news, more, outgoing }) => ({ name, awaiting, news, more, outgoing })),
+			after.workers.map(({ name, awaiting, news, outgoing, away }) => [
+				name,
+				awaiting,
+				news.map(said),
+				outgoing,
+				away,
+			]),
 			[
-				{ name: "Builder", awaiting: true, news: [], more: 0, outgoing: [] },
-				{ name: "Quick", awaiting: false, news: [before.workers[1]!.last], more: 0, outgoing: [] },
-				{ name: "Shelved", awaiting: true, news: [before.workers[2]!.last], more: 0, outgoing: [message] },
+				["Builder", true, [], [], null],
+				["Quick", false, [["finished", "Quick is done."]], [], null],
+				// At work for good in 0.3.1; today's look finds it archived, and keeps what waits for it.
+				[
+					"Shelved",
+					false,
+					[
+						["finished", "Shelved is done."],
+						["archived", ""],
+					],
+					[message],
+					"archived",
+				],
 			],
 		);
 		assert.deepEqual([after.coordinator, after.limit, after.batch], [lead, before.limit, null]);
 		await say(lead, "Go on");
 		await heard(lead, "Heard two.");
 		const [news] = await entriesWith(lead, NEWS);
-		assert.match(news!, /Quick is done\./);
-		assert.match(news!, /Shelved is done\./);
+		assert.match(news!, /- finished · .*Quick is done\./);
+		assert.match(
+			news!,
+			/- archived by a person · .*2 since you last heard, oldest first: finished .*Shelved is done\./,
+		);
 		await go("go");
 		await heard(lead, "Heard the builder.");
 		await archive(shelved!.session, false);
@@ -675,6 +802,15 @@ it("takes over a plan of version 0.3.1: a worker at work, two not heard of yet, 
 		await go("never");
 	}
 });
+
+/** Deletes worker `session` as a person does. */
+const remove = (session: SessionId) =>
+	asOwner(async (ctx) => {
+		await withTicks(await ctx.get(Workspace, { workspace: home }), "move")!.removeWorkspace(
+			{ workspace: session as string as WorkspaceId },
+			ctx,
+		);
+	});
 
 /** Archives worker `session` as a person does, or restores it. */
 const archive = (session: SessionId, archived: boolean) =>

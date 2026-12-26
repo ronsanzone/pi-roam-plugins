@@ -177,7 +177,8 @@ export default defineFacet((_host, self) => {
 			defineTool({
 				name: "list",
 				description:
-					"Lists your goals and workers whole: each worker's goal, whether it is at work, its note and last news.",
+					"Lists your goals and workers whole: each worker's goal, whether it is at work, its note and last news, and " +
+					"`away` when a person archived or deleted its session (nothing reaches it then).",
 				parameters: obj({}),
 				structuredOutputSchema: obj({
 					limit: int(),
@@ -190,6 +191,7 @@ export default defineFacet((_host, self) => {
 							working: bool(),
 							note: str(),
 							last: nullable(News),
+							away: nullable(oneOf("archived", "deleted")),
 						}),
 					),
 				}),
@@ -202,13 +204,14 @@ export default defineFacet((_host, self) => {
 					return answered({
 						limit: plan.limit,
 						goals: plan.goals,
-						workers: plan.workers.map(({ session, name, goal, awaiting, note, last }) => ({
+						workers: plan.workers.map(({ session, name, goal, awaiting, note, last, away }) => ({
 							session,
 							name,
 							goal,
 							working: awaiting,
 							note,
 							last,
+							away,
 						})),
 					});
 				},

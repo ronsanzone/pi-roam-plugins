@@ -38,7 +38,7 @@ import {
 } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
-import { boardOf, secondFrom } from "./rules.ts";
+import { awayRefusal, boardOf, secondFrom } from "./rules.ts";
 import { Coordinators, serveStore } from "./store.ts";
 import { BRIEF, deliver, send, serveWatch } from "./watch.ts";
 
@@ -73,6 +73,9 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 				const found = await coordinating(ctx);
 				const worker = found.board.workers.find((each) => each.session === session);
 				if (worker === undefined) throw invalid("args", `no worker of yours is session ${session}: see list`);
+				// Archived or deleted by a person: nothing reaches its session.
+				const away = awayRefusal(worker);
+				if (away !== undefined) throw invalid("args", away);
 				return { ...found, worker };
 			};
 			/** Sends `text` to the coordinator as the person who pressed, drawn as `pressed`. */
@@ -153,6 +156,7 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 								stopping: false,
 								seen: { answered: 0, ended: 0 },
 								outgoing: [message],
+								away: null,
 							},
 						},
 						ctx,

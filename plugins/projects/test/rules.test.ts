@@ -3,6 +3,7 @@ import { it } from "node:test";
 import { ownWords, workerBrief } from "../brief.ts";
 import { EMPTY, type Goal, type Plan, type Session, type Worker } from "../contract.ts";
 import {
+	awayRefusal,
 	batched,
 	boardOf,
 	checkDue,
@@ -13,6 +14,8 @@ import {
 	secondFrom,
 	stalled,
 	stateText,
+	withAway,
+	withBack,
 	withNews,
 } from "../rules.ts";
 
@@ -29,6 +32,7 @@ const worker = (name: string, more: Partial<Worker> = {}): Worker => ({
 	last: null,
 	news: [],
 	more: 0,
+	away: null,
 	stopping: false,
 	seen: { answered: 0, ended: 0 },
 	outgoing: [],
@@ -134,6 +138,81 @@ it("tells all a worker came to since the last batch in one line, each with its s
 		batched(often, "b", 200, PACE).batch?.text ?? "",
 		/5 since you last heard, oldest first: 2 earlier, then finished "Answer 3\."/,
 	);
+});
+
+it("lets a worker go whose session a person archived or deleted, tells of it once, and takes a restored one back", () => {
+	const queued = [{ id: "tell:1", text: "And the logout?" }];
+	const plan = {
+		...board(worker("a", { goal: "themes", note: "Mapping", outgoing: queued }), worker("b", { goal: "themes" })),
+		goals: [goal("themes", { nudged: true })],
+	};
+	const archived = withAway(plan, "a", "archived", 100);
+	const [a] = archived.workers;
+	assert.deepEqual([a?.away, a?.awaiting, a?.note, a?.outgoing], ["archived", false, "", queued], "what waits stays");
+	assert.deepEqual([a?.news, archived.newsAt], [[{ kind: "archived", at: 100, said: "" }], 100]);
+	assert.equal(archived.goals[0]?.nudged, false, "something moved on its goal");
+	assert.equal(withAway(archived, "a", "archived", 200), archived, "the same again is no news");
+	assert.equal(due({ ...archived, batchedAt: 90 }, REST, 110, PACE), true, "it does not wait for the gap");
+
+	const told = batched(archived, "b", 200, PACE);
+	assert.match(
+		told.batch?.text ?? "",
+		/^- archived by a person · "a" \(a\): its session is in the archive\. .*until a person restores it \(1 message of yours waits for it\)\. Start another worker for what is left, or ask the person\. · goal themes/m,
+	);
+	assert.deepEqual(
+		told.batch?.wake.items.map(({ kind, said }) => [kind, said]),
+		[["stopped", "Archived by a person."]],
+		"as the transcript draws it",
+	);
+	assert.equal(batched({ ...told, batch: null }, "c", 300, PACE).batch, null, "once");
+	assert.match(
+		awayRefusal(told.workers[0] as Worker) ?? "",
+		/^a is archived: .* until a person restores it\. Start another worker/,
+	);
+	const state = stateText(told);
+	assert.match(state, /Working \(1 of 4\):\n- "b" \(b\)/);
+	assert.match(
+		state,
+		/Idle, each still has its whole conversation; tell goes on with it: none\nArchived or deleted by a person/,
+	);
+	assert.match(state, /- "a" \(a\) · goal themes · archived · last reported ""/);
+
+	const deleted = withAway(archived, "a", "deleted", 300);
+	assert.deepEqual(
+		[deleted.workers[0]?.away, deleted.workers[0]?.outgoing, deleted.workers[0]?.news.map(({ kind }) => kind)],
+		["deleted", [], ["deleted"]],
+		"deleted from the archive: it never reads what waited, and only that is told",
+	);
+	assert.match(
+		batched(deleted, "b", 400, PACE).batch?.text ?? "",
+		/^- deleted by a person · "a" \(a\): its session is gone for good/m,
+	);
+	assert.match(awayRefusal(deleted.workers[0] as Worker) ?? "", /^a was deleted: /);
+
+	const back = withBack(archived, "a", 500);
+	assert.deepEqual(
+		[
+			back.workers[0]?.away,
+			back.workers[0]?.awaiting,
+			back.workers[0]?.startedAt,
+			back.workers[0]?.news,
+			back.newsAt,
+		],
+		[null, true, 500, [], null],
+		"at work on what waited for it; that it was away is no news any more",
+	);
+	assert.equal(withBack(told, "a", 500).workers[0]?.awaiting, true);
+	assert.equal(withBack(withAway(board(worker("a")), "a", "archived", 100), "a", 500).workers[0]?.awaiting, false);
+	assert.equal(withBack(plan, "a", 500), plan);
+	assert.equal(awayRefusal(plan.workers[0] as Worker), undefined);
+
+	const answered = withNews(board(worker("a")), "a", { ...IDLE, answeredAt: 9 }, "Done.", 100);
+	const both = batched(withAway(answered, "a", "archived", 110), "b", 200, PACE);
+	assert.match(
+		both.batch?.text ?? "",
+		/^- archived by a person · "a" \(a\): 2 since you last heard, oldest first: finished "Done\.", then archived by a person: its session is in the archive\./m,
+	);
+	assert.equal(both.batch?.wake.items[0]?.said, "Done. → Archived by a person.");
 });
 
 it("says a worker's goal and the saved next step with its news", () => {

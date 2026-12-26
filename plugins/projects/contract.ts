@@ -7,6 +7,7 @@ import {
 	int,
 	nullable,
 	obj,
+	oneOf,
 	type SessionId as Session,
 	SessionId,
 	type Static,
@@ -43,6 +44,18 @@ export {
 };
 export type { Session };
 
+/**
+ * Something the coordinator is to hear of a worker: what it came to, or that a person archived or deleted its session
+ * (`said` is empty then).
+ */
+export const Told = obj({
+	kind: oneOf("finished", "failed", "stopped", "archived", "deleted"),
+	at: int({ min: 0 }),
+	/** The start of its answer, or why its run failed. */
+	said: str(),
+});
+export type Told = Static<typeof Told>;
+
 export const Worker = obj({
 	session: SessionId,
 	name: str(),
@@ -57,14 +70,20 @@ export const Worker = obj({
 	/** What it last came to. */
 	last: nullable(News),
 	/** What the coordinator is still to hear of it, oldest first: in no batch yet. The newest few; see `more`. */
-	news: arr(News),
+	news: arr(Told),
 	/** How many older than `news` were let go, to keep the board small. */
 	more: int(),
 	/** The newest answer and the newest failure or stop already taken in. */
 	seen: obj({ answered: int(), ended: int() }),
 	/** The coordinator stopped it: its stop is no news. */
 	stopping: bool(),
+	/** What waits to be sent to it. An archived one keeps it, for when a person restores it. */
 	outgoing: arr(Outgoing),
+	/**
+	 * A person archived its session, or deleted it: it is not at work, nothing reaches it, and only a person brings an
+	 * archived one back.
+	 */
+	away: nullable(oneOf("archived", "deleted")),
 });
 export type Worker = Static<typeof Worker>;
 
@@ -105,7 +124,10 @@ export const EMPTY: Plan = {
 	batchedAt: 0,
 };
 
-/** Version 3: a worker's news is a list, so that none takes another's place before the coordinator heard it. */
+/**
+ * Version 3: a worker's news is a list, so that none takes another's place before the coordinator heard it, and a
+ * worker whose session a person archived or deleted is `away`.
+ */
 export const CoordinatorKind = CoordinatorKindV2.evolve((e) => e.state("plan", Plan));
 
 export type CoordinatorId = IdOf<typeof CoordinatorKind>;

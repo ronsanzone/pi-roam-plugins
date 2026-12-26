@@ -111,11 +111,27 @@ async function lookOnce(root: Root, renewed: Set<SessionId>): Promise<void> {
 async function lookAt(thing: CoordinatorId, board: Plan, root: Root): Promise<void> {
 	if (board.coordinator === null) return;
 	const store = await root.get(Coordinators, {});
-	const facts = await factsOf([board.coordinator, ...board.workers.map(({ session }) => session)], root);
+	const sessions = [board.coordinator, ...board.workers.map(({ session }) => session)];
+	const facts = await factsOf(sessions, root);
+	// One known to be deleted stays so: not asked after again.
+	const deleted = new Set<string>(
+		board.workers.filter(({ away }) => away === "deleted").map(({ session }) => session),
+	);
+	const lost = await lostOf(
+		sessions.filter((session) => !facts.has(session) && !deleted.has(session)),
+		root,
+	);
 	const lookAtWorker = async (worker: Plan["workers"][number], from: SessionId) => {
-		// Archived, or gone: nothing to say, and nothing reaches it until it is back.
 		const now = facts.get(worker.session);
-		if (now === undefined) return;
+		if (now === undefined) {
+			// Archived or deleted by a person: it is let go and the coordinator told, once. Nothing reaches it meanwhile.
+			const away = lost.get(worker.session);
+			if (away !== undefined && away !== worker.away)
+				await store.away({ thing, session: worker.session, away, now: Date.now() }, root);
+			return;
+		}
+		// Restored by a person: a worker again, and what waited for it goes out below.
+		if (worker.away !== null) await store.back({ thing, session: worker.session, now: Date.now() }, root);
 		if (newsOf(worker.seen, now) !== undefined) {
 			const said = now.run === "idle" ? await lastAnswer(worker.session, root) : (now.reason ?? "");
 			await store.takeNews(
@@ -213,6 +229,29 @@ export async function send(
 export async function lastAnswer(session: SessionId, root: Root): Promise<string> {
 	const { answers } = await (await control(session, root)).answer({ entries: 20 }, root);
 	return answers.at(-1)?.text ?? "";
+}
+
+/**
+ * What became of those of `sessions` the World has no facts of: archived, which a person may undo, or deleted. The
+ * things store is asked, so one that only can't be read now fails the look and is not let go; one that is there after
+ * all is left out.
+ */
+async function lostOf(
+	sessions: readonly SessionId[],
+	root: Root,
+): Promise<ReadonlyMap<string, "archived" | "deleted">> {
+	if (sessions.length === 0) return new Map();
+	const things = await root.get(Things, {});
+	const found = await things.archivedOf(
+		{ workspaces: sessions as readonly string[] as readonly WorkspaceId[] as WorkspaceId[] },
+		root,
+	);
+	return new Map(
+		sessions.flatMap((session): (readonly [string, "archived" | "deleted"])[] => {
+			const line = found.find(({ workspace }) => (workspace as string) === session);
+			return line === undefined ? [[session, "deleted"]] : line.archived ? [[session, "archived"]] : [];
+		}),
+	);
 }
 
 async function factsOf(sessions: readonly SessionId[], root: Root): Promise<ReadonlyMap<string, Facts>> {

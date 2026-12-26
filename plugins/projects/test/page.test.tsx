@@ -50,6 +50,7 @@ const PLAN: Plan = {
 			last: null,
 			news: [],
 			more: 0,
+			away: null,
 			stopping: false,
 			seen: { answered: 0, ended: 0 },
 			outgoing: [],

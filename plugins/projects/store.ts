@@ -24,7 +24,7 @@ import { Batch, CoordinatorId, type Goal, GoalArgs, Offer, Outgoing, Plan, Worke
 import { BoardV1 } from "./contract-v1.ts";
 import { PlanV2 } from "./contract-v2.ts";
 import { projectsPlugin } from "./plugin.ts";
-import { batched, moved, planOf, secondOf, withNews } from "./rules.ts";
+import { batched, moved, planOf, secondOf, withAway, withBack, withNews } from "./rules.ts";
 
 const Row = obj({ thing: CoordinatorId, workspace: WorkspaceId, board: Plan });
 const Of = obj({ thing: CoordinatorId });
@@ -52,6 +52,10 @@ export const Coordinators = projectsPlugin.local("coordinators", {
 		stopping: method(obj({ thing: CoordinatorId, session: SessionId, on: bool() })),
 		sent: method(obj({ thing: CoordinatorId, session: SessionId, id: str() })),
 		takeNews: method(obj({ thing: CoordinatorId, session: SessionId, facts: FactsSchema, said: str(), now: int() })),
+		/** Lets a worker go whose session a person archived or deleted. */
+		away: method(obj({ thing: CoordinatorId, session: SessionId, away: oneOf("archived", "deleted"), now: int() })),
+		/** Takes a worker back whose session a person restored. */
+		back: method(obj({ thing: CoordinatorId, session: SessionId, now: int() })),
 		/** Puts the news into one batch, unless one is still being sent; answers the batch to send. */
 		batch: method(
 			obj({
@@ -144,12 +148,14 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					thing,
 					(board) => [
 						worker(moved(board, goalOf(board, session), now), session, (each) =>
-							each.outgoing.some(({ id }) => id === message.id)
+							// A deleted worker reads nothing any more. An archived one is given it once a person restores it,
+							// and is not at work until then.
+							each.outgoing.some(({ id }) => id === message.id) || each.away === "deleted"
 								? each
 								: {
 										...each,
-										awaiting: true,
-										startedAt: each.awaiting ? each.startedAt : now,
+										awaiting: each.away === null,
+										startedAt: each.awaiting || each.away !== null ? each.startedAt : now,
 										outgoing: [...each.outgoing, message],
 									},
 						),
@@ -175,6 +181,10 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				),
 			takeNews: ({ thing, session, facts, said, now }, ctx) =>
 				change(thing, (board) => [withNews(board, session, facts, said, now), null], null, ctx),
+			away: ({ thing, session, away, now }, ctx) =>
+				change(thing, (board) => [withAway(board, session, away, now), null], null, ctx),
+			back: ({ thing, session, now }, ctx) =>
+				change(thing, (board) => [withBack(board, session, now), null], null, ctx),
 			batch: ({ thing, id, now, pace }, ctx) =>
 				change<Batch | null>(
 					thing,
