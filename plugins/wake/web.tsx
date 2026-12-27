@@ -1,8 +1,11 @@
-// Routines on the page: a routine's Settings part, its runs in the transcript and its calls there. A session lists its
-// routines with its other things in Settings.
+// Automations on the page: their own page, a single one's Settings part, and in the transcript the runs
+// and the agent's calls.
 import { agentTool, defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { thingPage } from "@earendil-works/pi-roam/v1/web";
+import { CodingRailRows } from "@earendil-works/pi-roam/v1/web/coding";
 import { entryRenderer, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
+import { AutomationsPage, BOARD_READ, boardRoute, RowMark } from "./automations.tsx";
+import { BoardKind, BoardView } from "./board.ts";
 import { RoutineKind, WokenEntry } from "./contract.ts";
 import { WakeIcon } from "./icon.tsx";
 import { messages } from "./messages.ts";
@@ -19,6 +22,21 @@ export default defineFacet((_host, self) => {
 		views: [],
 		settings: { component: RoutineSettings, read: SETTINGS_READ },
 	});
+	thingPage(self, BoardKind, {
+		title: messages.message("page"),
+		icon: WakeIcon,
+		views: [
+			{
+				id: BoardView,
+				title: messages.message("view"),
+				area: "main",
+				component: AutomationsPage,
+				read: BOARD_READ,
+				route: boardRoute,
+			},
+		],
+	});
+	self.contribute(CodingRailRows, [{ kind: BoardKind.name, mark: RowMark }]);
 	entryRenderer(self, WokenEntry, WokenBody);
 	for (const [verb, text] of Object.entries(CARDS)) {
 		toolCard(self, agentTool(RoutineKind.name, verb), {

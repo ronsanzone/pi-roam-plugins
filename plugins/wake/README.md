@@ -1,35 +1,54 @@
-# Wake
+# Automations
 
-Wake gives a session routines: at the times you ask for, its agent is woken with an instruction, once as a reminder or again and again, also while nobody is there. Ask for one in the session's chat.
+Automations do things on their own at the times you choose: ask an agent, run a command or run code, once or again and again, also while nobody is there. The Automations page in the sidebar shows them all.
 
-## Ask for a routine
+## Ask for one
 
 Tell the agent in any session what you want and when:
 
 - "Every weekday at 8, look at my calendar and unread mail and write me a short brief."
 - "Remind me on Friday at 5 pm to send the invoice."
-- "Check the build every 30 minutes until it passes, then stop."
+- "Watch the checks of PR 12. When one fails, find out why."
+- "Every night at 2:30, run the backup script and tell me if it fails."
 
-It answers with when the routine runs next. A routine runs in the session it was made in, so the agent knows what you said there. To change one, tell the agent; times are in your Mac's time zone unless you name another.
+It answers with when it runs next. You can also start from **+** on the Automations page.
 
-## See and stop one
+## What one can do
 
-Open the session's **Settings** and choose the routine. It shows when it runs, the next run and the last 20 runs with how each went. **On** pauses it and keeps its history, and **Run now** runs it beside its schedule.
+| It | Uses a model | Good for |
+|---|---|---|
+| Asks this session's agent | Yes | Work that needs what was said there. Every run makes the conversation longer |
+| Asks a new agent each time | Yes, one you choose if you like | A brief or a nightly check: it knows only the instruction |
+| Runs a command | No | A script you already have |
+| Runs code | No | Looking often and cheaply: it has the agent's tools, remembers what it saw, and asks an agent only when there is something to do |
+
+It runs once, at an interval, on days of the week, or by a cron expression. It can have an end and a time limit.
+
+## The Automations page
+
+It lists what is active, paused and completed. Choose one to see what it does, what it remembers, its next run and its last 20 runs; **Open run** shows everything a run did. **Run now**, **Pause**, **Edit** and **Delete** do what they say. After a failure, **Fix in session** has the agent look into it. The page's row in the sidebar has a red dot while something fails.
 
 ## When things go wrong
 
-- **Roam was off:** a routine runs once when Roam is back, up to four hours late. Later than that the run is marked **Missed**. A reminder is always given, however late.
-- **The last run is still going:** the new one is marked **Skipped**. A run without an answer after six hours is given up on.
-- **A run fails or is stopped:** the history says so and why. The next one runs as usual.
+- **Roam was off:** it runs once when Roam is back, up to four hours late. Later than that the run is marked **Missed**. A reminder is always given, however late.
+- **Roam stops in the middle of a run:** the run goes on where it was. A step of code that was cut off is not repeated; the code hears that it may be half done.
+- **The last run is still going:** the new one is marked **Skipped**. A run is given up on after six hours.
+- **Five runs fail in a row:** it pauses itself and says so.
 - **The clocks change:** 08:00 stays 08:00.
 
 ## Limits
 
-- The shortest interval is five minutes, and a session holds 20 routines.
-- It wakes on the clock only: not yet on mail, messages or other events.
-- It sends no notification of its own. A run's answer is in the session, which shows as unread.
-- Each run is a full turn of the session's agent, so a routine in a long conversation costs more.
-- A routine moved to another session stops running: make it again there.
+- Code and commands run every 15 seconds at most, prompts every minute. A session holds 50 automations.
+- It starts by the clock only, not yet by mail or other events. Code can look for them.
+- Commands and code run without asking you first, with everything the session's agent may do.
+- Each run of code keeps about 4 KB in its session for good: every 2 minutes makes about 3 MB a day, every 15 seconds over 20 MB.
+- A session with an automation that runs often stays awake, which takes about 100 MB of memory.
+- It sends no notification of its own.
+- One moved to another session stops running: make it again there.
+
+## Credits
+
+What an automation can be, and much of the page, follows [opencode](https://github.com/anomalyco/opencode)'s Automations (MIT), written anew for Pi Roam.
 
 ## Installation
 
