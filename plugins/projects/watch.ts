@@ -51,6 +51,8 @@ const FORMER_RULES = new Set([
 	"5a3eeb919bae7fa910af3c5ce185fc7fee0b5643d63d9bb4c5057c27559b3d97",
 	// 0.5.0's.
 	"7fdec7ea56fc3d2c87a7570828b117a649dcc557d043007b061cd4f971ab2153",
+	// 0.6.0's.
+	"98223882e3bdf78ba5b451225ecb640e2daf3cc69c999f5a12c719aa8bd74db1",
 ]);
 
 /** Gives `session` today's rules where it has a former version's word for word; a person's own edits stay. */
@@ -273,7 +275,8 @@ export async function deliver(
 		const entry = message.id.startsWith(BRIEF)
 			? { kind: BriefEntry.kind, data: { brief: ownWords(message.text), goal } }
 			: undefined;
-		await send(session, message, { kind: "agent", session: from, name: "Coordinator" }, root, entry);
+		// Into the turn under way: a change of plan that waits for its end comes after the work it was to change.
+		await send(session, message, { kind: "agent", session: from, name: "Coordinator" }, root, entry, "steer");
 		await store.sent({ thing, session, id: message.id }, root);
 	}
 }
@@ -294,9 +297,10 @@ export async function send(
 	author: Sent["author"],
 	root: Root,
 	entry?: Sent["entry"],
+	whenBusy: Sent["whenBusy"] = "followUp",
 ): Promise<void> {
 	await (await control(session, root)).send(
-		{ text, author, requestId: requestIdOf(id), whenBusy: "followUp", ...(entry === undefined ? {} : { entry }) },
+		{ text, author, requestId: requestIdOf(id), whenBusy, ...(entry === undefined ? {} : { entry }) },
 		root,
 	);
 }

@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
@@ -19,12 +20,17 @@ function siteFile(file: string): boolean {
 	return siteFiles.has(file) || file.startsWith("docs/") || file.startsWith("assets/screenshots/");
 }
 
+function generated(file: string): boolean {
+	return file === "catalog.json" || file === "bun.lock" || file === "icons.test.ts" || file.startsWith("assets/icons/");
+}
+
 export function selectPluginsForChangedFiles(changedFiles: readonly string[], allSlugs: readonly string[]): string[] {
 	if (!changedFiles.length) return [...allSlugs];
 	if (changedFiles.every(siteFile)) return [];
 	const touched = new Set<string>();
 	for (const file of changedFiles) {
-		if (file === "catalog.json" || siteFile(file)) continue;
+		// What every version bump or new icon rewrites. Alone, they still run everything.
+		if (generated(file) || siteFile(file)) continue;
 		const match = /^plugins\/([^/]+)\//.exec(file);
 		if (match && allSlugs.includes(match[1]!)) {
 			touched.add(match[1]!);
@@ -60,8 +66,10 @@ if (import.meta.main) {
 	}
 	const selected = selectPluginsForChangedFiles(files, slugs);
 	const siteOnly = files.length > 0 && selected.length === 0 && files.every(siteFile);
-	// Keep the full integration suite on main whenever a runtime file changes.
-	const csv = (EVENT_NAME === "push" && !siteOnly ? slugs : selected).join(",");
-	if (GITHUB_OUTPUT) await Bun.write(GITHUB_OUTPUT, `plugins=${csv}\nsite_only=${siteOnly}\n`);
+	const csv = selected.join(",");
+	// One CI job each, so a run takes as long as its slowest plugin.
+	const suites = JSON.stringify(selected.filter((slug) => existsSync(join(root, "plugins", slug, "test"))));
+	if (GITHUB_OUTPUT)
+		await Bun.write(GITHUB_OUTPUT, `plugins=${csv}\nsuites=${suites}\n`);
 	console.log(siteOnly ? "Site only: repository tests and static build" : `Plugin checks: ${csv}`);
 }

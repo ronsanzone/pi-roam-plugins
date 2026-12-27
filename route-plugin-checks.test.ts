@@ -8,6 +8,11 @@ describe("route-plugin-checks", () => {
 		expect(selectPluginsForChangedFiles(["plugins/beta/server.ts", "catalog.json"], slugs)).toEqual(["beta"]);
 	});
 
+	test("a version bump's lockfile and icons don't run the other plugins", () => {
+		const files = ["plugins/beta/plugin.json", "bun.lock", "catalog.json", "assets/icons/beta.svg", "icons.test.ts"];
+		expect(selectPluginsForChangedFiles(files, slugs)).toEqual(["beta"]);
+	});
+
 	test("routes shared source and script changes to all plugins", () => {
 		expect(selectPluginsForChangedFiles(["shared/workspace-finder/path-typeahead.tsx"], slugs)).toEqual(slugs);
 		expect(selectPluginsForChangedFiles(["scripts/sync-catalog.ts", "plugins/alpha/web.tsx"], slugs)).toEqual(slugs);

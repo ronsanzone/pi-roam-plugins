@@ -178,10 +178,10 @@ const asOwner = async <T>(fn: (ctx: Scope) => Promise<T>): Promise<T> =>
 	(await t.client(owner, context)).root(fn as never, context) as Promise<T>;
 const conversation = (session: SessionId, ctx: Scope) =>
 	ctx.get(AgentConversation, { session, conversation: ROOT_MAIN });
-const say = (session: SessionId, text: string) =>
+const say = (session: SessionId, text: string, whenBusy: "steer" | "followUp" = "steer") =>
 	asOwner(async (ctx) => {
 		await withTicks(await conversation(session, ctx), "send")!.submit(
-			{ parts: [text], whenBusy: "steer", requestId: uuidv7() },
+			{ parts: [text], whenBusy, requestId: uuidv7() },
 			ctx,
 		);
 	});
@@ -633,6 +633,34 @@ it("takes over a coordinator of version 0.1.0 with its workers, and gives it tod
 	assert.ok((await entriesWith(lead, "and you stay free to talk")).length > 0, "today's rules");
 });
 
+it("a worker at work reads what it is told in the turn under way, and answers once", async () => {
+	const T = "ronsanzone__projects__coordinator__";
+	const worker = await model(waits("work"), "Done, with the change.", "A turn too many.");
+	const lead = await coordinator(
+		await model(
+			calls(["start", { name: "Changed at work", brief: "Go.", model: worker }]),
+			"Handed out.",
+			callAnswer("codemode", {
+				code: `const { workers: [{ session }] } = await tools.${T}list({}); await tools.${T}tell({ session, message: "No test copy." }); return "told";`,
+			}),
+			"Told it.",
+			"Heard it.",
+		),
+	);
+	await say(lead, "Go");
+	await began("work");
+	await heard(lead, "Handed out.");
+	await say(lead, "Tell it: no test copy");
+	await heard(lead, "Told it.");
+	await go("work");
+	await heard(lead, "Heard it.");
+	await batches(lead, 1);
+	const { session } = (await board()).workers[0]!;
+	assert.equal((await entriesWith(session, "No test copy.")).length, 1);
+	assert.equal((await entriesWith(session, "A turn too many.")).length, 0);
+	assert.equal((await board()).workers[0]?.awaiting, false);
+});
+
 it("brings every answer of a worker told something while it worked, the first while it works on", async () => {
 	const worker = await model(waits("one"), "First answer.", waits("two"), "Second answer.");
 	const T = "ronsanzone__projects__coordinator__";
@@ -640,10 +668,6 @@ it("brings every answer of a worker told something while it worked, the first wh
 		await model(
 			calls(["start", { name: "Told at work", brief: "Go.", model: worker }]),
 			"Handed out.",
-			callAnswer("codemode", {
-				code: `const { workers: [{ session }] } = await tools.${T}list({}); await tools.${T}tell({ session, message: "And the logout?" }); return "told";`,
-			}),
-			"Told it.",
 			"Heard the first.",
 			callAnswer("codemode", {
 				code: `const { workers: [{ session }] } = await tools.${T}list({}); return JSON.stringify([await tools.${T}report({ session }), await tools.${T}report({ session, last: 2 })]);`,
@@ -657,8 +681,7 @@ it("brings every answer of a worker told something while it worked, the first wh
 		await began("one");
 		await heard(lead, "Handed out.");
 		// It reads this after its turn: its first answer ends that turn, and the next begins at once.
-		await say(lead, "Ask it about the logout too");
-		await heard(lead, "Told it.");
+		await say((await board()).workers[0]!.session, "And the logout?", "followUp");
 		await go("one");
 		await began("two");
 		await heard(lead, "Heard the first.");
@@ -668,7 +691,10 @@ it("brings every answer of a worker told something while it worked, the first wh
 		await go("two");
 		await heard(lead, "Heard the second.");
 		await batches(lead, 2);
-		assert.match((await entriesWith(lead, NEWS))[1]!, /- finished · .*Told at work.*Second answer\./);
+		assert.match(
+			(await entriesWith(lead, NEWS))[1]!,
+			/- finished, answering the person · .*Told at work.*Second answer\./,
+		);
 		assert.equal((await board()).workers[0]?.awaiting, false);
 		const [read] = await entriesWith(lead, "Answer 1 of 2");
 		assert.match(read!, /Second answer\..*Answer 1 of 2:.*First answer\..*Answer 2 of 2:.*Second answer\./);
@@ -681,15 +707,10 @@ it("brings every answer of a worker told something while it worked, the first wh
 
 it("brings both answers when a worker told something while it worked gave them between two looks", async () => {
 	const worker = await model(waits("go"), "First answer.", "Second answer.");
-	const T = "ronsanzone__projects__coordinator__";
 	const lead = await coordinator(
 		await model(
 			calls(["start", { name: "Told at work", brief: "Go.", model: worker }]),
 			"Handed out.",
-			callAnswer("codemode", {
-				code: `const { workers: [{ session }] } = await tools.${T}list({}); await tools.${T}tell({ session, message: "And the logout?" }); return "told";`,
-			}),
-			"Told it.",
 			"Heard it.",
 			"Heard it.",
 		),
@@ -697,8 +718,7 @@ it("brings both answers when a worker told something while it worked gave them b
 	await say(lead, "Go");
 	await began("go");
 	await heard(lead, "Handed out.");
-	await say(lead, "Ask it about the logout too");
-	await heard(lead, "Told it.");
+	await say((await board()).workers[0]!.session, "And the logout?", "followUp");
 	await go("go");
 	// Both taken in, batched and sent, in one batch or in two, as the looks fell.
 	await boardWhen(
@@ -710,7 +730,11 @@ it("brings both answers when a worker told something while it worked gave them b
 	const news = (await entriesWith(lead, NEWS)).join("\n");
 	// Each answer's words reached the coordinator, the first before the second, and neither twice.
 	assert.match(news, /finished \\"First answer\.\\"|: \\"First answer\.\\"/, "the first answer");
-	assert.match(news, /finished \\"Second answer\.\\"|: \\"Second answer\.\\"/, "the second answer");
+	assert.match(
+		news,
+		/finished(, answering the person)? \\"Second answer\.\\"|: \\"Second answer\.\\"/,
+		"the second answer",
+	);
 	assert.deepEqual(
 		[...news.matchAll(/(First|Second) answer\.\\"/g)].map(([, which]) => which),
 		["First", "Second"],

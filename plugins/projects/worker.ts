@@ -140,7 +140,7 @@ export default defineFacet((_host, self) => {
 			}),
 			defineTool({
 				name: "tell",
-				description: `Sends a worker a message (${WORKER}), also one that finished: it goes on with all it knows. One at work reads it after its turn. You are woken with its answer.`,
+				description: `Sends a worker a message (${WORKER}), also one that finished: it goes on with all it knows. One at work reads it at its next step, so send a change of plan at once. You are woken with its answer.`,
 				parameters: obj({ session: SessionId, message: str({ min: 1, max: 40_000 }) }),
 				structuredOutputSchema: obj({}),
 				execute: async (args, api, context) => {

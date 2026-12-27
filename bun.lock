@@ -50,7 +50,7 @@
     },
     "plugins/projects": {
       "name": "@ronsanzone/pi-roam-plugin-projects",
-      "version": "0.6.1",
+      "version": "0.7.0",
       "devDependencies": {
         "@earendil-works/pi-roam": "1.12.0",
       },

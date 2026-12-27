@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.7.0]
+
+### Changed
+
+- A worker at work reads the coordinator's message at its next step, instead of after its whole turn. A change of plan
+  used to wait for the work it was to change.
+- The rules ask for speed and judgement: something you can react to in minutes, and how much to check is the worker's call.
+  Rigor comes from you, your project's instructions or a real risk.
+- One yes to trying something covers its rounds, until you say otherwise.
+- Coordinators that still have the rules as shipped get the new ones; rules you edited stay yours.
+
 ## [0.6.1]
 
 ### Changed

@@ -6,13 +6,16 @@ on:
       plugins:
         description: Comma-separated plugin slugs selected for targeted checks
         value: ${{ jobs.routes.outputs.plugins }}
+      suites:
+        description: JSON list of the selected plugins that have tests
+        value: ${{ jobs.routes.outputs.suites }}
 
 jobs:
   routes:
     runs-on: ubuntu-latest
     outputs:
       plugins: ${{ steps.route.outputs.plugins }}
-      site_only: ${{ steps.route.outputs.site_only }}
+      suites: ${{ steps.route.outputs.suites }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -57,8 +60,3 @@ jobs:
           SELECTED_PLUGINS: ${{ needs.routes.outputs.plugins }}
       - name: Run repository and site tests
         run: bun run test:repo
-      - name: Run plugin test suites
-        if: needs.routes.outputs.site_only != 'true'
-        run: bun run test:plugins
-        env:
-          SELECTED_PLUGINS: ${{ needs.routes.outputs.plugins }}
