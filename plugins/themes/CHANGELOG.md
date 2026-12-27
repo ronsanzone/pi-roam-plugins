@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.4.0]
+
+### Added
+
+- Theme studio: a theme draft with a light and a dark side, shown on a copy of your own page beside any theme or the
+  draft's other side. Change a color and see at once what Pi draws, and which background made it differ.
+- Comments on a draft or one of its colors. Agents read them, change the draft and answer; what they change shows while
+  the draft is open.
+- The contrast report also lists hairlines, which were always corrected and never said.
+
 ## [0.3.0]
 
 ### Added
