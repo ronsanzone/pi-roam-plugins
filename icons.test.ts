@@ -1,70 +1,51 @@
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { checkRepoIcons, validateMosaicSvg } from "./scripts/check-icons.ts";
-import {
-	DARK_ICON_THEME,
-	ICON_ITEMS,
-	LIGHT_ICON_THEME,
-	renderMosaicIcon,
-	renderPluginIconTsx,
-} from "./scripts/generate-icons.ts";
+import { contrast } from "./plugins/themes/color.ts";
+import { THEMES } from "./plugins/themes/themes/catalogue.ts";
+import { PI_NEUTRALS } from "./plugins/themes/tokens.ts";
+import { checkRepoIcons, validateIcon } from "./scripts/check-icons.ts";
+import { CELL_TOKENS, type CellColor, colorsIn, ICON_COLORS, ICON_ITEMS, renderIcon, renderPluginIconTsx } from "./scripts/generate-icons.ts";
 
-describe("Pi Mosaic & Wire dual-theme icon specification", () => {
-	test("every generated adaptive, light, and dark icon passes structural and palette rules", () => {
-		expect(ICON_ITEMS.length).toBe(11);
-		for (const item of ICON_ITEMS) {
-			const adaptive = renderMosaicIcon(item.slug, "adaptive");
-			const light = renderMosaicIcon(item.slug, "light");
-			const dark = renderMosaicIcon(item.slug, "dark");
+describe("icons", () => {
+	test("the repository holds exactly what the generator writes", () => {
+		expect(checkRepoIcons(resolve(import.meta.dir))).toEqual([]);
+	});
 
-			expect(validateMosaicSvg(adaptive, item.assetPath, "adaptive")).toEqual([]);
-			expect(validateMosaicSvg(light, item.lightAssetPath, "light")).toEqual([]);
-			expect(validateMosaicSvg(dark, item.darkAssetPath, "dark")).toEqual([]);
-
-			// Light icons must explicitly have light background + dark lines
-			expect(light).toContain(`fill="${LIGHT_ICON_THEME.tileBg}"`);
-			expect(light).toContain(`stroke="${LIGHT_ICON_THEME.wireStroke}"`);
-			expect(light).not.toContain(DARK_ICON_THEME.tileBg);
-
-			// Dark icons must explicitly have dark background + light lines
-			expect(dark).toContain(`fill="${DARK_ICON_THEME.tileBg}"`);
-			expect(dark).toContain(`stroke="${DARK_ICON_THEME.wireStroke}"`);
-			expect(dark).not.toContain(LIGHT_ICON_THEME.tileBg);
+	test("refuses ids, elements that need them, and other colors", () => {
+		const icon = renderIcon("projects", "light");
+		expect(validateIcon(icon, "icon", "light")).toEqual([]);
+		for (const bad of [
+			icon.replace("<path", '<path id="a"'),
+			icon.replace("<path", "<text>a</text><path"),
+			icon.replace(ICON_COLORS.light.coral, "#ff00ff"),
+			renderIcon("projects", "dark"),
+		]) {
+			expect(validateIcon(bad, "icon", "light").length).toBeGreaterThan(0);
 		}
 	});
 
-	test("rejects forbidden <defs>/id attributes, off-palette colors, and dark tiles in light scheme", () => {
-		const validLight = renderMosaicIcon("projects", "light");
-
-		const withId = validLight.replace(`<g stroke=`, `<g id="bad" stroke=`);
-		expect(validateMosaicSvg(withId, "bad-id.svg", "light").some((e) => e.includes("id="))).toBe(true);
-
-		const withOffPaletteHex = validLight.replace(LIGHT_ICON_THEME.cells.coral, "#FF00FF");
-		expect(validateMosaicSvg(withOffPaletteHex, "bad-hex.svg", "light").some((e) => e.includes("#FF00FF"))).toBe(true);
-
-		const darkPassedAsLight = renderMosaicIcon("projects", "dark");
-		expect(validateMosaicSvg(darkPassedAsLight, "wrong-scheme.svg", "light").length).toBeGreaterThan(0);
+	test("every block reaches 3:1 on the page and in the sidebar in every theme, tinted or not", () => {
+		for (const theme of THEMES) {
+			for (const tint of [true, false]) {
+				const colors = colorsIn(theme, tint);
+				const grounds = tint ? [theme.background, theme.roles.sidebar] : [PI_NEUTRALS[theme.appearance].background];
+				for (const cell of Object.keys(CELL_TOKENS) as CellColor[]) {
+					const least = Math.min(...grounds.map((ground) => contrast(colors[cell], ground)));
+					expect([theme.id, tint, cell, least >= 3]).toEqual([theme.id, tint, cell, true]);
+				}
+			}
+		}
 	});
 
-	test("generates theme-adaptive React TSX icon components that omit pill outlines and corner ticks at small sizes", () => {
-		const tsx = renderPluginIconTsx("projects", "ProjectsIcon");
-		expect(tsx).toContain("export function ProjectsIcon");
+	test("every plugin has a drawing of its own", () => {
+		expect(new Set(["_default", ...ICON_ITEMS.map(({ slug }) => slug)].map((slug) => renderIcon(slug, "light"))).size).toBe(ICON_ITEMS.length + 1);
+	});
+
+	test("inside Pi an icon has no fixed color, and no tile at 24 pixels and less", () => {
+		const tsx = renderPluginIconTsx("projects");
+		expect(tsx).toContain("export function ProjectsIcon({ size = 20");
 		expect(tsx).toContain('data-projects-icon=""');
-		expect(tsx).toContain('compact ? "8 8 48 48" : "0 0 64 64"');
-		expect(tsx).toContain("numericSize <= 24");
-		expect(tsx).toContain("--semantic-color-background-surface");
-		expect(tsx).toContain("currentColor");
-		expect(tsx).not.toContain("stroke-linecap=");
-	});
-
-	test("repository icons and shipped plugin icons satisfy checkRepoIcons", () => {
-		const repoRoot = resolve(import.meta.dir);
-		expect(checkRepoIcons(repoRoot)).toEqual([]);
-	});
-
-
-	test("every plugin has a glyph of its own, not the package fallback", () => {
-		const fallback = renderMosaicIcon("_default", "light");
-		for (const { slug } of ICON_ITEMS) expect(renderMosaicIcon(slug, "light")).not.toBe(fallback);
+		expect(tsx).toContain('small ? "8 8 48 48" : "0 0 64 64"');
+		expect(tsx).not.toMatch(/#[0-9a-f]{6}/i);
 	});
 });
