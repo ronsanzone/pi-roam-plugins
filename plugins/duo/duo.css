@@ -18,30 +18,22 @@
 	}
 }
 
-/* The strip has room below the clock (174 points of it closed, 124 open) and above the home indicator (strip-bar.tsx). */
+/* The strip has room below the clock, 174 points of it closed and 124 open (strip-bar.tsx): a group for the way to the
+ * sidebar, one for the shown chat. */
 [data-duo-bar] {
 	position: fixed;
 	z-index: 1;
-	top: calc(184px - var(--duo-gap, 0px));
-	bottom: env(safe-area-inset-bottom, 0px);
+	top: calc(186px - var(--duo-gap, 0px));
 	right: 0;
 	display: flex;
 	flex-direction: column;
-	justify-content: space-between;
 	align-items: center;
+	gap: var(--semantic-dimension-space-gap-medium);
 	inline-size: env(safe-area-inset-right);
-	pointer-events: none;
-
-	& > div {
-		display: flex;
-		flex-direction: column;
-		gap: var(--semantic-dimension-space-gap-small);
-		pointer-events: auto;
-	}
 
 	& [data-icon-button] {
 		position: relative;
-		inline-size: 48px;
+		inline-size: 46px;
 		block-size: 48px;
 	}
 
@@ -49,12 +41,32 @@
 		inline-size: 24px;
 		block-size: 24px;
 	}
+
+	& [data-duo-mirrored] {
+		transform: scaleX(-1);
+	}
+}
+
+[data-duo-open] [data-duo-bar] {
+	top: calc(136px - var(--duo-gap, 0px));
+}
+
+[data-duo-group] {
+	display: flex;
+	flex-direction: column;
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	border-radius: 24px;
+	overflow: hidden;
+
+	&:empty {
+		display: none;
+	}
 }
 
 [data-duo-badge] {
 	position: absolute;
 	inset-block-start: 9px;
-	inset-inline-end: 9px;
+	inset-inline-end: 7px;
 	inline-size: 9px;
 	block-size: 9px;
 	border-radius: 50%;
@@ -62,10 +74,54 @@
 	box-shadow: 0 0 0 2px var(--semantic-color-background-canvas);
 }
 
+/* What a button of the bar opens, beside it. */
+[data-duo-panel] {
+	inline-size: 280px;
+	max-block-size: min(var(--available-height), 460px);
+	border-radius: 16px;
+	overflow: auto;
+	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+
+	& dl {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		align-items: center;
+		gap: var(--semantic-dimension-space-gap-small) var(--semantic-dimension-space-gap-medium);
+		margin: 0;
+		padding-block: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+	}
+
+	& dt {
+		color: var(--semantic-color-text-secondary);
+		font: var(--semantic-typography-ui-secondary);
+	}
+
+	& dd {
+		display: flex;
+		justify-content: flex-end;
+		min-inline-size: 0;
+		margin: 0;
+	}
+
+	/* The figure beside it says what the little meter would. */
+	& [data-composer-figures] [role="meter"] {
+		display: none;
+	}
+
+	& li:last-child {
+		border-block-end: 0;
+	}
+}
+
 [data-duo-strip] {
-	/* What stands there leaves the title bar; the person's own page is behind the gear in the sidebar. */
+	/* What stands beside the clock or in the sidebar leaves the title bar, the tabs and the sidebar's foot. */
 	& [data-title-bar] [data-account],
-	& [data-top-bar="phone"] [data-title-bar-slot="items"] {
+	& [data-title-bar] [data-bot-bar],
+	& [data-title-bar] [data-duo-add],
+	& [data-top-bar="phone"] [data-title-bar-slot="items"],
+	& [data-coding-rail-collapse],
+	& [data-coding-area] [data-coding-add],
+	& [data-coding-here-share] {
 		display: none;
 	}
 
@@ -73,15 +129,25 @@
 		padding-inline-start: var(--semantic-dimension-space-padding-small);
 	}
 
-	/* The bot stands on the lower group, so the buttons keep their places whether it is there or not. */
-	& [data-title-bar] [data-bot-bar] {
-		position: fixed;
-		right: calc((env(safe-area-inset-right) - 40px) / 2);
-		bottom: calc(env(safe-area-inset-bottom, 0px) + 116px);
+	/* Open, with the sidebar away, the chat's name stands where its tab would: a chat alone needs no tab. */
+	&[data-duo-open]
+		[data-coding-app]:has(> [data-coding-sidebar][data-collapsed])
+		[data-pane-solo="transcript"]
+		[data-pane-tab] {
+		visibility: hidden;
 	}
 
-	/* The narrow sidebar's buttons stand in the strip: two columns, and nothing else. */
-	&[data-duo-beside] [data-coding-sidebar][data-collapsed] {
+	&[data-duo-open] [data-top-bar="row"] [data-title-bar-slot="title"] {
+		position: absolute;
+		inset-block: 0;
+		left: var(--semantic-dimension-space-padding-medium);
+		right: auto;
+		align-items: center;
+		max-inline-size: calc(var(--duo-fold) - 2 * var(--semantic-dimension-space-padding-medium));
+	}
+
+	/* A hidden sidebar is gone: no narrow one is left. */
+	& [data-coding-sidebar][data-collapsed] {
 		display: none;
 	}
 }
@@ -101,7 +167,7 @@
 }
 
 /* A sheet runs under the clock; what it holds doesn't. */
-[data-duo-strip] [role="dialog"]:not([data-coding-drawer-kept]) {
+[data-duo-strip] [role="dialog"]:not([data-coding-drawer-kept], [data-duo-panel]) {
 	padding-right: env(safe-area-inset-right);
 }
 
@@ -181,16 +247,6 @@
 
 	& [data-coding-splitter] {
 		display: none;
-	}
-
-	/* The session's name stands over the chat, at the fold, so both bands of tabs keep to the window's top row. */
-
-	& [data-top-bar="row"] [data-title-bar-slot="title"] {
-		position: absolute;
-		inset-block: 0;
-		align-items: center;
-		right: calc(100% - var(--duo-fold) + var(--semantic-dimension-space-padding-medium));
-		max-inline-size: 11rem;
 	}
 
 	/* Pi's first share for a view opened beside the chat, until the divider is dragged. */
