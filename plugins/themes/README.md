@@ -13,12 +13,14 @@ Color themes Yuki-akari, Yama-budo and Waffle Cat, layout styles and a theme edi
 In your settings, under **Themes**:
 
 - **Pairs:** a light and a dark theme together.
+- **Paper:** the page of the light theme: its own, Cotton, Natural, Ivory, Cream, Linen or Rose. Text and accent colors
+  stay. Each theme remembers its paper.
 - **Color scheme:** Auto, Light or Dark.
 - **Look:** the layout style.
 - **Tint with theme:** off, only links, buttons, focus, status and code take the theme's colors.
 - **Light Mode**, **Dark Mode:** one theme for each. Hover to preview, press to keep.
 
-The command menu has **Change Theme…**, **Switch Appearance Mode** and **Switch Look**. Choices are saved with your account.
+The command menu has **Change Theme…**, **Change Paper…**, **Switch Appearance Mode** and **Switch Look**. Choices are saved with your account.
 
 ## Looks
 
