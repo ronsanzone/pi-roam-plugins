@@ -4,6 +4,10 @@
 
 ### Changed
 
+- The studio opens for choosing: two large previews, and arrows to go through your drafts. **Edit** opens the colors,
+  changes and comments.
+- In the full window the Left and Right keys go through the drafts, and **Comment** says something about one there.
+- Plainer names for the colors and where Pi draws them.
 - What an agent changes in a theme draft for one request is one change to undo. Undo on an older change says how many
   newer ones go with it.
 - Light and Dark move the draft you compare with too.

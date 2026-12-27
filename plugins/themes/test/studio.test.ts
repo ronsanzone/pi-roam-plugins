@@ -48,6 +48,7 @@ let page: OpenedPage;
 let session: WorkspaceId;
 let one: DraftId;
 let two: DraftId;
+let draft: (name: string, input: { light?: ThemeData; dark?: ThemeData }) => Promise<DraftId>;
 
 const dark = (value: string): ThemeData => withColor(themeOf("waffle-cat"), "background", value);
 const evaluate = <T>(expression: string) => page.browser.evaluate<T>(expression);
@@ -72,7 +73,7 @@ const press = async (find: string) => {
 const button = (name: string, root = "document") =>
 	`[...${root}.querySelectorAll("button")].find((each) => (each.innerText.trim() || each.getAttribute("aria-label")) === ${JSON.stringify(name)} && each.checkVisibility())`;
 const option = (name: string) =>
-	`[...document.querySelectorAll('[role="option"], [role="menuitem"]')].find((each) => each.innerText.trim() === ${JSON.stringify(name)})`;
+	`[...document.querySelectorAll('[role="option"], [role="menuitem"]')].find((each) => each.innerText.trim() === ${JSON.stringify(name)} && each.checkVisibility())`;
 
 beforeEach(async () => {
 	page = await openPage(
@@ -80,7 +81,7 @@ beforeEach(async () => {
 			plugins: [ROOT, TEST_MODEL_PROVIDER],
 			as: owner,
 			viewport: { width: 1500, height: 950, phone: false },
-			colorScheme: "light",
+			colorScheme: "dark",
 		},
 		context,
 	);
@@ -102,11 +103,14 @@ beforeEach(async () => {
 			ctx,
 		);
 		session = made.workspace;
-		const draft = async (name: string, input: { light?: ThemeData; dark?: ThemeData }) =>
-			(await makeThing(things, DraftKind, { workspace: session, name, input, by }, ctx)).thing;
-		one = await draft("One", { dark: dark("#101820"), light: themeOf("orchard-breeze") });
-		two = await draft("Two", { dark: dark("#201018"), light: themeOf("glacier-mint") });
 	});
+	draft = (name, input) =>
+		root(async (ctx) => {
+			const things = await ctx.get(Things, {});
+			return (await makeThing(things, DraftKind, { workspace: session, name, input, by }, ctx)).thing;
+		});
+	one = await draft("One", { dark: dark("#101820"), light: themeOf("orchard-breeze") });
+	two = await draft("Two", { dark: dark("#201018"), light: themeOf("glacier-mint") });
 	await page.open(`/at/w/${session}?app=pi.coding.app`);
 	await page.browser.wait(`document.querySelector("[data-composer-field]") !== null`);
 	await page.browser.type("[data-composer-field] [contenteditable], [data-composer-field] textarea", "Tell me more.");
@@ -126,6 +130,9 @@ async function open(name: string): Promise<void> {
 	await ready();
 }
 
+/** Opens the colours, comments and changes. */
+const editing = () => press(`document.querySelector("[data-themes-edit]")`);
+
 /** Changes a draft on the server, as an agent or another person would. */
 const change = (thing: DraftId, value: string) =>
 	page.server.host.root(async (ctx) => {
@@ -136,22 +143,25 @@ const change = (thing: DraftId, value: string) =>
 		}, ctx);
 	}, context);
 
-it("compares a draft with another draft, live, and keeps the choice over another tab and a reload", async () => {
+it("opens for choosing, compares with another draft, live, and keeps what a person looks at over a tab and a reload", async () => {
 	await open("One");
+	assert.ok(
+		await evaluate(`document.querySelector("[data-themes-hex], [data-themes-say], [data-themes-change]") === null`),
+	);
 	await press(`document.querySelector("[data-themes-pick]")`);
 	await page.browser.wait(`document.querySelector('[role="option"]') !== null`);
 	const groups = await evaluate(
 		`[...document.querySelectorAll('[role="group"]')].filter((each) => each.querySelector('[role="option"]')).map((each) => each.innerText.split("\\n").slice(0, 3).map((line) => line.trim()))`,
 	);
 	assert.deepEqual(groups, [
-		["Drafts", "This draft, light", "Two, light"],
-		["Light themes", "Glacier Mint", "Alpine Milk"],
+		["Drafts", "Two", "One, light"],
 		["Dark themes", "Merino Dark", "Waffle Cat"],
+		["Light themes", "Glacier Mint", "Alpine Milk"],
 	]);
-	await press(option("Two, dark"));
+	await press(option("Two"));
 	await ready();
 	assert.deepEqual(await grounds(), ["#101820", "#201018"]);
-	assert.match(await evaluate(`document.querySelector("[data-themes-pick]").innerText`), /Compare with\s*Two, dark/);
+	assert.match(await evaluate(`document.querySelector("[data-themes-pick]").innerText`), /Compare with\s*Two/);
 	await change(two, "#331122");
 	await page.browser.wait(
 		`${FRAMES}[1].contentDocument.documentElement.style.getPropertyValue("--semantic-color-background-canvas") === "#331122"`,
@@ -159,10 +169,9 @@ it("compares a draft with another draft, live, and keeps the choice over another
 	// The other side of both, and back.
 	await press(button("Light"));
 	const [mine, theirs] = [themeOf("orchard-breeze").background, themeOf("glacier-mint").background];
-	await page.browser.wait(`document.querySelector("[data-themes-pick]").innerText.includes("Two, light")`);
 	assert.deepEqual(await grounds(), [mine, theirs]);
 	await press(button("Dark"));
-	await page.browser.wait(`document.querySelector("[data-themes-pick]").innerText.includes("Two, dark")`);
+	await editing();
 	await press(button("Samples"));
 	await page.browser.wait(
 		`${FRAMES}.every((frame) => frame.contentDocument.querySelector("[data-transcript-scroller]") === null)`,
@@ -194,6 +203,7 @@ it("shows the place the person reads, scrolls the frames together, and is never 
 	assert.notEqual(at, early);
 	await stand(at);
 	// A copy taken anew stands there too.
+	await editing();
 	await press(`document.querySelector("[data-themes-copy]")`);
 	await ready();
 	await stand(at);
@@ -203,6 +213,7 @@ it("shows the place the person reads, scrolls the frames together, and is never 
 		`(() => { const [a, b] = ${FRAMES}.map((frame) => ${TOP}(frame.contentDocument)); return a === b && a !== ${JSON.stringify(at)}; })()`,
 	);
 	assert.equal(await evaluate(`${TOP}(document)`), at);
+	await press(button("Done"));
 	const scales: number[] = [];
 	for (const width of [1100, 1500, 1800, 2200, 2600, 3400, 4200]) {
 		await page.browser.size({ width, height: 1000, phone: false });
@@ -234,6 +245,7 @@ it("shows the place the person reads, scrolls the frames together, and is never 
 
 it("undoes a side written over, and takes a short color code or says why not", async () => {
 	await open("One");
+	await editing();
 	await change(one, "#203040");
 	await page.browser.wait(
 		`/changed Dark, Page/.test(document.querySelector('[data-themes-change="color"]')?.innerText)`,
@@ -263,6 +275,7 @@ it("undoes a side written over, and takes a short color code or says why not", a
 
 it("asks the session's agent about the open comments, once, and shows its answer", async () => {
 	await open("One");
+	await editing();
 	await page.browser.type("[data-themes-say]", "Cooler links.");
 	await press(button("Comment"));
 	await press(button("Ask the agent"));
@@ -271,7 +284,7 @@ it("asks the session's agent about the open comments, once, and shows its answer
 		`[...document.querySelectorAll("article[data-transcript-user]")].at(-1).innerText`,
 	);
 	assert.match(said, /act on my comments on the theme draft\s*@?\s*One/);
-	assert.match(said, /- Dark, Accent text: Cooler links\./);
+	assert.match(said, /- Dark, Links: Cooler links\./);
 	assert.ok(await evaluate(`document.querySelector("[data-themes-ask]") === null`));
 	assert.equal(await evaluate(`document.querySelector("[data-themes-hex]").value`), "#6fb7c9");
 	// Asked about and not answered yet: still so after a reload. The comment is on the colour picked after "Whole draft".
@@ -294,4 +307,44 @@ it("asks the session's agent about the open comments, once, and shows its answer
 	await press(button("Resolve"));
 	await page.browser.wait(`document.querySelector("[data-themes-comment-id]") === null`);
 	assert.ok(await evaluate(`document.activeElement.matches("[data-themes-say]")`));
+});
+
+it("steps through the other drafts in the whole window, and takes a comment on one without closing it", async () => {
+	await draft("Three", { dark: dark("#0a2a1a") });
+	await open("One");
+	await press(`document.querySelector("[data-themes-full]")`);
+	await page.browser.wait(`document.querySelector("[data-themes-whole]") !== null`);
+	await ready();
+	const key = async (key: string, code: number) => {
+		for (const type of ["keyDown", "keyUp"])
+			await page.browser.call("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: code });
+	};
+	const beside = (name: string) =>
+		page.browser.wait(
+			`document.querySelector("[data-themes-whole] [data-themes-pick]").innerText.endsWith(${JSON.stringify(name)})`,
+		);
+	await beside("Two");
+	await key("ArrowRight", 39);
+	await beside("Three");
+	assert.deepEqual(await grounds(), ["#101820", "#0a2a1a"]);
+	await press(`document.querySelector("[data-themes-whole] [data-themes-next]")`);
+	await beside("Two");
+	await key("ArrowLeft", 37);
+	await beside("Three");
+	await press(`[...document.querySelectorAll("[data-themes-whole] [data-themes-remark]")].at(-1)`);
+	await page.browser.type("[data-themes-remark-box] textarea", "Softer.");
+	await key("ArrowRight", 39);
+	await beside("Three");
+	await press(button("Comment", `document.querySelector("[data-themes-remark-box]")`));
+	await page.browser.wait(`${button("1 comment")} !== undefined`);
+	await page.browser.escape();
+	await page.browser.wait(`document.querySelector("[data-themes-remark-box]") === null`);
+	assert.ok(await evaluate(`document.querySelector("[data-themes-whole]") !== null`), "Escape closed the box alone");
+	// It is on the draft it was written over.
+	await page.browser.escape();
+	await open("Three");
+	await editing();
+	await page.browser.wait(
+		`/Whole draft[^]*Softer/.test(document.querySelector("[data-themes-comment-id]")?.innerText)`,
+	);
 });

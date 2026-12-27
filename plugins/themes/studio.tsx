@@ -1,10 +1,13 @@
-// A draft's view: two frames of the person's own page, in the draft and in what it is compared to; every colour of the
-// side shown, with what Pi draws in its place and why; and the comments. The draft is the same for everyone who has it
+// A draft's view. It opens for choosing: two large frames of the person's own page, in the draft and in what it is
+// compared to, which they go through one by one. Editing opens the rest: every colour of the side shown, with what Pi
+// draws in its place and why, the changes and the comments. The draft is the same for everyone who has it
 // open; the side shown, what it is compared to and the colour picked are each person's own.
 
-import { IconButton, Modal, SegmentedControl } from "@earendil-works/elanor-react";
+import { Button, IconButton, Modal, SegmentedControl } from "@earendil-works/elanor-react";
 import type { Static } from "@earendil-works/pi-roam/v1";
 import {
+	ChevronLeftIcon,
+	ChevronRightIcon,
 	CloseIcon,
 	ErrorLine,
 	type MakeProps,
@@ -21,18 +24,19 @@ import {
 	useSheet,
 } from "@earendil-works/pi-roam/v1/web";
 import { CommandScopeProvider, useOverlayCommandScope } from "@earendil-works/pi-roam/v1/web/kit";
-import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AskAgent } from "./ask-agent.tsx";
-import { type Beside, onSide, useBeside } from "./beside.ts";
+import { type Commented, useBeside } from "./beside.ts";
 import { type ColorName, withColor } from "./colors.ts";
 import { type DraftInput, type DraftKind, type Side, View } from "./contract.ts";
+import { useLook } from "./look.tsx";
 import { messages } from "./messages.ts";
 import { copyPage, isLoading, type PageCopy, STUDIO } from "./page-copy.ts";
 import { Pick } from "./pick.tsx";
 import styles from "./studio.module.css";
 import { Changes } from "./studio-changes.tsx";
 import { ColorDetail, ColorList } from "./studio-colors.tsx";
-import { Comments } from "./studio-comments.tsx";
+import { Comments, Remark } from "./studio-comments.tsx";
 import { THEMES, themeOf, themesOf } from "./themes/catalogue.ts";
 import type { ThemeData } from "./themes/theme.ts";
 import { TwinFrame } from "./twin-frame.tsx";
@@ -41,8 +45,8 @@ export const STUDIO_READ = ["draft", "changes"] as const;
 
 /** What each person looks at on each draft, in this browser: it outlasts another tab in its place, and a reload. */
 const Looking = plugin("ronsanzone.themes").pageSlot<Static<typeof View>>("looking", {
-	initial: { side: null, beside: null, samples: false, color: "accent" },
-	stored: { version: 1, schema: View },
+	initial: { side: null, beside: null, editing: false, samples: false, color: "accent" },
+	stored: { version: 2, schema: View },
 });
 
 /** How long a colour rests before it is saved: a colour picker gives one at every move. */
@@ -64,7 +68,9 @@ export function Studio({ held, workspace, thing }: ThingViewProps<typeof DraftKi
 	const { draft, changes } = held.data;
 	const { edit, discuss } = held.can;
 	const [looking, look] = usePageSlot(Looking, thing);
-	const side: Side = looking.side ?? (draft.dark === null && draft.light !== null ? "light" : "dark");
+	// First the side the person's own page shows, where the draft has it.
+	const { shown } = useLook();
+	const side: Side = looking.side ?? (draft[shown] !== null ? shown : draft.light !== null ? "light" : "dark");
 	const name = looking.color;
 	const see = (next: Partial<typeof looking>) => look((now) => ({ ...now, ...next }));
 	const action = useAction(held);
@@ -99,13 +105,13 @@ export function Studio({ held, workspace, thing }: ThingViewProps<typeof DraftKi
 	};
 	const show = (next: Side) => {
 		settle();
-		see({ side: next, beside: looking.beside === null ? null : onSide(looking.beside, next, groups) });
+		see({ side: next });
 	};
 
 	const saved = draft[side];
 	const theme = saved !== null && trying?.side === side ? withColor(saved, trying.name, trying.value) : saved;
 
-	const { groups, beside, name: draftName } = useBeside({ workspace, thing }, draft, side, looking.beside);
+	const { groups, beside, steps, name: draftName } = useBeside({ workspace, thing }, draft, side, looking.beside);
 
 	// `undefined` until the page beside is there whole, so its copy has no placeholders; `null`: nothing to copy.
 	const [copy, setCopy] = useState<PageCopy | null>();
@@ -131,45 +137,117 @@ export function Studio({ held, workspace, thing }: ThingViewProps<typeof DraftKi
 		document.addEventListener("scroll", scrolled, { capture: true, passive: true });
 		return () => document.removeEventListener("scroll", scrolled, { capture: true });
 	}, [copy]);
-	const page = looking.samples ? null : copy;
+	const { editing } = looking;
+	const page = editing && looking.samples ? null : copy;
 	const sheet = useSheet();
 
 	const openOn = (color: ColorName) =>
 		draft.comments.filter(({ about, resolved }) => !resolved && about?.side === side && about.color === color).length;
 
-	const bar = (end: ReactNode) => (
-		<div className={styles.bar}>
-			<SegmentedControl.Root
-				aria-label={t("side")}
-				onValueChange={([next]) => {
-					if (next !== undefined) show(next as Side);
-				}}
-				value={[side]}
-			>
-				<SegmentedControl.Item value="light">{t("light")}</SegmentedControl.Item>
-				<SegmentedControl.Item value="dark">{t("dark")}</SegmentedControl.Item>
-			</SegmentedControl.Root>
-			<div className={styles.beside}>
-				<Pick
-					groups={groups}
-					label={t("compareWith")}
-					onPick={(value) => see({ beside: value })}
-					value={beside.value}
-				/>
+	const step = (by: 1 | -1) => {
+		if (steps.length < 2) return;
+		const at = steps.indexOf(beside.value);
+		const next = at < 0 ? (by === 1 ? 0 : steps.length - 1) : (at + by + steps.length) % steps.length;
+		see({ beside: steps[next]! });
+	};
+	/** Left and Right go through the themes, wherever they do nothing else. */
+	const stepped = (event: KeyboardEvent<HTMLElement>) => {
+		const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key] as 1 | -1 | undefined;
+		const target = event.target as Element;
+		if (by === undefined || event.defaultPrevented || event.metaKey || event.altKey || event.ctrlKey) return;
+		if (!event.currentTarget.contains(target) || target.closest("textarea, [aria-pressed]") !== null) return;
+		event.preventDefault();
+		step(by);
+	};
+	const next = useRef<HTMLButtonElement>(null);
+
+	const sides = (
+		<SegmentedControl.Root
+			aria-label={t("side")}
+			onValueChange={([chosen]) => {
+				if (chosen !== undefined) show(chosen as Side);
+			}}
+			value={[side]}
+		>
+			<SegmentedControl.Item value="light">{t("light")}</SegmentedControl.Item>
+			<SegmentedControl.Item value="dark">{t("dark")}</SegmentedControl.Item>
+		</SegmentedControl.Root>
+	);
+	const place = steps.indexOf(beside.value);
+	const choice = (whole: boolean) => {
+		const pick = (
+			<Pick
+				groups={groups}
+				label={t("compareWith")}
+				onPick={(value) => see({ beside: value })}
+				value={beside.value}
+			/>
+		);
+		if (steps.length < 2) return pick;
+		return (
+			<>
+				<IconButton
+					aria-label={t("previous")}
+					data-themes-previous=""
+					onClick={() => step(-1)}
+					title={t("previous")}
+				>
+					<ChevronLeftIcon />
+				</IconButton>
+				{pick}
+				<IconButton
+					aria-label={t("next")}
+					data-themes-next=""
+					onClick={() => step(1)}
+					ref={whole ? next : undefined}
+					title={t("next")}
+				>
+					<ChevronRightIcon />
+				</IconButton>
+				{place < 0 ? null : (
+					<small className={styles.place}>{t("placeOf", String(place + 1), String(steps.length))}</small>
+				)}
+			</>
+		);
+	};
+	const mine = { thing, name: draftName, comments: draft.comments, discuss };
+	const frames = (whole: boolean) => {
+		const shared = { copy: page, least: whole ? FULL_WIDTH : PANE_WIDTH };
+		const remark = (of: Commented | undefined) =>
+			whole && of?.discuss !== undefined ? <Remark key={of.thing} of={of} workspace={workspace} /> : null;
+		return (
+			<div className={styles.frames}>
+				<Framed
+					{...shared}
+					empty={t("noSide", draftName, side)}
+					label={draftName}
+					remark={remark(mine)}
+					theme={theme}
+				>
+					<strong className={styles.draft}>{draftName}</strong>
+				</Framed>
+				<Framed {...shared} empty="" label={beside.label} remark={remark(beside.of)} theme={beside.theme}>
+					{choice(whole)}
+				</Framed>
 			</div>
-			<SegmentedControl.Root
-				aria-label={t("framesShow")}
-				onValueChange={([next]) => {
-					if (next !== undefined) see({ samples: next === "samples" });
-				}}
-				value={[page === null ? "samples" : "page"]}
-			>
-				<SegmentedControl.Item disabled={copy === null} value="page">
-					{t("yourPage")}
-				</SegmentedControl.Item>
-				<SegmentedControl.Item value="samples">{t("samples")}</SegmentedControl.Item>
-			</SegmentedControl.Root>
-			<div className={styles.end}>
+		);
+	};
+	const workbench = (
+		<>
+			<div className={styles.shown}>
+				<SegmentedControl.Root
+					aria-label={t("framesShow")}
+					density="compact"
+					onValueChange={([chosen]) => {
+						if (chosen !== undefined) see({ samples: chosen === "samples" });
+					}}
+					value={[page === null ? "samples" : "page"]}
+				>
+					<SegmentedControl.Item disabled={copy === null} value="page">
+						{t("yourPage")}
+					</SegmentedControl.Item>
+					<SegmentedControl.Item value="samples">{t("samples")}</SegmentedControl.Item>
+				</SegmentedControl.Root>
 				<IconButton
 					aria-label={t("copyAgain")}
 					data-themes-copy=""
@@ -178,36 +256,7 @@ export function Studio({ held, workspace, thing }: ThingViewProps<typeof DraftKi
 				>
 					<RefreshIcon />
 				</IconButton>
-				{end}
 			</div>
-			{copy === null ? <p>{t("noCopy")}</p> : null}
-		</div>
-	);
-	const frames = (least: number) => (
-		<div className={styles.frames}>
-			<Framed beside={{ label: t("draftSide", side), theme }} copy={page} least={least} />
-			<Framed beside={beside} copy={page} least={least} />
-		</div>
-	);
-
-	return (
-		<div className={styles.studio} {...{ [STUDIO]: "" }}>
-			{bar(
-				<IconButton aria-label={t("full")} data-themes-full="" onClick={() => sheet.open(FULL)} title={t("full")}>
-					<OpenInFullIcon />
-				</IconButton>,
-			)}
-			{frames(PANE_WIDTH)}
-			{sheet.isOpen(FULL) ? (
-				<Full close={sheet.close}>
-					{bar(
-						<IconButton aria-label={t("close")} data-themes-close="" onClick={sheet.close} title={t("close")}>
-							<CloseIcon />
-						</IconButton>,
-					)}
-					{frames(FULL_WIDTH)}
-				</Full>
-			) : null}
 			<div className={styles.workbench}>
 				{theme === null ? null : <ColorList name={name} onPick={pick} openOn={openOn} theme={theme} />}
 				<div className={styles.side}>
@@ -252,26 +301,81 @@ export function Studio({ held, workspace, thing }: ThingViewProps<typeof DraftKi
 					/>
 				</div>
 			</div>
+		</>
+	);
+
+	const hint = copy === null ? <p className={styles.hint}>{t("noCopy")}</p> : null;
+
+	return (
+		<div className={styles.studio} data-editing={editing || undefined} {...{ [STUDIO]: "" }}>
+			{/* biome-ignore lint/a11y/noStaticElementInteractions: the keys pressed on the controls inside. */}
+			<div className={styles.choosing} onKeyDown={stepped}>
+				<div className={styles.bar}>
+					{sides}
+					<div className={styles.end}>
+						<Button
+							data-themes-full=""
+							hierarchy="secondary"
+							iconStart={<OpenInFullIcon />}
+							onClick={() => sheet.open(FULL)}
+						>
+							{t("full")}
+						</Button>
+						<Button
+							data-themes-edit=""
+							hierarchy={editing ? "primary" : "secondary"}
+							onClick={() => {
+								settle();
+								see({ editing: !editing });
+							}}
+						>
+							{t(editing ? "done" : edit === undefined ? "details" : "edit")}
+						</Button>
+					</div>
+				</div>
+				{hint}
+				{frames(false)}
+			</div>
+			{sheet.isOpen(FULL) ? (
+				<Full close={sheet.close} focus={next} onKeyDown={stepped}>
+					<div className={styles.bar}>
+						{sides}
+						<div className={styles.end}>
+							<IconButton aria-label={t("close")} data-themes-close="" onClick={sheet.close} title={t("close")}>
+								<CloseIcon />
+							</IconButton>
+						</div>
+					</div>
+					{hint}
+					{frames(true)}
+				</Full>
+			) : null}
+			{editing ? workbench : null}
 		</div>
 	);
 }
 
 function Framed(props: {
-	readonly beside: Omit<Beside, "value">;
+	readonly theme: ThemeData | null;
 	readonly copy: PageCopy | null | undefined;
 	readonly least: number;
+	readonly label: string;
+	/** What stands in the place of a side that is empty. */
+	readonly empty: string;
+	readonly remark: ReactNode;
+	/** What the frame shows, in its heading's place. */
+	readonly children: ReactNode;
 }) {
-	const {
-		beside: { label, theme },
-		copy,
-		least,
-	} = props;
+	const { theme, copy, least, label, empty, remark, children } = props;
 	const { t } = useMessages(messages);
 	return (
 		<figure className={styles.framed}>
-			<figcaption>{label}</figcaption>
+			<figcaption>
+				{children}
+				{remark}
+			</figcaption>
 			{theme === null ? (
-				<p className={styles.noFrame}>{t("noSide")}</p>
+				<p className={styles.noFrame}>{empty}</p>
 			) : copy === undefined ? (
 				<div className={styles.box} style={{ background: theme.background }} />
 			) : (
@@ -282,19 +386,36 @@ function Framed(props: {
 }
 
 /** The frames in the whole window, a sheet: Back and Escape close it. */
-function Full({ children, close }: { readonly children: ReactNode; readonly close: () => void }) {
+function Full(props: {
+	readonly children: ReactNode;
+	readonly close: () => void;
+	readonly focus: RefObject<HTMLButtonElement | null>;
+	readonly onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
+}) {
+	const { children, close, focus, onKeyDown } = props;
 	const { t } = useMessages(messages);
 	const scope = useOverlayCommandScope();
 	return (
 		<Modal.Root
-			onOpenChange={(open) => {
-				if (!open) close();
+			onOpenChange={(open, details) => {
+				if (open) return;
+				// Escape in the box of a comment closes that alone.
+				if (details.reason === "escape-key" && document.activeElement?.closest("[data-themes-remark-box]"))
+					details.cancel();
+				else close();
 			}}
 			open
 		>
 			<Modal.Portal>
 				<Modal.Viewport className={styles.fullPlace}>
-					<Modal.Popup aria-label={t("full")} className={styles.full} data-themes-whole="" ref={scope.ref}>
+					<Modal.Popup
+						aria-label={t("full")}
+						className={styles.full}
+						data-themes-whole=""
+						initialFocus={focus}
+						onKeyDown={onKeyDown}
+						ref={scope.ref}
+					>
 						<CommandScopeProvider scope={scope}>{children}</CommandScopeProvider>
 					</Modal.Popup>
 				</Modal.Viewport>

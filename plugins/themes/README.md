@@ -27,20 +27,27 @@ Each command takes a key of your own under Keyboard shortcuts.
 A theme draft is a theme in the making, with a light and a dark side. In a session, press **+**, then **New…** and
 **Theme draft**, and choose the theme it starts from; or ask your agent for one. Open it beside a chat.
 
-- **The two frames** show your own page twice: in the draft, and in what you pick under **Compare with**: the draft's
-  other side, any other draft of the session or of the places above it, or a theme here. They scroll together, and follow
-  the chat beside them. **Samples** shows what a chat seldom does: buttons, statuses, pressed rows, a diff, charts.
-- **Compare in the whole window** draws both at their true size, for judging small text. Escape goes back.
+It opens for choosing: two large previews of your own page.
+
+- The first is the draft, the second what you pick under **Compare with**: another draft of the session or of the places
+  above it, the draft's own other side, or a theme here. The arrows beside it go through the other drafts one by one.
+  **Light** and **Dark** switch both. They scroll together, and follow the chat beside them.
+- **Full window** draws both at their true size, for judging small text. The Left and Right keys go through the drafts,
+  and **Comment** over a preview says something about that draft as a whole. Escape goes back.
+
+**Edit** opens the rest, and stays open on that draft until you press **Done**:
+
 - **The colors** are on the left, a split square where Pi draws another color than the draft's somewhere. Pick one to
   change it. **What Pi draws** names each place, the color used there, and why it differs.
+- **Samples** shows what a chat seldom does in the previews: buttons, statuses, pressed rows, a code change, charts.
 - **Changes** lists the last 20, yours and the agents'; what an agent changes for one request is one. **Undo** puts both
   sides back as they were before a change. On an older one it says how many newer ones go with it. That can be undone too.
 - **Comments** go on the color picked or on the whole draft. **Ask the agent** puts the open ones into the session's chat
-  as your message; the agent changes the draft and answers each, and your frames follow.
+  as your message; the agent changes the draft and answers each, and your previews follow.
 
-The frames hold a still copy of the page. **Copy the page again** takes a new one, also after you change the look. The
+The previews hold a still copy of the page. **Copy the page again** takes a new one, also after you change the look. The
 copy stays in that browser window's memory: it isn't saved, sent or shown to anyone else who opens the draft. Terminals
-and widgets are blank in it. On a phone, or with no chat beside the studio, the frames show the samples.
+and widgets are blank in it. On a phone, or with no chat beside the studio, the previews show the samples.
 
 A draft doesn't change your own theme, and isn't in the list of themes. Editors of its place change it, Participants
 comment, Viewers look.

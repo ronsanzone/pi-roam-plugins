@@ -97,6 +97,9 @@ export const View = obj({
 	side: nullable(Side),
 	/** What the draft is compared with, by the choice's value (`beside.ts`); `null`: what it started from. */
 	beside: nullable(str()),
+	/** Whether the colours, comments and changes are open. */
+	editing: bool(),
+	/** While editing: samples of what Pi draws in the frames' place of the page. */
 	samples: bool(),
 	color: Color,
 });
