@@ -1,21 +1,218 @@
 /*
  * Pi on an iPhone Duo. iOS keeps 84 points at the glass's right edge for the clock, the battery and the camera, closed
- * and open sideways, and gives a home screen web app the rest: 382 of 466 points closed, 867 of 951 open. What a page
- * can do there is not waste its own part. Pi's parts are named by their data attributes; Elanor's tokens only.
+ * and open sideways, and draws a home screen app under it from 27.3 on: 466 points closed, 951 open, 84 of them the strip. Pi's parts are named by their data attributes; Elanor's tokens only.
  *
  * Closed: (width < 40rem), also sideways and in half of the open phone. Open: [data-duo-open], set by columns.ts.
  */
 
-/*
- * If iOS ever draws the page under the strip (it did on 27.1), nothing to read or press may lie there: the page keeps
- * out of it by the safe area, its background runs on. 0 wherever iOS keeps the strip itself.
- */
+/* Nothing to read or press lies under the clock; the page's background runs on to the edge. */
 @media (pointer: coarse) {
 	[data-frame] {
 		box-sizing: border-box;
-		padding-right: env(safe-area-inset-right, 0px);
-		padding-left: env(safe-area-inset-left, 0px);
+		padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
 	}
+
+	/* The bar over an open phone's tabs is placed against the window, not in the frame's padding. */
+	[data-frame] > [data-top-bar="row"] {
+		width: calc(100% - env(safe-area-inset-right, 0px));
+	}
+}
+
+[data-duo-add] {
+	position: relative;
+}
+
+/* The strip has room below the clock, 174 points of it closed and 124 open (strip-bar.tsx): a group for the way to the
+ * sidebar, one for the shown chat. */
+[data-duo-bar] {
+	position: fixed;
+	z-index: 1;
+	top: calc(186px - var(--duo-gap, 0px));
+	right: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-medium);
+	inline-size: env(safe-area-inset-right);
+
+	& [data-icon-button] {
+		position: relative;
+		inline-size: 46px;
+		block-size: 48px;
+	}
+
+	& svg {
+		inline-size: 24px;
+		block-size: 24px;
+	}
+
+	& [data-duo-mirrored] {
+		transform: scaleX(-1);
+	}
+}
+
+[data-duo-open] [data-duo-bar] {
+	top: calc(136px - var(--duo-gap, 0px));
+}
+
+[data-duo-group] {
+	display: flex;
+	flex-direction: column;
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	border-radius: 24px;
+	overflow: hidden;
+
+	&:empty {
+		display: none;
+	}
+}
+
+[data-duo-badge] {
+	position: absolute;
+	inset-block-start: 9px;
+	inset-inline-end: 7px;
+	inline-size: 9px;
+	block-size: 9px;
+	border-radius: 50%;
+	background: var(--semantic-color-icon-information);
+	box-shadow: 0 0 0 2px var(--semantic-color-background-canvas);
+}
+
+/* What a button of the bar opens, beside it. */
+[data-duo-panel] {
+	inline-size: 280px;
+	max-block-size: min(var(--available-height), 460px);
+	border-radius: 16px;
+	overflow: auto;
+	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+
+	& dl {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		align-items: center;
+		gap: var(--semantic-dimension-space-gap-small) var(--semantic-dimension-space-gap-medium);
+		margin: 0;
+		padding-block: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+	}
+
+	& dt {
+		color: var(--semantic-color-text-secondary);
+		font: var(--semantic-typography-ui-secondary);
+	}
+
+	& dd {
+		display: flex;
+		justify-content: flex-end;
+		min-inline-size: 0;
+		margin: 0;
+	}
+
+	/* The figure beside it says what the little meter would. */
+	& [data-composer-figures] [role="meter"] {
+		display: none;
+	}
+
+	& li:last-child {
+		border-block-end: 0;
+	}
+}
+
+[data-duo-strip] {
+	/* What stands beside the clock or in the sidebar leaves the title bar, the tabs and the sidebar's foot. */
+	& [data-title-bar] [data-account],
+	& [data-title-bar] [data-duo-add],
+	& [data-top-bar="phone"] [data-title-bar-slot="items"],
+	& [data-coding-rail-collapse],
+	& [data-coding-area] [data-coding-add],
+	& [data-coding-here-share] {
+		display: none;
+	}
+
+	/* The bot has a bubble of its own near the thumb, drawn only while the sidebar he lives in is away (Bots' bar). */
+	& [data-title-bar] [data-bot-bar] {
+		position: fixed;
+		right: calc((env(safe-area-inset-right) - 50px) / 2);
+		bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+		display: grid;
+		place-items: center;
+		inline-size: 50px;
+		block-size: 50px;
+		border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+		border-radius: 50%;
+	}
+
+	/* What he says stands over his head, clear of Send. */
+	& [data-bot-bar] [data-peek] {
+		inset-block: auto calc(100% + 12px);
+		inset-inline-end: 0;
+
+		&::before {
+			display: none;
+		}
+	}
+
+	&[data-duo-open] [data-bot-bar] [data-peek] {
+		inset-block-end: calc(100% + 46px);
+	}
+
+	& [data-top-bar="phone"] [data-title-bar-slot="title"] {
+		padding-inline-start: var(--semantic-dimension-space-padding-small);
+	}
+
+	/* Open, with the sidebar away, the chat's name stands where its tab would: a chat alone needs no tab. */
+	&[data-duo-open]
+		[data-coding-app]:has(> [data-coding-sidebar][data-collapsed])
+		[data-pane-solo="transcript"]
+		[data-pane-tab] {
+		visibility: hidden;
+	}
+
+	&[data-duo-open] [data-top-bar="row"] [data-title-bar-slot="title"] {
+		position: absolute;
+		inset-block: 0;
+		left: var(--semantic-dimension-space-padding-medium);
+		right: auto;
+		align-items: center;
+		max-inline-size: calc(var(--duo-fold) - 2 * var(--semantic-dimension-space-padding-medium));
+	}
+
+	/* Beside a view the band of tabs needs 200 points of the row left free, or it goes below the name. */
+	&[data-duo-beside] [data-top-bar="row"] [data-title-bar-slot="title"] {
+		max-inline-size: calc(var(--duo-fold) - 232px);
+	}
+
+	/* A hidden sidebar is gone: no narrow one is left. */
+	& [data-coding-sidebar][data-collapsed] {
+		display: none;
+	}
+}
+
+/* The gap iOS leaves (gap.ts): the page is as tall as the glass, and so is what lies over all of it. */
+[data-duo-gap] {
+	&,
+	& body,
+	& #root,
+	& [data-frame] {
+		block-size: 100lvh;
+	}
+
+	& [data-frame] {
+		--frame-block-size: 100lvh;
+	}
+
+	& :is([class*="drawer-module_viewport"], [class*="modal-module_viewport"], [class*="-module_backdrop"]) {
+		inset-block: calc(-1 * var(--duo-gap, 0px)) auto;
+		block-size: 100lvh;
+	}
+
+	& [data-coding-drawer-kept] {
+		block-size: 100lvh;
+	}
+}
+
+/* A sheet runs under the clock; what it holds doesn't. */
+[data-duo-strip] [role="dialog"]:not([data-coding-drawer-kept], [data-duo-panel]) {
+	padding-right: env(safe-area-inset-right);
 }
 
 /* Closed: what is around the text gives way to it. */
@@ -51,11 +248,6 @@
 	[data-composer][data-empty]:not(:focus-within) [data-composer-attach] {
 		order: -1;
 		margin: 0;
-	}
-
-	/* The invitation stands over the text's last line; Share is in Search and in the session's menu. */
-	[data-coding-here-share] {
-		display: none;
 	}
 
 	/* One row below it. Where the session works stands in Session info, behind "+". */
@@ -96,15 +288,6 @@
 		display: none;
 	}
 
-	/* The session's name stands over the chat, at the fold, so both bands of tabs keep to the window's top row. */
-	& [data-top-bar="row"] [data-title-bar-slot="title"] {
-		position: absolute;
-		inset-block: 0;
-		align-items: center;
-		right: calc(100% - var(--duo-fold) + var(--semantic-dimension-space-padding-medium));
-		max-inline-size: 11rem;
-	}
-
 	/* Pi's first share for a view opened beside the chat, until the divider is dragged. */
 	& [data-direction="row"] > [data-share="0.600"]:first-child:has(+ * + [data-share]:last-child) {
 		/* biome-ignore lint/complexity/noImportantStyles: Pi writes the share as an inline style. */
@@ -137,8 +320,4 @@
 	block-size: 6px;
 	border-radius: 50%;
 	background: var(--semantic-color-icon-primary);
-}
-
-[data-duo-add] {
-	position: relative;
 }
