@@ -13,20 +13,20 @@ import {
 	DarkTheme,
 	LightTheme,
 	Look as LookPreference,
-	Paper as PaperPreference,
+	Papers as PapersPreference,
 	TintInterface,
 } from "./preferences.ts";
 import { DEFAULT_SKIN, isSkin, type Skin, wear } from "./skins.ts";
 import "./skins.module.css";
 import { type Appearance, isPair, type ThemeData, themeOf, themesOf, type Wearable } from "./themes/catalogue.ts";
-import { isPaper, onPaper, type Paper } from "./themes/papers.ts";
+import { laidOn, type Paper, type Papers } from "./themes/papers.ts";
 import { Yohaku } from "./yohaku.tsx";
 
 /**
  * What is shown ahead of the preferences: `tried` until it is let go, `chosen` from the pick
  * until the preference says the same, so the old theme never shows between the two.
  */
-type Chosen = Partial<Pick<Choice, Appearance | "paper">>;
+type Chosen = Partial<Pick<Choice, Appearance | "papers">>;
 type Ahead = { readonly tried?: ThemeData; readonly chosen: Chosen };
 
 let ahead: Ahead = { chosen: {} };
@@ -55,8 +55,10 @@ function choosing(chosen: { readonly [Key in keyof Chosen]: Chosen[Key] | undefi
 }
 
 /** The theme of `appearance` as `choice` has it, on its paper. */
-export const dressed = (choice: Pick<Choice, Appearance | "paper">, appearance: Appearance): ThemeData =>
-	onPaper(themeOf(choice[appearance]), choice.paper);
+export const dressed = (choice: Pick<Choice, Appearance | "papers">, appearance: Appearance): ThemeData =>
+	laidOn(themeOf(choice[appearance]), choice.papers);
+
+const same = (one: Papers, other: Papers) => JSON.stringify(one) === JSON.stringify(other);
 
 const DARK = "(prefers-color-scheme: dark)";
 
@@ -82,7 +84,7 @@ function useLive<T extends JsonValue>(preference: Preference<T>): T | undefined 
 
 /** The choice this browser kept, or `undefined` for none, or one naming a theme no longer here. */
 function remembered(): Choice | undefined {
-	const { mode, light, dark, paper, tint, skin } = keptChoice() ?? {};
+	const { mode, light, dark, papers, tint, skin } = keptChoice() ?? {};
 	const known = (appearance: Appearance, id: unknown) => themesOf[appearance].some((theme) => theme.id === id);
 	if (mode !== "system" && mode !== "light" && mode !== "dark") return undefined;
 	if (!known("light", light) || !known("dark", dark)) return undefined;
@@ -91,7 +93,7 @@ function remembered(): Choice | undefined {
 		mode,
 		light: light!,
 		dark: dark!,
-		paper: isPaper(paper) ? paper : "own",
+		papers: typeof papers === "object" && papers !== null ? papers : {},
 		tint: tint !== false,
 		skin: isSkin(skin) ? skin : DEFAULT_SKIN,
 	};
@@ -102,7 +104,7 @@ export function ThemeHold() {
 	const mode = useLive(Theme);
 	const light = useLive(LightTheme);
 	const dark = useLive(DarkTheme);
-	const paper = useLive(PaperPreference);
+	const papers = useLive(PapersPreference);
 	const tint = useLive(TintInterface);
 	const skin = useLive(LookPreference);
 	// Until the preferences answer, and while the connection is away: what the head script drew already.
@@ -111,17 +113,17 @@ export function ThemeHold() {
 		mode !== undefined &&
 		light !== undefined &&
 		dark !== undefined &&
-		paper !== undefined &&
+		papers !== undefined &&
 		tint !== undefined &&
 		skin !== undefined &&
 		(last?.mode !== mode ||
 			last.light !== light ||
 			last.dark !== dark ||
-			last.paper !== paper ||
+			!same(last.papers, papers) ||
 			last.tint !== tint ||
 			last.skin !== skin)
 	)
-		setLast({ mode, light, dark, paper, tint, skin });
+		setLast({ mode, light, dark, papers, tint, skin });
 	const { tried, chosen } = useAhead();
 	const shown = useShown(last?.mode ?? "system");
 
@@ -148,8 +150,9 @@ export function ThemeHold() {
 	useLayoutEffect(() => {
 		if (chosen.light !== undefined && chosen.light === light) choosing({ light: undefined });
 		if (chosen.dark !== undefined && chosen.dark === dark) choosing({ dark: undefined });
-		if (chosen.paper !== undefined && chosen.paper === paper) choosing({ paper: undefined });
-	}, [chosen, light, dark, paper]);
+		if (chosen.papers !== undefined && papers !== undefined && same(chosen.papers, papers))
+			choosing({ papers: undefined });
+	}, [chosen, light, dark, papers]);
 	return worn === "yohaku" ? <Yohaku /> : null;
 }
 
@@ -162,7 +165,7 @@ export type Look = Choice & {
 	readonly setSkin: (skin: Skin, ctx: Context) => Promise<void>;
 	/** Makes a theme the one of its appearance, or a pair's two sides those of both. */
 	readonly choose: (one: Wearable, ctx: Context) => Promise<void>;
-	/** Puts the light theme on `paper`, and any chosen after it. */
+	/** Puts the light theme worn on `paper`; the others keep theirs. */
 	readonly setPaper: (paper: Paper, ctx: Context) => Promise<void>;
 };
 
@@ -174,7 +177,7 @@ export function useLook(): Look {
 	const [mode, setMode] = usePreference(Theme);
 	const [light, setLight] = usePreference(LightTheme);
 	const [dark, setDark] = usePreference(DarkTheme);
-	const [paper, savePaper] = usePreference(PaperPreference);
+	const [papers, savePapers] = usePreference(PapersPreference);
 	const [tint, setTint] = usePreference(TintInterface);
 	const [skin, setSkin] = usePreference(LookPreference);
 	const { chosen } = useAhead();
@@ -195,23 +198,20 @@ export function useLook(): Look {
 		},
 		[setLight, setDark],
 	);
-	const setPaper = useCallback(
-		async (next: Paper, ctx: Context) => {
-			choosing({ paper: next });
-			try {
-				await savePaper(next, ctx);
-			} catch (error) {
-				choosing({ paper: undefined });
-				throw error;
-			}
-		},
-		[savePaper],
-	);
+	const worn = { light: chosen.light ?? light, dark: chosen.dark ?? dark, papers: chosen.papers ?? papers };
+	const setPaper = async (paper: Paper, ctx: Context) => {
+		const next = { ...worn.papers, [worn.light]: paper };
+		choosing({ papers: next });
+		try {
+			await savePapers(next, ctx);
+		} catch (error) {
+			choosing({ papers: undefined });
+			throw error;
+		}
+	};
 	return {
 		mode,
-		light: chosen.light ?? light,
-		dark: chosen.dark ?? dark,
-		paper: chosen.paper ?? paper,
+		...worn,
 		tint,
 		skin,
 		shown: useShown(mode),

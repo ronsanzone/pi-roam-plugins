@@ -14,7 +14,7 @@ import { Theme } from "@earendil-works/pi-roam/v1/web/chrome";
 import { waitFor } from "@testing-library/dom";
 import { setPreference } from "../../../shared/page-tests/preferences.ts";
 import { HEAD_SCRIPT, TINTED } from "../first-paint.ts";
-import { DarkTheme, LightTheme, Look, Paper, TintInterface } from "../preferences.ts";
+import { DarkTheme, LightTheme, Look, Papers, TintInterface } from "../preferences.ts";
 import { SKIN } from "../skins.ts";
 import { themeOf } from "../themes/catalogue.ts";
 import { ThemesSection } from "../themes-section.tsx";
@@ -312,7 +312,7 @@ it("puts a pair on from the command menu", async () => {
 	await shows("yama-budo-light");
 });
 
-it("changes the paper and keeps the ink, over a change of theme and in the next page's first frame", async () => {
+it("changes the paper and keeps the ink, each theme remembering its own, also in the next page's first frame", async () => {
 	await opened();
 	await setPreference(page, Theme, "light");
 	page.render(<ThemesSection />);
@@ -322,16 +322,20 @@ it("changes the paper and keeps the ink, over a change of theme and in the next 
 	await page.user.click(option("cream"));
 	await waitFor(() => assert.equal(canvas(), "#edead9"));
 	assert.equal(ink(), before);
-	assert.deepEqual(sets().slice(1), [{ version: 1, value: "cream" }]);
+	assert.deepEqual(sets().slice(1), [{ version: 1, value: { "yuki-akari-light": "cream" } }]);
 	await waitFor(() => assert.equal(option("cream").getAttribute("aria-pressed"), "true"));
 	option("cream").blur();
+	// A new season comes on its own paper, and the old one is as it was left.
 	await page.user.click(option("yama-budo"));
-	await waitFor(() => assert.notEqual(ink(), before));
-	assert.equal(canvas(), "#edead9", "the paper stays under another theme");
-	await setPreference(page, Theme, "dark");
-	await shows("yama-budo-dark");
-	await setPreference(page, Theme, "light");
+	await shows("yama-budo-light");
+	await page.user.click(option("rose"));
+	await waitFor(() => assert.equal(canvas(), "#f3edea"));
+	await page.user.click(option("yuki-akari"));
 	await waitFor(() => assert.equal(canvas(), "#edead9"));
+	assert.equal(ink(), before);
+	// The first frame is kept once the choice is saved.
+	const kept = () => JSON.parse(localStorage.getItem("ronsanzone.themes.first-paint")!).choice.light;
+	await waitFor(() => assert.equal(kept(), "yuki-akari-light"));
 	await closePage();
 	new Function(HEAD_SCRIPT)();
 	assert.equal(canvas(), "#edead9");
@@ -350,8 +354,8 @@ it("tries papers on from the command menu", async () => {
 	await openSwitcher("change pa", "Change Paper…");
 	await page.user.keyboard("{ArrowDown}{Enter}");
 	await waitFor(() => assert.ok(document.querySelector("[data-themes-switcher]") === null));
-	assert.deepEqual(sets().slice(1), [{ version: 1, value: "cotton" }]);
+	assert.deepEqual(sets().slice(1), [{ version: 1, value: { "yuki-akari-light": "cotton" } }]);
 	assert.equal(canvas(), "#f0efec");
-	await setPreference(page, Paper, "own");
+	await setPreference(page, Papers, {});
 	await shows("yuki-akari-light");
 });

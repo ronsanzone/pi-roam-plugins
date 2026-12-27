@@ -34,7 +34,7 @@ export const messages = themesPlugin.messages({
 		yamaBudoMeans:
 			"Wild mountain grape, and the plum-purple ink named after it. Gold for what you press, plum for links.",
 		paper: "Paper",
-		paperMeans: "The page of your light theme. The text and accent colors stay.",
+		paperMeans: "The page of your light theme. Each theme remembers its own.",
 		paperName: (paper: string) =>
 			({ cotton: "Cotton", natural: "Natural", ivory: "Ivory", cream: "Cream", linen: "Linen", rose: "Rose" })[
 				paper
@@ -182,7 +182,7 @@ export const messages = themesPlugin.messages({
 		yamaBudoMeans:
 			"Wilde Bergtraube, und die pflaumenviolette Tinte, die nach ihr heißt. Gold für alles zum Drücken, Pflaume für Links.",
 		paper: "Papier",
-		paperMeans: "Die Seite deines hellen Themes. Text- und Akzentfarben bleiben.",
+		paperMeans: "Die Seite deines hellen Themes. Jedes Theme merkt sich seine.",
 		paperName: (paper: string) =>
 			({ cotton: "Baumwolle", natural: "Natur", ivory: "Elfenbein", cream: "Creme", linen: "Leinen", rose: "Rosé" })[
 				paper

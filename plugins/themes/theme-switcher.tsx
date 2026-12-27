@@ -25,7 +25,7 @@ import { themesPlugin } from "./plugin.ts";
 import { nextSkin } from "./skins.ts";
 import { Dots, Sheet } from "./theme-card.tsx";
 import { type Appearance, isPair, sideOf, type ThemeData, themeOf, WEARABLES } from "./themes/catalogue.ts";
-import { onPaper, papersFor } from "./themes/papers.ts";
+import { laidOn, onPaper, papersFor } from "./themes/papers.ts";
 import styles from "./themes.module.css";
 
 export const ChangeTheme: Command = {
@@ -101,7 +101,7 @@ const themes: Offers = (look, appearance, t) =>
 		id: one.id,
 		name: one.name,
 		...(isPair(one) && { note: t("bothSides") }),
-		theme: onPaper(sideOf(one, appearance), look.paper),
+		theme: laidOn(sideOf(one, appearance), look.papers),
 		worn: wears(look, one),
 		choose: (ctx) => look.choose(one, ctx),
 	}));

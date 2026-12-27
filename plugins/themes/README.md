@@ -14,7 +14,7 @@ In your settings, under **Themes**:
 
 - **Pairs:** a light and a dark theme together.
 - **Paper:** the page of the light theme: its own, Cotton, Natural, Ivory, Cream, Linen or Rose. Text and accent colors
-  stay. It stays too when you change the theme.
+  stay. Each theme remembers its paper.
 - **Color scheme:** Auto, Light or Dark.
 - **Look:** the layout style.
 - **Tint with theme:** off, only links, buttons, focus, status and code take the theme's colors.

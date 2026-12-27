@@ -29,8 +29,8 @@ export const YUKI_AKARI = pair(
 	{
 		background: "#e8ecea",
 		foreground: "#262128",
-		cursor: "#c34200",
-		cursorText: "#ffffff",
+		cursor: "#464a6e",
+		cursorText: "#fbfaf6",
 		selection: "#afd8e2",
 		selectionText: "#262128",
 		ansi: "#262128 #6a0029 #005b4b #5d4800 #0d4d71 #6d2961 #005256 #9cbebb #635c66 #7d1a38 #1e6c5b #6e5919 #235e83 #7f3a72 #1c6367 #f3f0e4",
@@ -56,8 +56,8 @@ export const YUKI_AKARI = pair(
 	{
 		background: "#211e25",
 		foreground: "#ece5d5",
-		cursor: "#f27351",
-		cursorText: "#1a0f1c",
+		cursor: "#aeb4ea",
+		cursorText: "#1b1c2e",
 		selection: "#2c5663",
 		selectionText: "#ece5d5",
 		ansi: "#242030 #ff8bb9 #96e7c8 #f1df88 #a2c4f6 #e7b0e9 #a1d5dc #cebfb3 #ab9892 #ffadcb #aafbdb #fff0a6 #bcd7ff #fbc3fd #b4e9f0 #f0e7d6",

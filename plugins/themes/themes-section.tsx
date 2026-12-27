@@ -12,7 +12,7 @@ import { tokensOf } from "./page-colors.ts";
 import { SKINS, type Skin } from "./skins.ts";
 import { Sheet, ThemeCard } from "./theme-card.tsx";
 import { type Appearance, PAIRS, sideOf, type ThemeData, themeOf, themesOf } from "./themes/catalogue.ts";
-import { onPaper, papersFor } from "./themes/papers.ts";
+import { laidOn, onPaper, papersFor } from "./themes/papers.ts";
 import styles from "./themes.module.css";
 import { PI_NEUTRALS, PREFIX, SIDEBAR } from "./tokens.ts";
 
@@ -171,10 +171,10 @@ function Pairs({ look }: { readonly look: Look }) {
 						id={pair.id}
 						key={pair.id}
 						pressed={wears(look, pair)}
-						theme={onPaper(sideOf(pair, look.shown), look.paper)}
+						theme={laidOn(sideOf(pair, look.shown), look.papers)}
 					>
 						<span className={styles.sides}>
-							<ThemeCard theme={onPaper(pair.light, look.paper)} />
+							<ThemeCard theme={laidOn(pair.light, look.papers)} />
 							<ThemeCard theme={pair.dark} />
 						</span>
 						<span className={styles.pairName}>
@@ -245,9 +245,9 @@ function Side({ appearance, look }: { readonly appearance: Appearance; readonly 
 						id={theme.id}
 						key={theme.id}
 						pressed={wears(look, theme)}
-						theme={onPaper(theme, look.paper)}
+						theme={laidOn(theme, look.papers)}
 					>
-						<ThemeCard theme={onPaper(theme, look.paper)} />
+						<ThemeCard theme={laidOn(theme, look.papers)} />
 						<span className={styles.name}>{theme.name}</span>
 					</Card>
 				))}

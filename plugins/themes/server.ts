@@ -10,7 +10,7 @@ import { Family, type FamilyV1, familyFrom } from "./family.ts";
 import { HEAD_SCRIPT } from "./first-paint.ts";
 import { messages } from "./messages.ts";
 import { themesPlugin } from "./plugin.ts";
-import { DarkTheme, LightTheme, Look, Paper, TintInterface } from "./preferences.ts";
+import { DarkTheme, LightTheme, Look, Papers, TintInterface } from "./preferences.ts";
 import { isPair, wearableOf } from "./themes/catalogue.ts";
 import type { ThemeData } from "./themes/theme.ts";
 
@@ -71,7 +71,7 @@ const byOf = (principal: PiRoamPrincipal | undefined) =>
 	principal?.kind === "person" ? { name: principal.name, agent: false } : { name: "", agent: true };
 
 export default defineFacet((host: FacetHost<PiRoamPrincipal>, self) => {
-	self.contribute(Preferences, [LightTheme, DarkTheme, Paper, TintInterface, Look]);
+	self.contribute(Preferences, [LightTheme, DarkTheme, Papers, TintInterface, Look]);
 	self.contribute(PageHeadScripts, { source: HEAD_SCRIPT, when: "always" });
 	thingServer(host, DraftKind, {
 		values: [FamilyValue],

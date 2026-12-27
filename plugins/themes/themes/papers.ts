@@ -35,6 +35,15 @@ export function onPaper(theme: ThemeData, paper: Paper): ThemeData {
 	return sheet;
 }
 
+/** The paper each light theme was put on, by the theme's id; none: its own. */
+export type Papers = { readonly [theme: string]: string };
+
+/** `theme` on the paper `papers` has for it; one no longer here is its own. */
+export function laidOn(theme: ThemeData, papers: Papers): ThemeData {
+	const paper = papers[theme.id];
+	return isPaper(paper) ? onPaper(theme, paper) : theme;
+}
+
 /** The papers to offer under `theme`: one that is its own already is not named twice. */
 export const papersFor = (theme: ThemeData): readonly Paper[] =>
 	PAPERS.filter((paper) => paper === "own" || onPaper(theme, paper) !== theme);
