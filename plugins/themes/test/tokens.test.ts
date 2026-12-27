@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { it } from "node:test";
 import { contrast, distance, over } from "../color.ts";
 import { COLOR_NAMES, type ColorName, colorOf, isUnused, withColor } from "../colors.ts";
-import { DEFAULT_THEME, THEMES, themeOf, themesOf } from "../themes/catalogue.ts";
+import { DEFAULT_PAIR, THEMES, themeOf, WEARABLES, wearableOf } from "../themes/catalogue.ts";
 import { mapTheme, PI_NEUTRALS, PREFIX, SIDEBAR } from "../tokens.ts";
 
 /** `/tokens.css` as the installed Pi Roam serves it. */
@@ -25,14 +25,15 @@ for (const [, name, value] of css.matchAll(/--semantic-color-([\w-]+):\s*([^;]+)
 
 const both = THEMES.flatMap((theme) => [true, false].map((tint) => ({ theme, tint, ...mapTheme(theme, tint) })));
 
-it("ships 48 themes, the owner's Rex pair the defaults and their own right after", () => {
-	assert.deepEqual([themesOf.dark.length, themesOf.light.length], [31, 17]);
-	assert.equal(new Set(THEMES.map(({ id }) => id)).size, 48);
-	assert.deepEqual(DEFAULT_THEME, { light: "glacier-mint", dark: "merino-dark" });
+it("ships three pairs and Waffle Cat, Yuki-akari the default", () => {
 	assert.deepEqual(
-		themesOf.dark.slice(0, 5).map(({ id }) => id),
-		["merino-dark", "waffle-cat", "yama-budo-dark", "yuki-akari-dark", "abyssal-trench"],
+		WEARABLES.map(({ id }) => id),
+		["yuki-akari", "yama-budo", "threads", "waffle-cat"],
 	);
+	assert.equal(new Set([...WEARABLES, ...THEMES].map(({ id }) => id)).size, 10);
+	assert.equal(DEFAULT_PAIR.id, "yuki-akari");
+	assert.equal(wearableOf("threads-dark")?.id, "threads");
+	assert.equal(wearableOf("no-such-theme"), undefined);
 	for (const theme of THEMES) {
 		assert.equal(theme.ansi.split(" ").length, 16, theme.id);
 		const { ansi, roles, id: _id, name: _name, appearance: _appearance, ...palette } = theme;
@@ -43,7 +44,7 @@ it("ships 48 themes, the owner's Rex pair the defaults and their own right after
 
 it("sets only tokens the page has, and every one but Pi's logos and what lies on pictures", () => {
 	assert.ok(declared.size > 150, "the page's tokens were read");
-	const { tokens } = mapTheme(themeOf("merino-dark"), true);
+	const { tokens } = mapTheme(themeOf("yuki-akari-dark"), true);
 	const names = Object.keys(tokens).filter((name) => name !== SIDEBAR);
 	assert.deepEqual(
 		names.filter((name) => !declared.has(name.slice(PREFIX.length))),
@@ -212,7 +213,7 @@ it("reads and changes each of a theme's 38 colours by its name", () => {
 });
 
 it("names as unused exactly the colours that change nothing on the page", () => {
-	for (const id of ["waffle-cat", "glacier-mint"]) {
+	for (const id of ["waffle-cat", "yuki-akari-light"]) {
 		const theme = themeOf(id);
 		const drawn = JSON.stringify(mapTheme(theme, true).tokens);
 		for (const name of COLOR_NAMES)
@@ -232,8 +233,8 @@ it("says where each colour is drawn, and why in another than the theme's", () =>
 	assert.deepEqual(usesOf("waffle-cat", "accent"), [["text-link", "#e79a4b", "pagePressed"]]);
 	assert.deepEqual(usesOf("waffle-cat", "background")[0], ["background-canvas", "#292025", undefined]);
 	assert.deepEqual(usesOf("waffle-cat", "sidebar"), [["sidebar", "#1f181c", undefined]]);
-	// A light theme's hairlines are too faint as they come: that is said too.
-	assert.deepEqual(usesOf("glacier-mint", "strokeSubtle"), [["border-secondary", "#ccd6d3", "sidebar"]]);
+	// Hairlines too faint as they come: that is said too.
+	assert.deepEqual(usesOf("threads-light", "strokeSubtle"), [["border-secondary", "#d5d5d5", "sidebar"]]);
 	for (const theme of THEMES)
 		for (const { token, source, color, why } of mapTheme(theme, true).uses) {
 			assert.equal(color !== colorOf(theme, source), why !== undefined, `${theme.id} ${token}`);

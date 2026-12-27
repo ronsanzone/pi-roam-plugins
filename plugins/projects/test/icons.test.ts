@@ -835,10 +835,10 @@ describe("a project's own icon in the Themes plugin's themes", () => {
 		await mark(piThemes, IconMark.name, writeIcon({ glyph: "rocket", color: "coral" }));
 		await mark(fieldNotes, IconMark.name, writeIcon({ glyph: "book", color: "green" }));
 		await mark(rocketLab, IconMark.name, writeIcon({ glyph: "flask", color: "violet" }));
-		// Glacier Mint is the plugin's light theme as it comes; Basalt Shore is chosen.
+		// Yuki-akari is the plugin's light theme as it comes; Waffle Cat is chosen.
 		await asOwner(async (ctx) => {
 			await (await ctx.get(MyPreferences, { key: "ronsanzone.themes.dark" })).set(
-				{ version: 1, value: "basalt-shore" },
+				{ version: 1, value: "waffle-cat" },
 				ctx,
 			);
 		});
@@ -849,11 +849,11 @@ describe("a project's own icon in the Themes plugin's themes", () => {
 		await rm(folder, { recursive: true, force: true });
 	});
 
-	it("holds against the sidebar in Glacier Mint and in Basalt Shore", BROWSER, async (t) => {
+	it("holds against the sidebar in Yuki-akari and in Waffle Cat", BROWSER, async (t) => {
 		const b = page.browser;
 		for (const [scheme, theme, canvas] of [
-			["light", "Glacier Mint", "rgb(240, 249, 246)"],
-			["dark", "Basalt Shore", "rgb(20, 24, 26)"],
+			["light", "Yuki-akari", "rgb(232, 236, 234)"],
+			["dark", "Waffle Cat", "rgb(41, 32, 37)"],
 		] as const) {
 			await at(DESKTOP, scheme);
 			// The theme is on the page: its canvas, not Pi's own.

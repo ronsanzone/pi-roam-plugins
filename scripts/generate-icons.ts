@@ -212,7 +212,7 @@ export const ICON_ITEMS: readonly IconManifestItem[] = [
 		tier: "tier3",
 		tierLabel: "STUDIO",
 		roamManifestIcon: "visibility",
-		subtitle: "44 Themes & 3 Looks",
+		subtitle: "Themes & looks",
 		summary: "A color theme for light and one for dark, tried on live, and a look that reshapes Pi whatever the theme.",
 		...itemPaths("themes"),
 	},

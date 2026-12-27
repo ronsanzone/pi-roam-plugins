@@ -1,24 +1,24 @@
 # Roam Themes
 
-Gives Pi 48 color themes and three looks. The themes are the 41 of the Rex terminal app, OldJobobo's Waffle Cat, the two
-greys of Threads, and two pairs for a season; you choose one for light and one for dark, or a pair for both. A look reshapes Pi itself and goes with every theme. Your choices are
+Gives Pi a few color themes, chosen or made for it, and looks. Yuki-akari, Yama-budo and Threads are pairs of a light and
+a dark theme; Waffle Cat, by OldJobobo, is dark. Put on a pair for both, or choose one for light and one for dark.
+A look reshapes Pi itself and goes with every theme. Your choices are
 saved with your account and follow you to every device.
 
 ## Use it
 
 - **Your settings, Themes** (your name in the title bar, then Themes):
-  - **Your pairs**: a light and a dark theme that go together, for a season. Press one to put on both. Rest the pointer on
-    it to see the page in it first. Light and dark can still be chosen apart, below.
+  - **Pairs**: a light and a dark theme that go together. Press one to put on both. Rest the pointer on it, or go there with
+    the Tab key, to see the page in it first.
   - **Color scheme**: Auto, Light or Dark. This is Pi's own Theme preference, the same one as under Preferences.
   - **Look**: Original, Ledger or Threads; see [Looks](#looks).
   - **Tint with theme**: on, the whole interface takes the theme's colors. Off, Pi keeps its own backgrounds and text, and
     the theme colors only links, buttons, focus, status and code.
-  - **Light Mode** and **Dark Mode**: a strip of themes each. Rest the pointer on a card, or move with the arrow keys, to
-    see the page in that theme; press it, or Enter, to keep it. The strip of the appearance not showing changes nothing
-    until that appearance shows.
-- **Change Theme…** in the command menu (⌘K): type part of a name and move with the arrow keys; the page wears the
-  highlighted theme. The pairs come first, and put on both sides. Enter keeps it; Escape, Back or a press outside gives your theme back. On a phone, tap to try and press
-  Use to keep.
+  - **Light Mode** and **Dark Mode**: the same themes, to choose apart. Those of the appearance not showing change nothing
+    until it shows.
+- **Change Theme…** in the command menu (⌘K): move with the arrow keys, and the page wears the highlighted theme. The pairs
+  come first, and put on both sides. Enter keeps it; Escape, Back or a press outside gives your theme back. On a phone, tap
+  to try and press Use to keep.
 - **Switch Appearance Mode** in the command menu goes from dark to light and back.
 - **Switch Look** in the command menu goes to the next look, the first after the last.
 
@@ -27,7 +27,7 @@ Each command takes a key of your own under Keyboard shortcuts.
 ## Theme studio
 
 A theme draft is a theme in the making, with a light and a dark side. In a session, press **+**, then **New…** and
-**Theme draft**, and choose the theme it starts from; or ask your agent for one. Open it beside a chat.
+**Theme draft**, and choose the pair or the theme it starts from; or ask your agent for one. Open it beside a chat.
 
 It opens for choosing: two large previews of your own page.
 
@@ -94,8 +94,6 @@ looks once.
 
 ## Where the colors come from
 
-The 41 Rex palettes are those of the Rex terminal app, by Superlogical.
-
 ### The pairs
 
 The owner chose their colors, side by side in the theme studio. They stand in `themes/pairs.ts`, the newest season first.
@@ -110,8 +108,8 @@ To rename a pair, change its `name` there. The ids stay: people's choices are ke
 
 ### Threads Dark and Threads Light
 
-The neutrals, hairlines and status colors follow Amp's pages: near-black on near-white and back, with no accent color. The
-terminal's other colors were chosen to sit with them.
+Near-black on near-white and back, with no accent color. Most of the colors are those of Amp's pages (ampcode.com), read in
+December 2026; the rest were chosen to sit with them.
 
 ### Waffle Cat
 
@@ -131,13 +129,13 @@ own Zed, pi and theme picker files, which differ:
 ## How a theme becomes Pi's colors
 
 `tokens.ts` maps a theme to Pi's `--semantic-color-*` tokens, which `page-colors.ts` sets on `<html>`. The page and
-terminals use the theme's own background, the sidebar and menus Rex's sidebar and raised surfaces. Hover, pressed and
+terminals use the theme's own background, the sidebar and menus its sidebar and raised colors. Hover, pressed and
 tinted fills are derived. A head script puts the last look on the page before its first paint.
 
 Text reaches 4.5:1 on every background Pi draws it on (also hovered rows and a diff's lines), and what a control is told by
 3:1. A color that misses is made lighter or darker by the least that does; the theme studio shows each, and
 `scripts/contrast-report.ts` writes them all to a file. Hairlines are held to 1.25:1.
-The two Silver Point themes are all greys, so their status colors get a muted hue to tell a failure from a success.
+In a theme all in greys, a draft say, the status colors get a muted hue to tell a failure from a success.
 
 The sidebar's own background is the one thing not done by tokens: Pi has a single token for both, so one CSS rule finds the
 sidebar by the coding app's `data-coding-sidebar` and `data-coding-drawer-kept`. If Pi renames them, the sidebar takes the

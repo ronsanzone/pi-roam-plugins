@@ -20,7 +20,7 @@ import {
 import { COLOR_NAMES } from "./colors.ts";
 import { messages } from "./messages.ts";
 import { themesPlugin } from "./plugin.ts";
-import { THEMES } from "./themes/catalogue.ts";
+import { WEARABLES } from "./themes/catalogue.ts";
 
 /** A draft's one view, the studio. */
 export const StudioView = themesPlugin.view("studio");
@@ -85,7 +85,7 @@ export const Draft = obj({
 	/** A side is `null` until it is filled. */
 	light: nullable(Theme),
 	dark: nullable(Theme),
-	/** The shipped theme it started from, by id: what its frame is compared with first. */
+	/** The shipped pair or theme it started from, by id, maybe one no longer here: what it is compared with first. */
 	from: nullable(str()),
 	/** Oldest first. */
 	comments: arr(Comment),
@@ -124,8 +124,8 @@ export type Change = Static<typeof Change>;
 /** The most changes a draft remembers. */
 export const CHANGES_MAX = 20;
 
-/** A theme the plugin ships, by its id. */
-export const Shipped = oneOf(...THEMES.map(({ id }) => id));
+/** A pair or a theme the plugin ships, by its id. */
+export const Shipped = oneOf(...WEARABLES.map(({ id }) => id));
 
 export const DraftInput = obj({
 	from: opt(Shipped),

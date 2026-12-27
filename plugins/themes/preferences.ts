@@ -5,20 +5,20 @@
 import { bool, oneOf } from "@earendil-works/pi-roam/v1";
 import { themesPlugin } from "./plugin.ts";
 import { DEFAULT_SKIN, SKINS, type Skin } from "./skins.ts";
-import { DEFAULT_THEME, themesOf } from "./themes/catalogue.ts";
+import { DEFAULT_PAIR, themesOf } from "./themes/catalogue.ts";
 
 /** The theme of the light appearance, by id. */
 export const LightTheme = themesPlugin.preference<string>("light", {
 	version: 1,
 	schema: oneOf(...themesOf.light.map(({ id }) => id)),
-	default: DEFAULT_THEME.light,
+	default: DEFAULT_PAIR.light.id,
 });
 
 /** The theme of the dark appearance, by id. */
 export const DarkTheme = themesPlugin.preference<string>("dark", {
 	version: 1,
 	schema: oneOf(...themesOf.dark.map(({ id }) => id)),
-	default: DEFAULT_THEME.dark,
+	default: DEFAULT_PAIR.dark.id,
 });
 
 /** Whether the theme colours the interface too, or only its links, buttons, status and code. */

@@ -11,7 +11,7 @@ import { HEAD_SCRIPT } from "./first-paint.ts";
 import { messages } from "./messages.ts";
 import { themesPlugin } from "./plugin.ts";
 import { DarkTheme, LightTheme, Look, TintInterface } from "./preferences.ts";
-import { themeOf } from "./themes/catalogue.ts";
+import { isPair, wearableOf } from "./themes/catalogue.ts";
 import type { ThemeData } from "./themes/theme.ts";
 
 const EMPTY: Draft = { light: null, dark: null, from: null, comments: [] };
@@ -160,10 +160,15 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>, self) => {
 			},
 		},
 		making: async ({ thing, input: { from, light, dark } }, ctx) => {
-			const start = from === undefined ? undefined : themeOf(from);
+			const start = from === undefined ? undefined : wearableOf(from);
 			const draft: Draft = {
 				...EMPTY,
-				...(start === undefined ? {} : { from: start.id, [start.appearance]: start }),
+				...(start === undefined ? {} : { from: start.id }),
+				...(start === undefined
+					? {}
+					: isPair(start)
+						? { light: start.light, dark: start.dark }
+						: { [start.appearance]: start }),
 				...(light === undefined ? {} : { light: fitting("light", light) }),
 				...(dark === undefined ? {} : { dark: fitting("dark", dark) }),
 			};
