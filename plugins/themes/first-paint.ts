@@ -4,6 +4,7 @@
 
 import { themesPlugin } from "./plugin.ts";
 import { DEFAULT_SKIN, SKIN, type Skin } from "./skins.ts";
+import type { Paper } from "./themes/papers.ts";
 import type { Appearance } from "./themes/theme.ts";
 import type { Tokens } from "./tokens.ts";
 
@@ -15,6 +16,7 @@ export type Choice = {
 	readonly mode: Mode;
 	readonly light: string;
 	readonly dark: string;
+	readonly paper: Paper;
 	readonly tint: boolean;
 	readonly skin: Skin;
 };

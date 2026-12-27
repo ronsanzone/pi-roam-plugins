@@ -14,7 +14,7 @@ import { Theme } from "@earendil-works/pi-roam/v1/web/chrome";
 import { waitFor } from "@testing-library/dom";
 import { setPreference } from "../../../shared/page-tests/preferences.ts";
 import { HEAD_SCRIPT, TINTED } from "../first-paint.ts";
-import { DarkTheme, LightTheme, Look, TintInterface } from "../preferences.ts";
+import { DarkTheme, LightTheme, Look, Paper, TintInterface } from "../preferences.ts";
 import { SKIN } from "../skins.ts";
 import { themeOf } from "../themes/catalogue.ts";
 import { ThemesSection } from "../themes-section.tsx";
@@ -40,11 +40,11 @@ const option = (id: string) => document.querySelector<HTMLElement>(`[data-theme=
 const COMMAND_MENU = /^Mac/.test(navigator.platform) ? "{Meta>}k{/Meta}" : "{Control>}k{/Control}";
 
 /** Opens the switcher as a person does: the command menu, the command's name, Enter. */
-async function openSwitcher(): Promise<void> {
+async function openSwitcher(typed = "change th", name = "Change Theme…"): Promise<void> {
 	await page.user.keyboard(COMMAND_MENU);
 	await waitFor(() => assert.ok(document.querySelector("[data-command-menu] input") !== null));
-	await page.user.type(document.querySelector("[data-command-menu] input")!, "change th");
-	await page.user.click(await page.screen.findByRole("option", { name: "Change Theme…" }));
+	await page.user.type(document.querySelector("[data-command-menu] input")!, typed);
+	await page.user.click(await page.screen.findByRole("option", { name }));
 	await waitFor(() => assert.ok(document.querySelector("[data-themes-switcher]") !== null));
 	await waitFor(() => assert.equal(document.activeElement?.getAttribute("role"), "listbox", "the list focused"));
 }
@@ -310,4 +310,48 @@ it("puts a pair on from the command menu", async () => {
 	await shows("yama-budo-dark");
 	await setPreference(page, Theme, "light");
 	await shows("yama-budo-light");
+});
+
+it("changes the paper and keeps the ink, over a change of theme and in the next page's first frame", async () => {
+	await opened();
+	await setPreference(page, Theme, "light");
+	page.render(<ThemesSection />);
+	await shows("yuki-akari-light");
+	const ink = () => root().style.getPropertyValue("--semantic-color-text-link");
+	const before = ink();
+	await page.user.click(option("cream"));
+	await waitFor(() => assert.equal(canvas(), "#edead9"));
+	assert.equal(ink(), before);
+	assert.deepEqual(sets().slice(1), [{ version: 1, value: "cream" }]);
+	await waitFor(() => assert.equal(option("cream").getAttribute("aria-pressed"), "true"));
+	option("cream").blur();
+	await page.user.click(option("yama-budo"));
+	await waitFor(() => assert.notEqual(ink(), before));
+	assert.equal(canvas(), "#edead9", "the paper stays under another theme");
+	await setPreference(page, Theme, "dark");
+	await shows("yama-budo-dark");
+	await setPreference(page, Theme, "light");
+	await waitFor(() => assert.equal(canvas(), "#edead9"));
+	await closePage();
+	new Function(HEAD_SCRIPT)();
+	assert.equal(canvas(), "#edead9");
+});
+
+it("tries papers on from the command menu", async () => {
+	await opened();
+	await setPreference(page, Theme, "light");
+	page.render(<p />);
+	await shows("yuki-akari-light");
+	await openSwitcher("change pa", "Change Paper…");
+	await page.user.keyboard("{ArrowDown}");
+	await waitFor(() => assert.equal(canvas(), "#f0efec"));
+	await page.user.keyboard("{Escape}");
+	await shows("yuki-akari-light");
+	await openSwitcher("change pa", "Change Paper…");
+	await page.user.keyboard("{ArrowDown}{Enter}");
+	await waitFor(() => assert.ok(document.querySelector("[data-themes-switcher]") === null));
+	assert.deepEqual(sets().slice(1), [{ version: 1, value: "cotton" }]);
+	assert.equal(canvas(), "#f0efec");
+	await setPreference(page, Paper, "own");
+	await shows("yuki-akari-light");
 });

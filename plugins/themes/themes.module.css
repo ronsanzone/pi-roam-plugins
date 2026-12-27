@@ -191,6 +191,7 @@
 /* The cards to press: the pairs', and those of each appearance. */
 
 .pairs,
+.papers,
 .themes {
 	display: grid;
 	gap: var(--semantic-dimension-space-gap-medium);
@@ -203,6 +204,10 @@
 
 .themes {
 	grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+}
+
+.papers {
+	grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
 }
 
 .option {
@@ -228,6 +233,17 @@
 .option[aria-pressed="true"] .name {
 	color: var(--semantic-color-text-primary);
 	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+/* A paper: a sheet with its sidebar down one side. */
+.sheet {
+	display: grid;
+	place-items: center;
+	block-size: 3.5rem;
+	border-inline-start: 0.875rem solid;
+	border-radius: 0.5rem;
+	box-shadow: 0 0 0 1px var(--semantic-color-border-edge);
+	font-size: 1.125rem;
 }
 
 /* A theme's card. */
@@ -387,6 +403,21 @@
 .row .dots > span {
 	inline-size: 0.75rem;
 	block-size: 0.75rem;
+}
+
+.row .sheet {
+	inline-size: 3rem;
+	block-size: 1.5rem;
+	border-inline-start-width: 0.5rem;
+	border-radius: 0.25rem;
+	font-size: 0.75rem;
+}
+
+.note {
+	margin: 0;
+	padding: 0.375rem 0.5rem;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
 }
 
 .rowName {

@@ -40,3 +40,17 @@ export function Dots({ theme }: { readonly theme: ThemeData }) {
 		</span>
 	);
 }
+
+/** A theme's paper: the page with its sidebar down one side, and a word in its ink. */
+export function Sheet({ theme }: { readonly theme: ThemeData }) {
+	const { background, foreground, roles } = theme;
+	return (
+		<span
+			aria-hidden="true"
+			className={styles.sheet}
+			style={{ borderInlineStartColor: roles.sidebar, background, color: foreground }}
+		>
+			Aa
+		</span>
+	);
+}

@@ -10,7 +10,7 @@ import { ThemesIcon } from "./icon.tsx";
 import { ThemeHold } from "./look.tsx";
 import { messages } from "./messages.ts";
 import { DraftMake, STUDIO_READ, Studio } from "./studio.tsx";
-import { ChangeTheme, SwitchAppearance, SwitcherHold, SwitchLook } from "./theme-switcher.tsx";
+import { ChangePaper, ChangeTheme, SwitchAppearance, SwitcherHold, SwitchLook } from "./theme-switcher.tsx";
 import { ThemesSection } from "./themes-section.tsx";
 
 export default defineFacet((_host, self) => {
@@ -18,6 +18,7 @@ export default defineFacet((_host, self) => {
 	pageHold(self, ThemeHold);
 	pageHold(self, SwitcherHold);
 	command(self, ChangeTheme);
+	command(self, ChangePaper);
 	command(self, SwitchAppearance);
 	command(self, SwitchLook);
 	preferenceSection(self, {

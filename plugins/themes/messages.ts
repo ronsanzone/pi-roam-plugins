@@ -33,11 +33,20 @@ export const messages = themesPlugin.messages({
 		yukiAkariMeans: "The light that snow gives off at night. Charcoal, peacock and blue-purple inks.",
 		yamaBudoMeans:
 			"Wild mountain grape, and the plum-purple ink named after it. Gold for what you press, plum for links.",
+		paper: "Paper",
+		paperMeans: "The page of your light theme. The text and accent colors stay.",
+		paperName: (paper: string) =>
+			({ cotton: "Cotton", natural: "Natural", ivory: "Ivory", cream: "Cream", linen: "Linen", rose: "Rose" })[
+				paper
+			] ?? "Theme’s own",
+		changePaper: "Change Paper…",
+		changePaperTerm: "background page color sheet white cream",
+		paperByDay: "Shows when Pi is light.",
+		paperNeedsTint: "Shows with Tint with theme on.",
 		changeTheme: "Change Theme…",
 		changeThemeTerm: "color palette appearance season pair",
 		switchAppearance: "Switch Appearance Mode",
 		switchAppearanceTerm: "toggle dark mode light mode",
-		selectTheme: "Select Theme…",
 		cancel: "Cancel",
 		look: "Look",
 		lookMeans: "How Pi is shaped, whatever the theme: how dense its rows are, and which surfaces lie on which.",
@@ -172,11 +181,20 @@ export const messages = themesPlugin.messages({
 		yukiAkariMeans: "Das Licht, das Schnee nachts abgibt. Tinten in Holzkohle, Pfauenblau und Blauviolett.",
 		yamaBudoMeans:
 			"Wilde Bergtraube, und die pflaumenviolette Tinte, die nach ihr heißt. Gold für alles zum Drücken, Pflaume für Links.",
+		paper: "Papier",
+		paperMeans: "Die Seite deines hellen Themes. Text- und Akzentfarben bleiben.",
+		paperName: (paper: string) =>
+			({ cotton: "Baumwolle", natural: "Natur", ivory: "Elfenbein", cream: "Creme", linen: "Leinen", rose: "Rosé" })[
+				paper
+			] ?? "Vom Theme",
+		changePaper: "Papier wechseln…",
+		changePaperTerm: "Hintergrund Seite Farbe Blatt Weiß Creme",
+		paperByDay: "Zeigt sich, wenn Pi hell ist.",
+		paperNeedsTint: "Zeigt sich, wenn „Mit Theme einfärben“ an ist.",
 		changeTheme: "Theme wechseln…",
 		changeThemeTerm: "Farben Palette Aussehen Jahreszeit Paar",
 		switchAppearance: "Hell/Dunkel umschalten",
 		switchAppearanceTerm: "dunkler Modus heller Modus",
-		selectTheme: "Theme auswählen…",
 		cancel: "Abbrechen",
 		look: "Look",
 		lookMeans:

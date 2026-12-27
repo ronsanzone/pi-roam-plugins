@@ -1,4 +1,4 @@
-// What a person chooses: a theme for each appearance, whether the interface takes its colours, and a look. Kept per person by the
+// What a person chooses: a theme for each appearance, a paper for the light one, whether the interface takes its colours, and a look. Kept per person by the
 // preferences plugin, so it follows them to every browser. Which appearance shows is Pi's own Theme preference
 // (`pi.chrome.theme`: System, Light or Dark), never a second mode here.
 
@@ -6,6 +6,7 @@ import { bool, oneOf } from "@earendil-works/pi-roam/v1";
 import { themesPlugin } from "./plugin.ts";
 import { DEFAULT_SKIN, SKINS, type Skin } from "./skins.ts";
 import { DEFAULT_PAIR, themesOf } from "./themes/catalogue.ts";
+import { PAPERS, type Paper as PaperName } from "./themes/papers.ts";
 
 /** The theme of the light appearance, by id. */
 export const LightTheme = themesPlugin.preference<string>("light", {
@@ -19,6 +20,13 @@ export const DarkTheme = themesPlugin.preference<string>("dark", {
 	version: 1,
 	schema: oneOf(...themesOf.dark.map(({ id }) => id)),
 	default: DEFAULT_PAIR.dark.id,
+});
+
+/** The paper the light theme stands on, whichever theme that is. */
+export const Paper = themesPlugin.preference<PaperName>("paper", {
+	version: 1,
+	schema: oneOf(...PAPERS),
+	default: "own",
 });
 
 /** Whether the theme colours the interface too, or only its links, buttons, status and code. */

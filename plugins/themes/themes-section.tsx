@@ -1,16 +1,18 @@
-// Themes in the person's settings: the pairs, the colour scheme (Pi's own Theme preference), the look, whether the theme
+// Themes in the person's settings: the pairs, the papers, the colour scheme (Pi's own Theme preference), the look, whether the theme
 // tints the interface, and the themes of each appearance. A card pointed at or reached with the keyboard is tried on while
 // its appearance shows; a press keeps it, leaving gives the page back as it was.
 
+import type { Context } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, RowHeading, RowList, SwitchRow, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type CSSProperties, type ReactNode, useEffect, useId, useRef } from "react";
 import type { Mode } from "./first-paint.ts";
-import { type Look, tryOn, useLook, wears } from "./look.tsx";
+import { dressed, type Look, tryOn, useLook, wears } from "./look.tsx";
 import { messages } from "./messages.ts";
 import { tokensOf } from "./page-colors.ts";
 import { SKINS, type Skin } from "./skins.ts";
-import { ThemeCard } from "./theme-card.tsx";
-import { type Appearance, PAIRS, sideOf, themesOf, type Wearable } from "./themes/catalogue.ts";
+import { Sheet, ThemeCard } from "./theme-card.tsx";
+import { type Appearance, PAIRS, sideOf, type ThemeData, themeOf, themesOf } from "./themes/catalogue.ts";
+import { onPaper, papersFor } from "./themes/papers.ts";
 import styles from "./themes.module.css";
 import { PI_NEUTRALS, PREFIX, SIDEBAR } from "./tokens.ts";
 
@@ -22,6 +24,8 @@ export function ThemesSection() {
 	return (
 		<div className={styles.section} data-themes="">
 			<Pairs look={look} />
+			{/* Without the tint the page is Pi's own. */}
+			{look.tint ? <Papers look={look} /> : null}
 			<ModePicker look={look} />
 			<SkinPicker look={look} />
 			<div>
@@ -119,7 +123,7 @@ function Window(props: {
 	readonly skin?: Skin;
 }) {
 	const { look, appearance } = props;
-	const tokens = tokensOf(look[appearance], look.tint);
+	const tokens = tokensOf(dressed(look, appearance), look.tint);
 	// Without the tint these stay Pi's own, which the page's own appearance can't show for the other one.
 	const own = PI_NEUTRALS[appearance];
 	const neutrals = {
@@ -161,9 +165,16 @@ function Pairs({ look }: { readonly look: Look }) {
 			<p className={styles.means}>{t("pairsMean")}</p>
 			<div className={styles.pairs}>
 				{PAIRS.map((pair) => (
-					<Card action={action} key={pair.id} look={look} one={pair}>
+					<Card
+						action={action}
+						choose={(ctx) => look.choose(pair, ctx)}
+						id={pair.id}
+						key={pair.id}
+						pressed={wears(look, pair)}
+						theme={onPaper(sideOf(pair, look.shown), look.paper)}
+					>
 						<span className={styles.sides}>
-							<ThemeCard theme={pair.light} />
+							<ThemeCard theme={onPaper(pair.light, look.paper)} />
 							<ThemeCard theme={pair.dark} />
 						</span>
 						<span className={styles.pairName}>
@@ -173,6 +184,42 @@ function Pairs({ look }: { readonly look: Look }) {
 						<span>{t(pair.means)}</span>
 					</Card>
 				))}
+			</div>
+			<ErrorLine text={action.error} />
+		</section>
+	);
+}
+
+/** The papers, each a small page in the inks of the light theme worn. */
+function Papers({ look }: { readonly look: Look }) {
+	const { t } = useMessages(messages);
+	const action = useAction();
+	const heading = useId();
+	const inks = themeOf(look.light);
+	const worn = dressed(look, "light");
+	return (
+		<section aria-labelledby={heading}>
+			<div id={heading}>
+				<RowHeading>{t("paper")}</RowHeading>
+			</div>
+			<p className={styles.means}>{t("paperMeans")}</p>
+			<div className={styles.papers}>
+				{papersFor(inks).map((paper) => {
+					const theme = onPaper(inks, paper);
+					return (
+						<Card
+							action={action}
+							choose={(ctx) => look.setPaper(paper, ctx)}
+							id={paper}
+							key={paper}
+							pressed={theme === worn}
+							theme={theme}
+						>
+							<Sheet theme={theme} />
+							<span className={styles.name}>{t("paperName", paper)}</span>
+						</Card>
+					);
+				})}
 			</div>
 			<ErrorLine text={action.error} />
 		</section>
@@ -192,8 +239,15 @@ function Side({ appearance, look }: { readonly appearance: Appearance; readonly 
 			</div>
 			<div className={styles.themes}>
 				{themesOf[appearance].map((theme) => (
-					<Card action={action} key={theme.id} look={look} one={theme}>
-						<ThemeCard theme={theme} />
+					<Card
+						action={action}
+						choose={(ctx) => look.choose(theme, ctx)}
+						id={theme.id}
+						key={theme.id}
+						pressed={wears(look, theme)}
+						theme={onPaper(theme, look.paper)}
+					>
+						<ThemeCard theme={onPaper(theme, look.paper)} />
 						<span className={styles.name}>{theme.name}</span>
 					</Card>
 				))}
@@ -203,30 +257,31 @@ function Side({ appearance, look }: { readonly appearance: Appearance; readonly 
 	);
 }
 
-/** A pair or a theme to press. The page tries it on while the pointer rests on it or the keyboard is there. */
+/** Something to press. The page tries on `theme` while the pointer rests here or the keyboard is there. */
 function Card(props: {
-	readonly one: Wearable;
-	readonly look: Look;
+	readonly id: string;
+	readonly theme: ThemeData;
+	readonly pressed: boolean;
+	readonly choose: (ctx: Context) => Promise<void>;
 	readonly action: ReturnType<typeof useAction>;
 	readonly children: ReactNode;
 }) {
-	const { one, look, action, children } = props;
+	const { id, theme, pressed, choose, action, children } = props;
 	const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
 	useEffect(() => () => clearTimeout(rest.current), []);
-	const theme = sideOf(one, look.shown);
 	const leave = () => {
 		clearTimeout(rest.current);
 		tryOn(undefined);
 	};
 	return (
 		<button
-			aria-pressed={wears(look, one)}
+			aria-pressed={pressed}
 			className={styles.option}
-			data-theme={one.id}
+			data-theme={id}
 			onBlur={leave}
 			onClick={() => {
 				clearTimeout(rest.current);
-				void action.overlap((ctx) => look.choose(one, ctx));
+				void action.overlap(choose);
 			}}
 			onFocus={(event) => {
 				// A press focuses too, and chooses at once: only the keyboard's focus tries on.
