@@ -1,232 +1,103 @@
 #!/usr/bin/env bun
 /**
- * Deterministic generator for the `pi-roam-plugins` "Pi Mosaic & Wire" SVG icon system.
- *
- * Emits both Light (light background + dark lines) and Dark (dark background + light lines)
- * variants plus adaptive standalone SVGs:
- *  - `assets/icons/<slug>.svg`       (adaptive light/dark via CSS custom properties)
- *  - `assets/icons/light/<slug>.svg` (explicit static light icon: light tile + dark lines)
- *  - `assets/icons/dark/<slug>.svg`  (explicit static dark icon: dark tile + light lines)
- *  - `assets/icons/manifest.json`    (metadata & Pi Roam manifest icon mapping)
- *  - `assets/icons/contact-sheet.svg` (dual-surface dark + light reference sheet)
- *  - `plugins/<slug>/icon.svg`       (adaptive SVG synced into each implemented plugin)
+ * Writes the icons. The style is Pi Mosaic & Wire, from Rui Carmo's rcarmo/pi-roam-plugins (MIT); the colors are
+ * ours: Yuki-akari on the site and GitHub, the theme in use inside Pi.
+ *  - `assets/icons/<slug>.svg`      follows the reader's light or dark mode
+ *  - `assets/icons/{light,dark}/`   one mode each, for GitHub, which drops style from pictures
+ *  - `assets/icons/manifest.json`   what the issue triage reads
+ *  - `plugins/<slug>/icon.svg`, and `icon.tsx` for a plugin with a page
  */
-
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { mix } from "../plugins/themes/color.ts";
+import { PAIRS } from "../plugins/themes/themes/pairs.ts";
+import type { ThemeData } from "../plugins/themes/themes/theme.ts";
+import { mapTheme, PI_NEUTRALS } from "../plugins/themes/tokens.ts";
 
+export type IconScheme = "light" | "dark" | "adaptive";
+
+/** The blocks' names in the original drawings, kept so the drawings can be compared; the colors are those below. */
 export type CellColor = "coral" | "blue" | "yellow" | "cyan" | "green" | "violet" | "claw";
-export type TierId = "brand" | "starter" | "tier1" | "tier2" | "tier3" | "tier4" | "tier5";
-export type IconColorScheme = "light" | "dark" | "adaptive";
 
-export interface IconThemeTokens {
-	tileBg: string;
-	tileStroke: string;
-	wireStroke: string;
-	cells: Record<CellColor, string>;
+/**
+ * Each block's color: one of Pi's tokens, and how much of it is left when thinned with the page. The shares keep every
+ * block at 3:1 on the page and in the sidebar, in each of our themes (`icons.test.ts`).
+ */
+export const CELL_TOKENS: Readonly<Record<CellColor, readonly [token: string, percent: number]>> = {
+	coral: ["background-fill-data-viz-200", 82],
+	blue: ["text-link", 90],
+	yellow: ["focus-ring", 90],
+	cyan: ["text-link", 72],
+	green: ["text-positive", 72],
+	violet: ["focus-ring", 100],
+	claw: ["background-fill-data-viz-200", 100],
+};
+const CELLS = Object.keys(CELL_TOKENS) as CellColor[];
+
+export type IconColors = Readonly<Record<"tile" | "frame" | "wire" | CellColor, string>>;
+
+/** The colors an icon has in `theme`, as solid ones. */
+export function colorsIn(theme: ThemeData, tint = true): IconColors {
+	const { tokens } = mapTheme(theme, tint);
+	const token = (name: string) => tokens[`--semantic-color-${name}`]!;
+	const page = tint ? theme.background : PI_NEUTRALS[theme.appearance].background;
+	const cells = CELLS.map((cell) => [cell, mix(page, token(CELL_TOKENS[cell][0]), CELL_TOKENS[cell][1] / 100)]);
+	return { tile: theme.roles.raised, frame: theme.roles.strokeSubtle, wire: theme.foreground, ...Object.fromEntries(cells) };
 }
 
-/** Light mode: warm Elanor paper-graphite tile + crisp dark slate-charcoal lines. */
-export const LIGHT_ICON_THEME: IconThemeTokens = {
-	tileBg: "#F7F7F5",
-	tileStroke: "#D4D7DF",
-	wireStroke: "#1D2330",
-	cells: {
-		coral: "#E26B63",
-		blue: "#3683AA",
-		yellow: "#DC9D26",
-		cyan: "#45A3AE",
-		green: "#469B6E",
-		violet: "#8471BE",
-		claw: "#D64D3B",
-	},
-};
+const yukiAkari = PAIRS.find(({ id }) => id === "yuki-akari")!;
+export const ICON_COLORS = { light: colorsIn(yukiAkari.light), dark: colorsIn(yukiAkari.dark) } as const;
 
-/** Dark mode: deep graphite-slate tile + crisp silver-slate lines. */
-export const DARK_ICON_THEME: IconThemeTokens = {
-	tileBg: "#16181F",
-	tileStroke: "#2B3240",
-	wireStroke: "#B8C4D6",
-	cells: {
-		coral: "#F08F88",
-		blue: "#4D9ABF",
-		yellow: "#F1BE58",
-		cyan: "#83CCD2",
-		green: "#6AB98E",
-		violet: "#A798D6",
-		claw: "#E05A47",
-	},
-};
-
-export interface IconManifestItem {
-	slug: string;
-	title: string;
-	pluginName: string | null;
-	issueNumber: number | null;
-	tier: TierId;
-	tierLabel: string;
-	roamManifestIcon: string | null;
-	subtitle: string;
-	summary: string;
-	assetPath: string;
-	lightAssetPath: string;
-	darkAssetPath: string;
-}
-
+/** What an icon falls back to for a plugin that has none yet. */
 export const DEFAULT_ICON_SLUG = "_default";
 
-function itemPaths(slug: string) {
-	return {
-		assetPath: `assets/icons/${slug}.svg`,
-		lightAssetPath: `assets/icons/light/${slug}.svg`,
-		darkAssetPath: `assets/icons/dark/${slug}.svg`,
-	};
+export interface IconItem {
+	readonly slug: string;
+	readonly title: string;
+	readonly pluginName: string | null;
+	/** The built-in icon Pi's list of plugins shows, which can't read ours. */
+	readonly roamManifestIcon: string | null;
+	/** Words an issue about this plugin is likely to use. */
+	readonly summary: string;
 }
 
-export const ICON_ITEMS: readonly IconManifestItem[] = [
+const plugin = (slug: string, title: string, roamManifestIcon: string, summary: string): IconItem => ({
+	slug,
+	title,
+	pluginName: `ronsanzone.${slug}`,
+	roamManifestIcon,
+	summary,
+});
+
+export const ICON_ITEMS: readonly IconItem[] = [
 	{
 		slug: "brand",
 		title: "pi-roam-plugins",
 		pluginName: null,
-		issueNumber: null,
-		tier: "brand",
-		tierLabel: "BRAND",
 		roamManifestIcon: null,
-		subtitle: "Catalog & Suite Mark",
-		summary: "Suite emblem pairing a plugin socket wireframe with Pi Roam’s 4×4 intro-blocks mosaic.",
-		...itemPaths("brand"),
+		summary: "The repository, its catalog and its site.",
 	},
-	{
-		slug: "projects",
-		title: "Project coordinator",
-		pluginName: "ronsanzone.projects",
-		issueNumber: null,
-		tier: "tier1",
-		tierLabel: "CORE",
-		roamManifestIcon: "group",
-		subtitle: "Goals & Worker Sessions",
-		summary: "A long-lived coordinator session that starts workers and is woken when one finishes, fails or is stopped.",
-		...itemPaths("projects"),
-	},
-	{
-		slug: "bots",
-		title: "Bots",
-		pluginName: "ronsanzone.bots",
-		issueNumber: null,
-		tier: "tier1",
-		tierLabel: "CORE",
-		roamManifestIcon: "smart_toy",
-		subtitle: "A Face in the Sidebar",
-		summary: "Shows a project as a bot: a small π with a mood, a bubble of what it is doing, and its chats behind it.",
-		...itemPaths("bots"),
-	},
-	{
-		slug: "wake",
-		title: "Wake",
-		pluginName: "ronsanzone.wake",
-		issueNumber: null,
-		tier: "tier1",
-		tierLabel: "CORE",
-		roamManifestIcon: "calendar_month",
-		subtitle: "Routines for a Session",
-		summary: "Wakes a session’s agent with an instruction at the times you ask for, also after a restart.",
-		...itemPaths("wake"),
-	},
-	{
-		slug: "reach",
-		title: "Reach",
-		pluginName: "ronsanzone.reach",
-		issueNumber: null,
-		tier: "tier1",
-		tierLabel: "CORE",
-		roamManifestIcon: "bolt",
-		subtitle: "Notifications on Your Devices",
-		summary: "Notifications on your phone and other devices, sent from your own Roam.",
-		...itemPaths("reach"),
-	},
-	{
-		slug: "homescreen",
-		title: "Home screen sign-in",
-		pluginName: "ronsanzone.homescreen",
-		issueNumber: null,
-		tier: "tier1",
-		tierLabel: "CORE",
-		roamManifestIcon: "key",
-		subtitle: "Paste a Sign-in Link",
-		summary: "A box on the signed-out page to paste a sign-in link into, for home screen apps.",
-		...itemPaths("homescreen"),
-	},
-	{
-		slug: "duo",
-		title: "Duo",
-		pluginName: "ronsanzone.duo",
-		issueNumber: null,
-		tier: "tier1",
-		tierLabel: "CORE",
-		roamManifestIcon: "dock_to_right",
-		subtitle: "iPhone Duo Layout",
-		summary: "More room to read on the closed phone, two columns that meet at the fold on the open one.",
-		...itemPaths("duo"),
-	},
-	{
-		slug: "usage",
-		title: "Usage",
-		pluginName: "ronsanzone.usage",
-		issueNumber: null,
-		tier: "tier2",
-		tierLabel: "OBS",
-		roamManifestIcon: "monitoring",
-		subtitle: "Tokens & Cost Burn",
-		summary: "Per-provider token accounting, cache-hit efficiency, budget burn charts, and workspace cost rollups.",
-		...itemPaths("usage"),
-	},
-	{
-		slug: "subscriptions",
-		title: "Subscriptions",
-		pluginName: "ronsanzone.subscriptions",
-		issueNumber: null,
-		tier: "tier2",
-		tierLabel: "OBS",
-		roamManifestIcon: "dock_to_right",
-		subtitle: "Subscription & Credit Meters",
-		summary: "Provider subscription windows, pace markers, reset forecasts, and multi-account credit balances.",
-		...itemPaths("subscriptions"),
-	},
-	{
-		slug: "tldraw",
-		title: "tldraw boards",
-		pluginName: "ronsanzone.tldraw",
-		issueNumber: null,
-		tier: "tier3",
-		tierLabel: "STUDIO",
-		roamManifestIcon: "draw",
-		subtitle: "Live tldraw Canvas",
-		summary: "Live tldraw office boards beside a session, which its agents read, draw on and screenshot.",
-		...itemPaths("tldraw"),
-	},
-	{
-		slug: "themes",
-		title: "Roam Themes",
-		pluginName: "ronsanzone.themes",
-		issueNumber: null,
-		tier: "tier3",
-		tierLabel: "STUDIO",
-		roamManifestIcon: "visibility",
-		subtitle: "Themes & looks",
-		summary: "A color theme for light and one for dark, tried on live, and a look that reshapes Pi whatever the theme.",
-		...itemPaths("themes"),
-	},
+	plugin("projects", "Project coordinator", "group",
+		"A coordinator session that starts workers and is woken when one finishes, fails or is stopped."),
+	plugin("wake", "Automations", "calendar_month",
+		"Prompts, commands and code that run at set times, with a page for all of them."),
+	plugin("reach", "Reach", "bolt",
+		"Notifications, iMessage and Hark on the lock screen, with quiet hours."),
+	plugin("bots", "Bots", "smart_toy",
+		"Shows a project as a bot: a small π with a mood, a bubble of what it is doing, and its chats behind it."),
+	plugin("themes", "Roam Themes", "visibility",
+		"Color themes for light and dark, looks that reshape Pi, and a studio to make themes in."),
+	plugin("usage", "Usage", "monitoring",
+		"Token, cost and prompt cache charts of the last 30 days."),
+	plugin("subscriptions", "Subscriptions", "dock_to_right",
+		"How much of each subscription's allowance is left, and whether it will last."),
+	plugin("tldraw", "tldraw boards", "draw",
+		"A tldraw canvas beside a session, which its agents read and draw on."),
+	plugin("duo", "Duo", "dock_to_right",
+		"Fits Pi to the iPhone Duo, closed and open."),
+	plugin("homescreen", "Home screen sign-in", "key",
+		"A box to paste a sign-in link into, for Pi on a phone's home screen."),
 ];
-
-export const TIER_COLOR_TOKEN: Record<TierId, CellColor> = {
-	brand: "claw",
-	starter: "cyan",
-	tier1: "coral",
-	tier2: "yellow",
-	tier3: "blue",
-	tier4: "green",
-	tier5: "violet",
-};
 
 interface CellSpec {
 	originX: number;
@@ -496,150 +367,84 @@ function fmtNum(n: number): string {
 	return Number(n.toFixed(2)).toString();
 }
 
-function resolveColorMap(scheme: IconColorScheme): {
-	tileBg: string;
-	tileStroke: string;
-	wireStroke: string;
-	cell: (c: CellColor) => string;
-} {
-	if (scheme === "light") {
-		return {
-			tileBg: LIGHT_ICON_THEME.tileBg,
-			tileStroke: LIGHT_ICON_THEME.tileStroke,
-			wireStroke: LIGHT_ICON_THEME.wireStroke,
-			cell: (c) => LIGHT_ICON_THEME.cells[c],
-		};
-	}
-	if (scheme === "dark") {
-		return {
-			tileBg: DARK_ICON_THEME.tileBg,
-			tileStroke: DARK_ICON_THEME.tileStroke,
-			wireStroke: DARK_ICON_THEME.wireStroke,
-			cell: (c) => DARK_ICON_THEME.cells[c],
-		};
-	}
-	return {
-		tileBg: `var(--pmw-bg, ${LIGHT_ICON_THEME.tileBg})`,
-		tileStroke: `var(--pmw-frame, ${LIGHT_ICON_THEME.tileStroke})`,
-		wireStroke: `var(--pmw-wire, ${LIGHT_ICON_THEME.wireStroke})`,
-		cell: (c) => `var(--pmw-${c}, ${LIGHT_ICON_THEME.cells[c]})`,
-	};
-}
+/** The colors as custom properties, for a page or a file that follows light and dark. */
+export const iconVars = (scheme: "light" | "dark"): string =>
+	Object.entries(ICON_COLORS[scheme])
+		.map(([name, color]) => `--icon-${name}:${color}`)
+		.join(";");
 
-/** Compact CSS custom property block used only inside standalone adaptive `.svg` files. */
-export const ADAPTIVE_SVG_STYLE = `<style>:root{color-scheme:light dark;--pmw-bg:${LIGHT_ICON_THEME.tileBg};--pmw-frame:${LIGHT_ICON_THEME.tileStroke};--pmw-wire:${LIGHT_ICON_THEME.wireStroke};--pmw-coral:${LIGHT_ICON_THEME.cells.coral};--pmw-blue:${LIGHT_ICON_THEME.cells.blue};--pmw-yellow:${LIGHT_ICON_THEME.cells.yellow};--pmw-cyan:${LIGHT_ICON_THEME.cells.cyan};--pmw-green:${LIGHT_ICON_THEME.cells.green};--pmw-violet:${LIGHT_ICON_THEME.cells.violet};--pmw-claw:${LIGHT_ICON_THEME.cells.claw}}@media(prefers-color-scheme:dark){:root{--pmw-bg:${DARK_ICON_THEME.tileBg};--pmw-frame:${DARK_ICON_THEME.tileStroke};--pmw-wire:${DARK_ICON_THEME.wireStroke};--pmw-coral:${DARK_ICON_THEME.cells.coral};--pmw-blue:${DARK_ICON_THEME.cells.blue};--pmw-yellow:${DARK_ICON_THEME.cells.yellow};--pmw-cyan:${DARK_ICON_THEME.cells.cyan};--pmw-green:${DARK_ICON_THEME.cells.green};--pmw-violet:${DARK_ICON_THEME.cells.violet};--pmw-claw:${DARK_ICON_THEME.cells.claw}}}</style>`;
+export const ADAPTIVE_STYLE = `<style>:root{${iconVars("light")}}@media(prefers-color-scheme:dark){:root{${iconVars("dark")}}}</style>`;
 
-function renderCellsXml(
-	spec: IconGeometrySpec,
-	cellColorFn: (c: CellColor) => string,
-	indent = "  ",
-): string {
-	const elements: string[] = [];
-	for (const g of spec.groups) {
-		const pitch = g.cellSize + 1;
-		for (const [row, col, color] of g.cells) {
-			const x = fmtNum(g.originX + col * pitch);
-			const y = fmtNum(g.originY + row * pitch);
-			const s = fmtNum(g.cellSize);
-			elements.push(`${indent}<rect x="${x}" y="${y}" width="${s}" height="${s}" rx="0.8" fill="${cellColorFn(color)}"/>`);
-		}
-	}
-	for (const [points, color] of spec.polygons ?? []) {
-		elements.push(`${indent}<polygon points="${points}" fill="${cellColorFn(color)}"/>`);
-	}
-	return elements.join("\n");
-}
-
-/**
- * Renders the 4 inner layers of a Pi Mosaic & Wire icon:
- *  - `"light"`: static light background (`#F7F7F5`) + dark lines (`#1D2330`)
- *  - `"dark"`: static dark background (`#16181F`) + light lines (`#B8C4D6`)
- *  - `"adaptive"`: CSS custom-property (`--pmw-*`) layers with light fallbacks (zero `<style>` tag, ideal for inline HTML)
- */
-export function renderMosaicIconInner(slug: string, scheme: IconColorScheme = "adaptive"): string {
-	const spec = ICON_SPECS[slug] ?? ICON_SPECS[DEFAULT_ICON_SLUG];
-	if (!spec) throw new Error(`Unknown icon slug: ${slug}`);
-	const colors = resolveColorMap(scheme);
-	return [
-		`  <rect x="2" y="2" width="60" height="60" rx="14" fill="${colors.tileBg}" stroke="${colors.tileStroke}" stroke-width="1.5"/>`,
-		`  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="${colors.tileStroke}" stroke-width="1.2" stroke-linecap="round"/>`,
-		`  <g stroke="${colors.wireStroke}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">`,
-		...spec.wire.map((w) => `    ${w}`),
-		`  </g>`,
-		renderCellsXml(spec, colors.cell, "  "),
-	].join("\n");
-}
-
-/**
- * Renders only the inner wireframe + mosaic cells (no outer squircle pill outline or corner ticks),
- * used at small icon sizes (`<= 24px`) with `viewBox="8 8 48 48"` so small icons match native UI icons.
- */
-export function renderMosaicGlyphInner(slug: string, scheme: IconColorScheme = "adaptive"): string {
-	const spec = ICON_SPECS[slug] ?? ICON_SPECS[DEFAULT_ICON_SLUG];
-	if (!spec) throw new Error(`Unknown icon slug: ${slug}`);
-	const colors = resolveColorMap(scheme);
-	return [
-		`  <g stroke="${colors.wireStroke}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none">`,
-		...spec.wire.map((w) => `    ${w}`),
-		`  </g>`,
-		renderCellsXml(spec, colors.cell, "  "),
-	].join("\n");
-}
-
-/**
- * Renders a complete standalone `<svg>` document.
- * `"adaptive"` embeds the `:root` / `@media (prefers-color-scheme: dark)` token block;
- * `"light"` and `"dark"` emit pure static attribute-only SVGs.
- */
-export function renderMosaicIcon(slug: string, scheme: IconColorScheme = "adaptive"): string {
-	const styleLine = scheme === "adaptive" ? `  ${ADAPTIVE_SVG_STYLE}\n` : "";
-	return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">\n${styleLine}${renderMosaicIconInner(slug, scheme)}\n</svg>\n`;
-}
-
-function svgElementToJsx(xml: string, indent: string): string {
-	const jsx = xml
-		.replaceAll("stroke-width=", "strokeWidth=")
-		.replaceAll("stroke-linecap=", "strokeLinecap=")
-		.replaceAll("stroke-linejoin=", "strokeLinejoin=")
-		.replaceAll("stroke-dasharray=", "strokeDasharray=");
-	return `${indent}${jsx}`;
-}
-
-/**
- * Emits a React TSX component matching Elanor’s `ElanorIcon` contract (`size = 20` default,
- * `width`/`height` overrideable, `aria-hidden` unless labeled) and binding to Pi Roam’s
- * native `--semantic-color-*` light/dark tokens as well as catalog `--pmw-*` variables.
- */
-export function renderPluginIconTsx(
-	slug: string,
-	componentName = ICON_SPECS[slug]?.componentName ?? `${slug[0]!.toUpperCase()}${slug.slice(1)}Icon`,
-): string {
-	const spec = ICON_SPECS[slug] ?? ICON_SPECS[DEFAULT_ICON_SLUG];
-	if (!spec) throw new Error(`Unknown icon slug: ${slug}`);
-	const wireLines = spec.wire.map((w) => svgElementToJsx(w, "\t\t\t\t")).join("\n");
-	const cellLines = renderCellsXml(
-		spec,
-		(c) => `var(--pmw-${c}, ${LIGHT_ICON_THEME.cells[c]})`,
-		"\t\t\t",
+function cellsXml(spec: IconGeometrySpec, color: (cell: CellColor) => string, indent = "  "): string[] {
+	const cells = spec.groups.flatMap(({ originX, originY, cellSize, cells }) =>
+		cells.map(([row, col, cell]) => {
+			const at = `x="${fmtNum(originX + col * (cellSize + 1))}" y="${fmtNum(originY + row * (cellSize + 1))}"`;
+			return `${indent}<rect ${at} width="${fmtNum(cellSize)}" height="${fmtNum(cellSize)}" rx="0.8" fill=${color(cell)}/>`;
+		}),
 	);
-	return `// Generated theme-adaptive Pi Mosaic & Wire icon component for \`${slug}\` (see DESIGN.md).
+	return [...cells, ...(spec.polygons ?? []).map(([points, cell]) => `${indent}<polygon points="${points}" fill=${color(cell)}/>`)];
+}
+
+const specOf = (slug: string) => ICON_SPECS[slug] ?? ICON_SPECS[DEFAULT_ICON_SLUG]!;
+const ROUND = `stroke-linecap="round" stroke-linejoin="round" fill="none"`;
+
+/** An icon's insides: whole, on its tile (`0 0 64 64`), or for 24 pixels and less only the drawing (`8 8 48 48`). */
+export function renderIconInner(slug: string, scheme: IconScheme = "adaptive", small = false): string {
+	const color = (name: keyof IconColors) =>
+		scheme === "adaptive" ? `"var(--icon-${name}, ${ICON_COLORS.light[name]})"` : `"${ICON_COLORS[scheme][name]}"`;
+	const spec = specOf(slug);
+	const tile = [
+		`  <rect x="2" y="2" width="60" height="60" rx="14" fill=${color("tile")} stroke=${color("frame")} stroke-width="1.5"/>`,
+		`  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke=${color("frame")} stroke-width="1.2" stroke-linecap="round"/>`,
+	];
+	return [
+		...(small ? [] : tile),
+		`  <g stroke=${color("wire")} stroke-width="${small ? 2.2 : 1.8}" ${ROUND}>`,
+		...spec.wire.map((line) => `    ${line}`),
+		"  </g>",
+		...cellsXml(spec, color),
+	].join("\n");
+}
+
+export const SVG_ROOT = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">`;
+
+export function renderIcon(slug: string, scheme: IconScheme = "adaptive"): string {
+	return `${SVG_ROOT}\n${scheme === "adaptive" ? `  ${ADAPTIVE_STYLE}\n` : ""}${renderIconInner(slug, scheme)}\n</svg>\n`;
+}
+
+/** A React component that takes `size` (20 at first), or a width and a height. Its colors are the live theme's. */
+export function renderPluginIconTsx(slug: string): string {
+	const name = `${slug[0]!.toUpperCase()}${slug.slice(1)}Icon`;
+	const spec = specOf(slug);
+	const jsx = (xml: string) => xml.replace(/stroke-(\w)/g, (_, first: string) => `stroke${first.toUpperCase()}`).replaceAll("/>", " />");
+	const used = CELLS.filter((cell) => cellsXml(spec, String).some((line) => line.includes(`fill=${cell}/`)));
+	const constants = used.map((cell) => {
+		const [token, percent] = CELL_TOKENS[cell];
+		const [link, page] = [`var(--semantic-color-${token})`, "var(--semantic-color-background-canvas)"];
+		const line = `const ${cell} = "${percent === 100 ? link : `color-mix(in oklab, ${link} ${percent}%, ${page})`}";`;
+		// As `bun run format` breaks it past 120 columns.
+		return line.length <= 120 ? line : line.replace(" = ", " =\n\t");
+	});
+	return `// Generated by \`bun run sync:icons\` (scripts/generate-icons.ts). Icon style by Rui Carmo (MIT).
 import type { SVGProps } from "react";
 
-export interface ${componentName}Props extends SVGProps<SVGSVGElement> {
+export interface ${name}Props extends SVGProps<SVGSVGElement> {
 	readonly size?: number | string;
 }
 
-export function ${componentName}({ size = 20, ...props }: ${componentName}Props) {
+// Colors of the theme in use, so they follow it by day and by night.
+${constants.join("\n")}
+
+export function ${name}({ size = 20, ...props }: ${name}Props) {
 	const named = props["aria-label"] != null || props["aria-labelledby"] != null;
-	const rawSize = props.width ?? size;
-	const numericSize = typeof rawSize === "number" ? rawSize : Number.parseFloat(String(rawSize));
-	const compact = Number.isFinite(numericSize) && numericSize <= 24;
+	const width = props.width ?? size;
+	const small = Number.parseFloat(String(width)) <= 24;
 	return (
 		<svg
 			{...props}
 			xmlns="http://www.w3.org/2000/svg"
-			viewBox={compact ? "8 8 48 48" : "0 0 64 64"}
-			width={rawSize}
+			viewBox={small ? "8 8 48 48" : "0 0 64 64"}
+			width={width}
 			height={props.height ?? size}
 			fill="none"
 			role={props.role ?? (named ? "img" : undefined)}
@@ -647,164 +452,41 @@ export function ${componentName}({ size = 20, ...props }: ${componentName}Props)
 			focusable={props.focusable ?? "false"}
 			data-${slug}-icon=""
 		>
-			{compact ? null : (
-				<>
-					<rect
-						x="2"
-						y="2"
-						width="60"
-						height="60"
-						rx="14"
-						fill="var(--pmw-bg, var(--semantic-color-background-surface, ${LIGHT_ICON_THEME.tileBg}))"
-						stroke="var(--pmw-frame, var(--semantic-color-border-secondary, ${LIGHT_ICON_THEME.tileStroke}))"
-						strokeWidth="1.5"
-					/>
-					<path
-						d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51"
-						stroke="var(--pmw-frame, var(--semantic-color-border-secondary, ${LIGHT_ICON_THEME.tileStroke}))"
-						strokeWidth="1.2"
-						strokeLinecap="round"
-					/>
-				</>
+			{small ? null : (
+				<g fill="var(--semantic-color-background-surface)" stroke="var(--semantic-color-border-secondary)">
+					<rect x="2" y="2" width="60" height="60" rx="14" strokeWidth="1.5" />
+					<path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" fill="none" strokeWidth="1.2" />
+				</g>
 			)}
-			<g
-				stroke={
-					compact
-						? "var(--pmw-wire, currentColor)"
-						: "var(--pmw-wire, var(--semantic-color-text-primary, ${LIGHT_ICON_THEME.wireStroke}))"
-				}
-				strokeWidth={compact ? "2.2" : "1.8"}
-				strokeLinecap="round"
-				strokeLinejoin="round"
-				fill="none"
-			>
-${wireLines.replaceAll("/>", " />")}
+			<g stroke="currentColor" strokeWidth={small ? 2.2 : 1.8} strokeLinecap="round" strokeLinejoin="round">
+${spec.wire.map((line) => `\t\t\t\t${jsx(line)}`).join("\n")}
 			</g>
-${cellLines.replaceAll("/>", " />")}
+${cellsXml(spec, (cell) => `{${cell}}`, "\t\t\t").map(jsx).join("\n")}
 		</svg>
 	);
 }
 `;
 }
 
-function escapeXml(s: string): string {
-	return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-}
-
-/**
- * Builds the reference contact sheet.
- * The sheet frame and typography adapt to system light/dark preferences via CSS variables,
- * while each card displays both explicit DARK and LIGHT icon specimen wells side-by-side.
- */
-export function renderContactSheet(): string {
-	const W = 1240;
-	const cols = 5;
-	const cardW = 216;
-	const cardH = 178;
-	const gapX = 20;
-	const gapY = 18;
-	const startX = 40;
-	const startY = 148;
-	const totalRows = Math.ceil(ICON_ITEMS.length / cols);
-	const H = startY + totalRows * cardH + Math.max(0, totalRows - 1) * gapY + 36;
-
-	const sheetStyle = `<style>:root{color-scheme:light dark;--cs-bg:#F6F6F3;--cs-card:#FFFFFF;--cs-border:#E2E2DE;--cs-fg:#171716;--cs-muted:#5E5E5A;--cs-subtle:#787873}@media(prefers-color-scheme:dark){:root{--cs-bg:#141413;--cs-card:#1C1C1B;--cs-border:#2E2E2C;--cs-fg:#F3F3F1;--cs-muted:#A6A6A1;--cs-subtle:#7D7D78}}</style>`;
-
-	const cards = ICON_ITEMS.map((item, idx) => {
-		const col = idx % cols;
-		const row = Math.floor(idx / cols);
-		const x = startX + col * (cardW + gapX);
-		const y = startY + row * (cardH + gapY);
-		const darkInner = renderMosaicIconInner(item.slug, "dark");
-		const lightInner = renderMosaicIconInner(item.slug, "light");
-		const smallGlyphInner = renderMosaicGlyphInner(item.slug, "light");
-		const accent = LIGHT_ICON_THEME.cells[TIER_COLOR_TOKEN[item.tier]];
-		const issueText = item.issueNumber !== null ? `#${item.issueNumber}` : item.slug === "brand" ? "REPO" : "v0.1";
-
-		return `  <g transform="translate(${x}, ${y})">
-    <rect width="${cardW}" height="${cardH}" rx="14" fill="var(--cs-card, #FFFFFF)" stroke="var(--cs-border, #E2E2DE)" stroke-width="1"/>
-    <rect x="12" y="12" width="92" height="86" rx="11" fill="#18191E" stroke="#2A2E39" stroke-width="1"/>
-    <rect x="112" y="12" width="92" height="86" rx="11" fill="#FCFCFA" stroke="#E4E4E0" stroke-width="1"/>
-    <text x="58" y="24" font-size="8" font-weight="600" fill="#8E96A4" text-anchor="middle" letter-spacing="0.08em" font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif">DARK</text>
-    <text x="158" y="24" font-size="8" font-weight="600" fill="#6E6E6A" text-anchor="middle" letter-spacing="0.08em" font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif">LIGHT</text>
-    <svg x="27" y="29" width="62" height="62" viewBox="0 0 64 64" fill="none">
-${darkInner}
-    </svg>
-    <svg x="119" y="30" width="52" height="52" viewBox="0 0 64 64" fill="none">
-${lightInner}
-    </svg>
-    <svg x="176" y="60" width="22" height="22" viewBox="8 8 48 48" fill="none">
-${smallGlyphInner}
-    </svg>
-    <rect x="14" y="108" width="46" height="16" rx="4" fill="${accent}" fill-opacity="0.15"/>
-    <text x="37" y="119" font-size="9" font-weight="600" fill="${accent}" text-anchor="middle" letter-spacing="0.07em" font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif">${escapeXml(item.tierLabel)}</text>
-    <text x="66" y="119" font-size="10" font-weight="500" fill="var(--cs-subtle, #787873)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${escapeXml(issueText)}</text>
-    <text x="14" y="143" font-size="15.5" font-weight="400" fill="var(--cs-fg, #171716)" font-family="Iowan Old Style, Palatino Linotype, Charter, Georgia, serif">${escapeXml(item.title)}</text>
-    <text x="14" y="161" font-size="11" fill="var(--cs-muted, #5E5E5A)" font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif">${escapeXml(item.subtitle)}</text>
-  </g>`;
-	}).join("\n");
-
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
-  ${sheetStyle}
-  <rect width="${W}" height="${H}" fill="var(--cs-bg, #F6F6F3)"/>
-  <rect x="40" y="32" width="${W - 80}" height="92" rx="16" fill="var(--cs-card, #FFFFFF)" stroke="var(--cs-border, #E2E2DE)"/>
-  <rect x="66" y="57" width="9" height="9" rx="1.5" fill="${LIGHT_ICON_THEME.cells.coral}"/>
-  <rect x="77" y="57" width="9" height="9" rx="1.5" fill="${LIGHT_ICON_THEME.cells.yellow}"/>
-  <rect x="88" y="57" width="9" height="9" rx="1.5" fill="${LIGHT_ICON_THEME.cells.blue}"/>
-  <rect x="99" y="57" width="9" height="9" rx="1.5" fill="${LIGHT_ICON_THEME.cells.cyan}"/>
-  <text x="122" y="67" font-size="24" font-weight="400" fill="var(--cs-fg, #171716)" font-family="Iowan Old Style, Palatino Linotype, Charter, Georgia, serif">Pi Mosaic &amp; Wire — Dark &amp; Light Icon Sheet</text>
-  <text x="122" y="94" font-size="12.5" fill="var(--cs-muted, #5E5E5A)" font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif">System-adaptive vector assets · Light (#F7F7F5 tile + #1D2330 lines) &amp; Dark (#16181F tile + #B8C4D6 lines)</text>
-  <text x="${W - 64}" y="66" font-size="10.5" font-weight="600" fill="var(--cs-muted, #5E5E5A)" text-anchor="end" letter-spacing="0.07em" font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif">${ICON_ITEMS.length} ICONS · LIGHT &amp; DARK</text>
-  <text x="${W - 64}" y="92" font-size="11" fill="var(--cs-subtle, #787873)" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">ronsanzone/pi-roam-plugins</text>
-${cards}
-</svg>\n`;
-}
-
 if (import.meta.main) {
-	const repoRoot = resolve(import.meta.dir, "..");
-	const iconsDir = join(repoRoot, "assets", "icons");
-	const lightDir = join(iconsDir, "light");
-	const darkDir = join(iconsDir, "dark");
-	mkdirSync(lightDir, { recursive: true });
-	mkdirSync(darkDir, { recursive: true });
-
-	for (const item of ICON_ITEMS) {
-		writeFileSync(join(iconsDir, `${item.slug}.svg`), renderMosaicIcon(item.slug, "adaptive"), "utf8");
-		writeFileSync(join(lightDir, `${item.slug}.svg`), renderMosaicIcon(item.slug, "light"), "utf8");
-		writeFileSync(join(darkDir, `${item.slug}.svg`), renderMosaicIcon(item.slug, "dark"), "utf8");
+	const root = resolve(import.meta.dir, "..");
+	const icons = join(root, "assets", "icons");
+	rmSync(icons, { recursive: true, force: true });
+	for (const dir of ["", "light", "dark"]) mkdirSync(join(icons, dir), { recursive: true });
+	for (const slug of [...ICON_ITEMS.map((item) => item.slug), DEFAULT_ICON_SLUG]) {
+		writeFileSync(join(icons, `${slug}.svg`), renderIcon(slug));
+		writeFileSync(join(icons, "light", `${slug}.svg`), renderIcon(slug, "light"));
+		writeFileSync(join(icons, "dark", `${slug}.svg`), renderIcon(slug, "dark"));
 	}
-	writeFileSync(join(iconsDir, `${DEFAULT_ICON_SLUG}.svg`), renderMosaicIcon(DEFAULT_ICON_SLUG, "adaptive"), "utf8");
-	writeFileSync(join(lightDir, `${DEFAULT_ICON_SLUG}.svg`), renderMosaicIcon(DEFAULT_ICON_SLUG, "light"), "utf8");
-	writeFileSync(join(darkDir, `${DEFAULT_ICON_SLUG}.svg`), renderMosaicIcon(DEFAULT_ICON_SLUG, "dark"), "utf8");
-
-	const manifest = {
-		version: 2,
-		designSystem: "pi-mosaic-wire",
-		themes: {
-			light: LIGHT_ICON_THEME,
-			dark: DARK_ICON_THEME,
-		},
-		icons: ICON_ITEMS,
-	};
-	writeFileSync(join(iconsDir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
-	writeFileSync(join(iconsDir, "contact-sheet.svg"), renderContactSheet(), "utf8");
-
-	const pluginsDir = join(repoRoot, "plugins");
-	if (existsSync(pluginsDir)) {
-		for (const entry of readdirSync(pluginsDir, { withFileTypes: true })) {
-			if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
-			const specSlug = ICON_SPECS[entry.name] ? entry.name : DEFAULT_ICON_SLUG;
-			writeFileSync(join(pluginsDir, entry.name, "icon.svg"), renderMosaicIcon(specSlug, "adaptive"), "utf8");
-			const tsxPath = join(pluginsDir, entry.name, "icon.tsx");
-			const hasWebFacet =
-				existsSync(tsxPath) ||
-				existsSync(join(pluginsDir, entry.name, "web.tsx")) ||
-				existsSync(join(pluginsDir, entry.name, "web.ts"));
-			if (hasWebFacet) {
-				writeFileSync(tsxPath, renderPluginIconTsx(entry.name), "utf8");
-			}
+	writeFileSync(join(icons, "manifest.json"), `${JSON.stringify({ version: 4, colors: ICON_COLORS, icons: ICON_ITEMS }, null, 2)}\n`);
+	const plugins = join(root, "plugins");
+	for (const entry of readdirSync(plugins, { withFileTypes: true })) {
+		if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+		const dir = join(plugins, entry.name);
+		writeFileSync(join(dir, "icon.svg"), renderIcon(entry.name));
+		if (["icon.tsx", "web.tsx", "web.ts"].some((file) => existsSync(join(dir, file)))) {
+			writeFileSync(join(dir, "icon.tsx"), renderPluginIconTsx(entry.name));
 		}
 	}
-
-	console.log(`Generated ${ICON_ITEMS.length} adaptive + light + dark Pi Mosaic & Wire icons + contact-sheet.svg`);
+	console.log(`Wrote ${ICON_ITEMS.length} icons, each for light, dark and both.`);
 }

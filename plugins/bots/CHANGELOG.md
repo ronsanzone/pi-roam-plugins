@@ -1,9 +1,10 @@
 # Changelog
 
-## [Unreleased]
+## [0.3.1]
 
 ### Changed
 
+- The README is shorter.
 - Needs Pi Roam 1.12 or newer.
 
 ## [0.3.0]

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.1]
+
+### Changed
+
+- The README is shorter.
+
 ## [0.3.0]
 
 ### Changed

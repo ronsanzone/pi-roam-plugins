@@ -1,9 +1,10 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.1]
 
 ### Changed
 
+- The README says what the plugin needs.
 - Needs Pi Roam 1.12 or newer.
 
 ## [0.1.0]

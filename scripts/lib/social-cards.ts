@@ -2,13 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Resvg, type ResvgRenderOptions } from "@resvg/resvg-js";
-import {
-	ADAPTIVE_SVG_STYLE,
-	DARK_ICON_THEME,
-	LIGHT_ICON_THEME,
-	renderMosaicIconInner,
-	TIER_COLOR_TOKEN,
-} from "../generate-icons.ts";
+import { ADAPTIVE_STYLE, renderIconInner } from "../generate-icons.ts";
 import { CATALOG_COLOURS, CATALOG_FONTS, NIPHRA_ROOT } from "./catalog-theme.ts";
 
 export const OG_WIDTH = 1280;
@@ -17,20 +11,16 @@ export const OG_HEIGHT = 640;
 export type SocialCard = {
 	title: string;
 	description: string;
-	kicker: string;
-	identifier: string;
 	icon: string;
-	tier?: keyof typeof TIER_COLOR_TOKEN;
 };
 
 type Scheme = "light" | "dark" | "adaptive";
-const TEXT_X = 464;
-// Leave breathing room before the right end of the footer rule.
+const TEXT_X = 512;
 const TEXT_WIDTH = 680;
-const DESC_SIZE = 33;
-const DESC_FONT = "sans";
+const DESC_SIZE = 35;
+const ADDRESS = "ronsanzone.github.io/pi-roam-plugins";
 const SVG_NS = "http://www.w3.org/2000/svg";
-const RASTER_FONTS = ["NiphraSerif", "NiphraSans-latin", "NiphraMono-latin"];
+const RASTER_FONTS = ["NiphraSans-latin", "NiphraMono-latin"];
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 function xml(text: string): string {
@@ -47,7 +37,7 @@ function width(
 	text: string,
 	size: number,
 	options: ResvgRenderOptions,
-	font: keyof typeof CATALOG_FONTS = "serif",
+	font: keyof typeof CATALOG_FONTS = "sans",
 ): number {
 	const probe = `<svg xmlns="${SVG_NS}" width="${OG_WIDTH}" height="${OG_HEIGHT}">${textSvg(text, font, size, 20, 200)}</svg>`;
 	const bounds = new Resvg(probe, options).getBBox();
@@ -91,64 +81,37 @@ export function wrapSocialDescription(description: string, fits: (text: string) 
 }
 
 function layout(card: SocialCard, options: ResvgRenderOptions) {
-	let titleSize = 84;
+	let titleSize = 80;
 	while (titleSize > 40 && width(card.title, titleSize, options) > TEXT_WIDTH) titleSize -= 2;
 	return {
 		titleSize,
-		title:
-			width(card.title, titleSize, options) <= TEXT_WIDTH
-				? card.title
-				: ellipsize(card.title, (text) => width(text, titleSize, options) <= TEXT_WIDTH),
-		lines: wrapSocialDescription(
-			card.description,
-			(text) => width(text, DESC_SIZE, options, DESC_FONT) <= TEXT_WIDTH,
-		),
-		identifier:
-			width(card.identifier, 23, options, "mono") <= TEXT_WIDTH
-				? card.identifier
-				: ellipsize(card.identifier, (text) => width(text, 23, options, "mono") <= TEXT_WIDTH),
+		title: card.title,
+		lines: wrapSocialDescription(card.description, (text) => width(text, DESC_SIZE, options) <= TEXT_WIDTH),
 	};
 }
 
+/** Paper, the icon large at the left, and what it is at the right: no frame, no label. */
 function svg(card: SocialCard, placed: ReturnType<typeof layout>, scheme: Scheme, options: ResvgRenderOptions): string {
-	const theme = scheme === "dark" ? "dark" : "light";
-	const colours = CATALOG_COLOURS[theme];
-	const token = card.tier ? TIER_COLOR_TOKEN[card.tier] : "claw";
-	const accent = (theme === "dark" ? DARK_ICON_THEME : LIGHT_ICON_THEME).cells[token];
+	const { paper, fg, muted } = CATALOG_COLOURS[scheme === "dark" ? "dark" : "light"];
 	const dark = CATALOG_COLOURS.dark;
 	const adaptive =
 		scheme === "adaptive"
-			? `${ADAPTIVE_SVG_STYLE}
-  <style>@media (prefers-color-scheme: dark) {
-    .surface { fill: ${dark.surface}; } .plate { fill: ${dark.card}; stroke: ${dark.border}; }
-    .rule { stroke: ${dark.border}; } #og-headline path { fill: ${dark.fg}; }
-    #og-kicker path, #og-identifier path, [id^="og-line-"] path { fill: ${dark.muted}; }
-    .pip { fill: ${DARK_ICON_THEME.cells[token]}; }
-  }</style>`
+			? `${ADAPTIVE_STYLE}
+  <style>@media (prefers-color-scheme: dark) { .paper { fill: ${dark.paper}; } #og-title path { fill: ${dark.fg}; } #og-address path, [id^="og-line-"] path { fill: ${dark.muted}; } }</style>`
 			: "";
+	// The title and its lines stand in the middle together, a little above it for the address below.
+	const top = 300 - (placed.titleSize + placed.lines.length * 48) / 2;
 	const letters = [
-		textSvg(card.kicker, "sans", 22, 490, 187, `id="og-kicker" fill="${colours.muted}" letter-spacing="1.6"`),
-		textSvg(
-			placed.title,
-			"serif",
-			placed.titleSize,
-			TEXT_X,
-			278,
-			`id="og-headline" fill="${colours.fg}" font-weight="400"`,
-		),
+		textSvg(placed.title, "sans", placed.titleSize, TEXT_X, top + placed.titleSize * 0.8, `id="og-title" fill="${fg}"`),
 		...placed.lines.map((line, i) =>
-			textSvg(line, DESC_FONT, DESC_SIZE, TEXT_X, 334 + i * 41, `id="og-line-${i}" fill="${colours.muted}"`),
+			textSvg(line, "sans", DESC_SIZE, TEXT_X, top + placed.titleSize + 52 + i * 48, `id="og-line-${i}" fill="${muted}"`),
 		),
-		textSvg(placed.identifier, "mono", 23, TEXT_X, 521, `id="og-identifier" fill="${colours.muted}"`),
+		textSvg(ADDRESS, "sans", 25, TEXT_X, 562, `id="og-address" fill="${muted}"`),
 	].join("\n  ");
 	let lettering = letters;
 	if (scheme === "adaptive") {
-		// Browsers restrict external fonts inside SVG images. Outline the same glyphs as the PNG;
-		// the outer title and description still provide the accessible text.
-		const outlines = new Resvg(
-			`<svg xmlns="${SVG_NS}" width="${OG_WIDTH}" height="${OG_HEIGHT}">${letters}</svg>`,
-			options,
-		).toString();
+		// Browsers load no fonts for an SVG picture: draw the letters as shapes. The title and description hold the words.
+		const outlines = new Resvg(`<svg xmlns="${SVG_NS}" width="${OG_WIDTH}" height="${OG_HEIGHT}">${letters}</svg>`, options).toString();
 		lettering = outlines.slice(outlines.indexOf(">") + 1, outlines.lastIndexOf("</svg>"));
 	}
 	return `<?xml version="1.0" encoding="UTF-8"?>
@@ -156,13 +119,10 @@ function svg(card: SocialCard, placed: ReturnType<typeof layout>, scheme: Scheme
   <title id="card-title">${xml(card.title)}</title>
   <desc id="card-description">${xml(card.description)}</desc>
   ${adaptive}
-  <rect class="surface" width="${OG_WIDTH}" height="${OG_HEIGHT}" fill="${colours.surface}"/>
-  <rect class="plate" x="80" y="80" width="1120" height="480" rx="24" fill="${colours.card}" stroke="${colours.border}" stroke-width="2"/>
-  <g transform="translate(112 176) scale(4.5)" fill="none">
-${renderMosaicIconInner(card.icon, scheme)}
+  <rect class="paper" width="${OG_WIDTH}" height="${OG_HEIGHT}" fill="${paper}"/>
+  <g transform="translate(88 152) scale(5.25)" fill="none">
+${renderIconInner(card.icon, scheme)}
   </g>
-  <circle class="pip" cx="471" cy="179" r="7" fill="${accent}"/>
-  <path class="rule" d="M${TEXT_X} 481H1158" stroke="${colours.border}" stroke-width="2"/>
   ${lettering}
 </svg>
 `;

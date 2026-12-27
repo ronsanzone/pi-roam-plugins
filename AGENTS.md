@@ -10,4 +10,4 @@ Bun isn't on the PATH: write `npx -y bun@$(cat BUN_VERSION)` for `bun`. A new wo
 
 ## Reusable components
 
-Use Roam's and Elanor's own controls first (`SearchField`, `PickRow`, `TitleRow`, `ConfirmPopover`, `ConfirmSheet`, `Button`, `Field`), then [`shared/`](shared/README.md), then your own; never another plugin's modules. Labels are in sentence case. Colours and icons follow [DESIGN.md](DESIGN.md). Look at a changed screen narrow and wide, in light and dark.
+Use Roam's and Elanor's own controls first (`SearchField`, `PickRow`, `TitleRow`, `ConfirmPopover`, `ConfirmSheet`, `Button`, `Field`), then [`shared/`](shared/README.md), then your own; never another plugin's modules. Labels are in sentence case. How a plugin looks and behaves follows the rules at the head of [DESIGN.md](DESIGN.md), icons its icon section. Look at a changed screen narrow and wide, in light and dark.

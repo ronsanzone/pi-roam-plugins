@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1]
+
+### Changed
+
+- The icon takes the colors of your theme, light and dark.
+- The README is shorter.
+
 ## [0.6.0]
 
 ### Changed

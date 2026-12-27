@@ -1,47 +1,28 @@
 # Duo
 
-Fits Pi to an iPhone Duo, closed and open. On any other phone, tablet or computer it changes nothing.
+Fits Pi to the iPhone Duo's screen, closed and open.
+
+Needs: an iPhone Duo. The buttons beside the clock also need iOS 27.3 or newer and Pi on the home screen.
+
+Other phones, tablets and computers don't change.
 
 ## What it does
 
-**Beside the clock**, with the app on your Home Screen and iOS 27.3 or newer:
+- **Beside the clock:** buttons for the sidebar, the views beside the chat, and **⋯** with the chat's model, location, usage, **Share…** and **Session info**. **⋯** replaces the row under the message box. With [Bots](../bots/README.md) on, the bot is there too while the sidebar is hidden.
+- **Closed:** no tabs while only Chat is open, and a one-line message box.
+- **Open, held sideways:** two columns that meet at the fold. A view opened beside the chat replaces the sidebar until you close it. Drag the divider to resize.
+- **Opening and closing:** your reading position is kept.
 
-- **Sidebar** shows and hides it. A dot says something in the Inbox waits for you.
-- **Open beside the chat**: Files, Changes, Terminals, what the session holds, and **New…**
-- **⋯**: the chat's model, where it works, what it used, **Share…** and **Session info**. The row under the message box, which said this, is gone.
-- With the [Bots](../bots/) plugin on, your bot has a bubble at the bottom while the sidebar is hidden.
+To add Pi to the home screen, choose **Share → Add to Home Screen** in Safari. In Safari itself, and on iOS 27.2, Pi's own buttons and tabs stay.
 
-**Closed**
+## Limits
 
-- Where the buttons stand beside the clock, there are no tabs while only Chat is open. A second view brings them.
-- The message box is one line until you press it.
-
-**Open, held sideways**
-
-- Two columns, not three. A view opened beside the chat takes the sidebar's place, and the two meet at the fold. Close the view and the sidebar is back.
-- Press **Sidebar** meanwhile and it lies over the chat, until you choose something or press beside it.
-- A line between chat and view that you dragged stays where you put it.
-
-**Opening and closing**
-
-- The line you were reading stays at the top. Pi alone goes to the end of the conversation.
-
-## What it needs
-
-- Pi Roam 1.12 and an iPhone Duo.
-- iOS 27.3 for the buttons beside the clock, and Pi on your Home Screen: in Safari, **Share**, **Add to Home Screen**. On iOS 27.2, and in Safari itself, iOS keeps that strip to itself; you get the rest, with Pi's own buttons where they were.
-
-Installing brings this repository's other plugins too. They stay off.
-
-## Good to know
-
-- **Coming back to Pi**, iOS 27.3 sometimes leaves out a strip as high as a status bar. The plugin stretches the page over it. If a blank strip is there all the same, close Pi in the app switcher or open and close the phone.
-- **Held upright**, the open phone shows Pi's phone layout: one column.
-- **Half folded**, a Home Screen app can't tell. With a view open the fold is between the columns; else it crosses the chat.
-- **An update of Pi** may move what the plugin holds on to. A button may then do nothing, or something may stand twice. Turn the plugin off (**Sidebar**, the gear, **Plugins**) until it is updated.
-- **An update of iOS** may change how much of the screen a Home Screen app gets. It did in 27.2 and again in 27.3.
-- It tells a Duo by its screen's shape, as iOS doesn't name the phone.
-- Another plugin that draws its own title bar or tabs keeps them. If it leaves out Pi's ☰, there is no **Sidebar** button either.
+- Held upright, the open phone shows Pi's one-column phone layout.
+- A home screen app can't tell when the phone is half folded.
+- iOS 27.3 can leave a blank strip when you return to Pi. The plugin fills it; if it stays, close Pi in the app switcher or fold and unfold the phone.
+- An update of Pi or iOS can break the buttons or the layout. Turn the plugin off until it is updated.
+- The Duo is recognized by its screen size, since iOS doesn't name the model.
+- With a plugin that replaces Pi's title bar and leaves out **☰**, there is no sidebar button.
 
 ## Installation
 

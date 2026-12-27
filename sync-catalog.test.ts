@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -127,17 +128,9 @@ describe("sync-catalog", () => {
 	});
 });
 
-test("the root README lists every shipped plugin once with its ID", async () => {
-	const readme = await Bun.file(join(import.meta.dir, "README.md")).text();
-	const rows = Array.from(
-		readme.matchAll(/\| \[`(\w+)`\]\(plugins\/(\w+)\/\) \| `([^`]+)` \|/g),
-		([, label, slug, name]) => [label, slug, name],
-	);
-	const shipped = [];
-	for (const file of new Bun.Glob("plugins/*/plugin.json").scanSync({ cwd: import.meta.dir })) {
-		const slug = file.split("/")[1];
-		const { name } = await Bun.file(join(import.meta.dir, file)).json();
-		shipped.push([slug, slug, name]);
-	}
-	expect(rows.sort()).toEqual(shipped.sort());
+test("the root README lists every shipped plugin once, under the title it has", async () => {
+	const readme = readFileSync(join(import.meta.dir, "README.md"), "utf8");
+	const rows = [...readme.matchAll(/^\|.*\*\*\[([^\]]+)\]\(plugins\/([^/]+)\/README\.md\)\*\*/gm)];
+	const shipped = (await generateCatalog(import.meta.dir)).plugins.map((plugin) => [plugin.slug, plugin.title]);
+	expect(rows.map(([, title, slug]) => [slug, title]).sort()).toEqual(shipped.sort());
 });
