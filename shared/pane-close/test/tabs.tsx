@@ -4,7 +4,7 @@ import type { SessionTabs } from "@earendil-works/pi-roam/v1/web/coding";
 import type { PaneId } from "@earendil-works/pi-roam/v1/web/layout";
 import { SessionParts } from "@earendil-works/pi-roam/v1/web/transcript";
 
-// The provider itself is internal to Pi Roam 1.11. Use its named context for isolated areas.
+// The provider itself is internal to Pi Roam. Use its named context for isolated areas.
 export const TestSessionTabsProvider = namedContext<SessionTabs | undefined>(
 	"pi.coding.session-tabs",
 	undefined,

@@ -68,7 +68,7 @@ for (const slug of slugs) {
 				nodeBin,
 				"--disable-warning=ExperimentalWarning",
 				"--import",
-				"@earendil-works/pi-roam/v1/testing/page",
+				"@earendil-works/pi-roam/v1/testing/register",
 				"--test",
 				"--test-timeout=120000",
 				"--test-force-exit",

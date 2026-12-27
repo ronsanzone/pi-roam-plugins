@@ -29,7 +29,7 @@
         "mobile",
         "sidebar"
       ],
-      "compatibleVersions": "^1.11.0",
+      "compatibleVersions": "^1.12.0",
       "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/bots/",
       "install": {
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
@@ -63,7 +63,7 @@
         "pwa",
         "sign-in"
       ],
-      "compatibleVersions": "^1.11.0",
+      "compatibleVersions": "^1.12.0",
       "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/homescreen/",
       "install": {
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
@@ -104,7 +104,7 @@
         "projects",
         "workers"
       ],
-      "compatibleVersions": "^1.11.0",
+      "compatibleVersions": "^1.12.0",
       "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/projects/",
       "install": {
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
@@ -145,7 +145,7 @@
         "notifications",
         "push"
       ],
-      "compatibleVersions": "^1.11.0",
+      "compatibleVersions": "^1.12.0",
       "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/reach/",
       "install": {
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
@@ -191,7 +191,7 @@
         "subscriptions",
         "usage"
       ],
-      "compatibleVersions": "^1.11.0",
+      "compatibleVersions": "^1.12.0",
       "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/subscriptions/",
       "install": {
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
@@ -226,7 +226,7 @@
         "looks",
         "themes"
       ],
-      "compatibleVersions": "^1.11.0",
+      "compatibleVersions": "^1.12.0",
       "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/themes/",
       "install": {
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
@@ -262,7 +262,7 @@
         "tldraw",
         "whiteboard"
       ],
-      "compatibleVersions": "^1.11.0",
+      "compatibleVersions": "^1.12.0",
       "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/tldraw/",
       "install": {
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
@@ -309,7 +309,7 @@
         "tokens",
         "usage"
       ],
-      "compatibleVersions": "^1.11.0",
+      "compatibleVersions": "^1.12.0",
       "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/usage/",
       "install": {
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
@@ -348,7 +348,7 @@
         "routines",
         "schedule"
       ],
-      "compatibleVersions": "^1.11.0",
+      "compatibleVersions": "^1.12.0",
       "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/wake/",
       "install": {
         "source": "git:github.com/ronsanzone/pi-roam-plugins",

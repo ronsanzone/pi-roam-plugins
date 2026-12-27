@@ -12,4 +12,10 @@ Source shared by the plugins of this catalog lives here and ships with it: a plu
 
 These come from [rcarmo/pi-roam-plugins](https://github.com/rcarmo/pi-roam-plugins) (Rui Carmo, MIT), cut down to what is used here.
 
+For tests alone:
+
+| Component | Entry point | Consumers |
+|---|---|---|
+| [Component test helpers](page-tests/README.md) | `page-tests/answers.ts`, `page-tests/preferences.ts` | Projects, Subscriptions, Themes, tldraw, Usage |
+
 When two plugins need the same behaviour, extract the smallest common part, move both over together and list it here with its entry point, the facet it is for and its consumers. The rules are under [Reusable components](../AGENTS.md#reusable-components).
