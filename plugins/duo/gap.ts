@@ -18,18 +18,20 @@ export function closeGap(): () => void {
 	document.body.append(glass);
 	let timers: ReturnType<typeof setTimeout>[] = [];
 	const hold = () => {
-		if (root.hasAttribute(ROOT)) scrollTo({ top: root.scrollHeight, behavior: "instant" });
+		if (!root.hasAttribute(ROOT)) return;
+		scrollTo({ top: root.scrollHeight, behavior: "instant" });
+		// What is fixed starts where the page is scrolled to, not at the glass's top: it is moved up by as much.
+		root.style.setProperty("--duo-gap", `${Math.max(0, Math.round(scrollY))}px`);
 	};
 	const look = () => {
-		// The root's client height is the room iOS lays the page out in, also where it says the window is taller.
-		const gap = glass.offsetHeight - Math.min(root.clientHeight, innerHeight);
+		// The root's client height is the room iOS lays the page out in, also while it says the window is taller.
+		const gap = glass.offsetHeight - root.clientHeight;
 		const open = root.hasAttribute(STRIP) && gap >= LEAST && gap <= MOST;
-		if (open) root.style.setProperty("--duo-gap", `${gap}px`);
-		else root.style.removeProperty("--duo-gap");
 		if (open === root.hasAttribute(ROOT)) return hold();
 		root.toggleAttribute(ROOT, open);
-		if (open) hold();
-		else scrollTo({ top: 0, behavior: "instant" });
+		if (open) return hold();
+		root.style.removeProperty("--duo-gap");
+		scrollTo({ top: 0, behavior: "instant" });
 	};
 	// The sizes settle over about a second after the app is back or the phone was opened.
 	const soon = () => {

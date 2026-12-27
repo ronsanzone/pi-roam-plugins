@@ -18,6 +18,10 @@
 	}
 }
 
+[data-duo-add] {
+	position: relative;
+}
+
 /* The strip has room below the clock, 174 points of it closed and 124 open (strip-bar.tsx): a group for the way to the
  * sidebar, one for the shown chat. */
 [data-duo-bar] {
@@ -116,13 +120,39 @@
 [data-duo-strip] {
 	/* What stands beside the clock or in the sidebar leaves the title bar, the tabs and the sidebar's foot. */
 	& [data-title-bar] [data-account],
-	& [data-title-bar] [data-bot-bar],
 	& [data-title-bar] [data-duo-add],
 	& [data-top-bar="phone"] [data-title-bar-slot="items"],
 	& [data-coding-rail-collapse],
 	& [data-coding-area] [data-coding-add],
 	& [data-coding-here-share] {
 		display: none;
+	}
+
+	/* The bot has a bubble of its own near the thumb, drawn only while the sidebar he lives in is away (Bots' bar). */
+	& [data-title-bar] [data-bot-bar] {
+		position: fixed;
+		right: calc((env(safe-area-inset-right) - 50px) / 2);
+		bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+		display: grid;
+		place-items: center;
+		inline-size: 50px;
+		block-size: 50px;
+		border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+		border-radius: 50%;
+	}
+
+	/* What he says stands over his head, clear of Send. */
+	& [data-bot-bar] [data-peek] {
+		inset-block: auto calc(100% + 12px);
+		inset-inline-end: 0;
+
+		&::before {
+			display: none;
+		}
+	}
+
+	&[data-duo-open] [data-bot-bar] [data-peek] {
+		inset-block-end: calc(100% + 46px);
 	}
 
 	& [data-top-bar="phone"] [data-title-bar-slot="title"] {
@@ -146,13 +176,18 @@
 		max-inline-size: calc(var(--duo-fold) - 2 * var(--semantic-dimension-space-padding-medium));
 	}
 
+	/* Beside a view the band of tabs needs 200 points of the row left free, or it goes below the name. */
+	&[data-duo-beside] [data-top-bar="row"] [data-title-bar-slot="title"] {
+		max-inline-size: calc(var(--duo-fold) - 232px);
+	}
+
 	/* A hidden sidebar is gone: no narrow one is left. */
 	& [data-coding-sidebar][data-collapsed] {
 		display: none;
 	}
 }
 
-/* The gap iOS leaves (gap.ts): the page as tall as the glass, and what is fixed over it from the glass's top. */
+/* The gap iOS leaves (gap.ts): the page is as tall as the glass, and so is what lies over all of it. */
 [data-duo-gap] {
 	&,
 	& body,
@@ -163,6 +198,15 @@
 
 	& [data-frame] {
 		--frame-block-size: 100lvh;
+	}
+
+	& :is([class*="drawer-module_viewport"], [class*="modal-module_viewport"], [class*="-module_backdrop"]) {
+		inset-block: calc(-1 * var(--duo-gap, 0px)) auto;
+		block-size: 100lvh;
+	}
+
+	& [data-coding-drawer-kept] {
+		block-size: 100lvh;
 	}
 }
 
@@ -204,11 +248,6 @@
 	[data-composer][data-empty]:not(:focus-within) [data-composer-attach] {
 		order: -1;
 		margin: 0;
-	}
-
-	/* The invitation stands over the text's last line; Share is in Search and in the session's menu. */
-	[data-coding-here-share] {
-		display: none;
 	}
 
 	/* One row below it. Where the session works stands in Session info, behind "+". */
@@ -281,8 +320,4 @@
 	block-size: 6px;
 	border-radius: 50%;
 	background: var(--semantic-color-icon-primary);
-}
-
-[data-duo-add] {
-	position: relative;
 }

@@ -47,7 +47,7 @@
       "pluginName": "ronsanzone.duo",
       "packageName": "@ronsanzone/pi-roam-plugin-duo",
       "title": "Duo",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": "Fits Pi to an iPhone Duo: more room to read closed, two columns that meet at the fold open, and your place kept in between.",
       "icon": "dock_to_right",
       "iconSvg": "plugins/duo/icon.svg",

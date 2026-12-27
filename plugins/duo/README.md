@@ -2,14 +2,21 @@
 
 Fits Pi to an iPhone Duo, opened from its home screen icon.
 
-iOS keeps a strip at the right for the clock, the battery and the camera, and gives a web app the rest: 382 of 466 points closed, 867 of 951 open. This makes the most of the rest.
+iOS stands the clock, the battery and the camera in a strip at the right. From iOS 27.3 on Pi is drawn under it: the text keeps clear of the clock, and the shown chat's buttons stand below it.
+
+## Beside the clock
+
+- **Sidebar** shows and hides it. A dot says something in the Inbox waits for you.
+- **Open beside the chat**: Files, Changes, Terminals and the rest.
+- **⋯**: the chat's model, where it works, what it used, **Share…** and **Session info**.
+- At the bottom your bot, while the sidebar is away.
+
+All else is in the sidebar.
 
 ## Closed
 
-- While only Chat is open, its tab is away and **+** stands in the title bar. A second view brings the tabs back.
+- While only Chat is open, there are no tabs. A second view brings them.
 - The message box is one line until you press it.
-- The row below it stays one row. Where the session works is in **+**, **Session info**.
-- The invite button is away. **Share…** is in Search.
 
 ## Open, held sideways
 

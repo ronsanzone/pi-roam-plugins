@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "ronsanzone.duo",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"title": "Duo",
 	"description": "Fits Pi to an iPhone Duo: more room to read closed, two columns that meet at the fold open, and your place kept in between.",
 	"icon": "dock_to_right",

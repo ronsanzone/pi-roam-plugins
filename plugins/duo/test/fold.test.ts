@@ -59,6 +59,8 @@ async function pose(size: typeof CLOSED): Promise<void> {
 const close = () => pose(CLOSED);
 const open = () => pose(OPEN);
 const TOP = `[...document.querySelectorAll("[data-transcript-scroller] p")].find((e) => e.getBoundingClientRect().bottom > document.querySelector("[data-transcript-scroller]").getBoundingClientRect().top + 24)?.innerText.split(" ")[1]`;
+/** Whether nothing to read or press lies under the clock, CLOCK points of the strip. */
+const CLEAR = `[...document.querySelectorAll("a, button, p, h1, [role=textbox]")].every((e) => { const r = e.getBoundingClientRect(); return !e.checkVisibility() || r.width <= 1 || r.right <= innerWidth - 84 + 1 || r.top >= CLOCK; })`;
 const WIDE = `document.querySelector("[data-coding-rail-collapse]")?.getAttribute("aria-expanded") === "true"`;
 
 describe("the page on an iPhone Duo", BROWSER, () => {
@@ -153,26 +155,29 @@ describe("the page on an iPhone Duo", BROWSER, () => {
 		await close();
 	});
 
-	it("has no strip for Chat alone, and its + in the title bar", async () => {
-		const strip = await see<boolean>(`document.querySelector("[data-coding-strip]")?.checkVisibility() ?? false`);
-		assert.equal(strip, false);
-		await when("+", `document.querySelector("[data-title-bar] [data-duo-add]")?.checkVisibility()`);
+	it("has no tabs for Chat alone, and its buttons below the clock", async () => {
+		const tabs = await see<boolean>(`document.querySelector("[data-coding-strip]")?.checkVisibility() ?? false`);
+		assert.equal(tabs, false);
+		await when("three buttons", `document.querySelectorAll("[data-duo-bar] button").length === 3`);
+		assert.equal(await see<boolean>(CLEAR.replace("CLOCK", "174")), true);
+		await open();
+		await when("the same open", `document.querySelectorAll("[data-duo-bar] button").length === 3`);
+		assert.equal(await see<boolean>(CLEAR.replace("CLOCK", "124")), true);
+		await close();
 	});
 
-	it("keeps clear of the clock, and has the title bar's buttons below it", async () => {
-		const under = `[...document.querySelectorAll("a, button, p, h1, [role=textbox]")].filter((e) => { const r = e.getBoundingClientRect(); return e.checkVisibility() && r.width > 1 && r.right > innerWidth - 84 + 1 && r.top < CLOCK; }).length`;
-		assert.equal(await see<number>(under.replace("CLOCK", "174")), 0);
+	it("says behind ⋯ what stood under the message box", async () => {
+		await see(`document.querySelectorAll("[data-duo-bar] button")[2].click()`);
 		await when(
-			"☰ in the strip",
-			`document.querySelector("[data-coding-rail-open]")?.getBoundingClientRect().left >= innerWidth - 84`,
+			"the model",
+			`document.querySelector("[data-duo-panel] [data-providers-model-trigger]")?.checkVisibility()`,
 		);
-		await open();
 		await when(
-			"the name in the strip",
-			`document.querySelector("[data-account]")?.getBoundingClientRect().left >= innerWidth - 84`,
+			"what it used",
+			`document.querySelector("[data-duo-panel] [data-composer-figures]")?.checkVisibility()`,
 		);
-		assert.equal(await see<number>(under.replace("CLOCK", "124")), 0);
-		await close();
+		await see(`document.querySelectorAll("[data-duo-bar] button")[2].click()`);
+		await when("it closed", `document.querySelector("[data-duo-panel]") === null`);
 	});
 
 	it("shows a view in the sidebar's place, meeting the chat at the fold, and gives the place back", async () => {
