@@ -28,6 +28,16 @@
         "@earendil-works/pi-roam": "^1.12.0",
       },
     },
+    "plugins/duo": {
+      "name": "@ronsanzone/pi-roam-plugin-duo",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@earendil-works/pi-roam": "1.12.0",
+      },
+      "peerDependencies": {
+        "@earendil-works/pi-roam": "^1.12.0",
+      },
+    },
     "plugins/homescreen": {
       "name": "@ronsanzone/pi-roam-plugin-homescreen",
       "version": "0.1.0",
@@ -355,6 +365,8 @@
     "@resvg/resvg-js-win32-x64-msvc": ["@resvg/resvg-js-win32-x64-msvc@2.6.2", "", { "os": "win32", "cpu": "x64" }, "sha512-ZXtYhtUr5SSaBrUDq7DiyjOFJqBVL/dOBN7N/qmi/pO0IgiWW/f/ue3nbvu9joWE5aAKDoIzy/CxsY0suwGosQ=="],
 
     "@ronsanzone/pi-roam-plugin-bots": ["@ronsanzone/pi-roam-plugin-bots@workspace:plugins/bots"],
+
+    "@ronsanzone/pi-roam-plugin-duo": ["@ronsanzone/pi-roam-plugin-duo@workspace:plugins/duo"],
 
     "@ronsanzone/pi-roam-plugin-homescreen": ["@ronsanzone/pi-roam-plugin-homescreen@workspace:plugins/homescreen"],
 

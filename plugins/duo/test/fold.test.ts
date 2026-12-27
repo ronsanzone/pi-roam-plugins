@@ -160,7 +160,8 @@ describe("the page on an iPhone Duo", BROWSER, () => {
 	});
 
 	it("has no strip for Chat alone, and its + in the title bar", async () => {
-		assert.equal(await see(`document.querySelector("[data-coding-strip]")?.checkVisibility() ?? false`), false);
+		const strip = await see<boolean>(`document.querySelector("[data-coding-strip]")?.checkVisibility() ?? false`);
+		assert.equal(strip, false);
 		await when("+", `document.querySelector("[data-title-bar] [data-duo-add]")?.checkVisibility()`);
 	});
 
