@@ -1,25 +1,23 @@
 /*
- * Pi on an iPhone Duo. iOS keeps 84 points at the glass's right edge for the clock, the battery and the camera, closed
- * and open sideways, and draws a home screen app under it from 27.3 on: 466 points closed, 951 open, 84 of them the strip. Pi's parts are named by their data attributes; Elanor's tokens only.
+ * Pi on an iPhone Duo. iOS stands the clock, the battery and the camera in a strip of 84 points at the glass's right,
+ * closed and open sideways. From iOS 27.3 on it draws a home screen app under the strip (466 points closed, 951 open);
+ * on 27.2 the app ends before it (382 and 867). Pi's parts are named by their data attributes; Elanor's tokens only.
  *
- * Closed: (width < 40rem), also sideways and in half of the open phone. Open: [data-duo-open], set by columns.ts.
+ * [data-duo]: on a Duo, and nothing here applies without it (is-duo.ts). [data-duo-strip]: the page has the strip.
+ * [data-duo-buttons]: the buttons stand in it, so what they stand for goes. [data-duo-open]: open, held sideways.
  */
 
 /* Nothing to read or press lies under the clock; the page's background runs on to the edge. */
-@media (pointer: coarse) {
-	[data-frame] {
+[data-duo] {
+	& [data-frame] {
 		box-sizing: border-box;
 		padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
 	}
 
 	/* The bar over an open phone's tabs is placed against the window, not in the frame's padding. */
-	[data-frame] > [data-top-bar="row"] {
+	& [data-frame] > [data-top-bar="row"] {
 		width: calc(100% - env(safe-area-inset-right, 0px));
 	}
-}
-
-[data-duo-add] {
-	position: relative;
 }
 
 /* The strip has room below the clock, 174 points of it closed and 124 open (strip-bar.tsx): a group for the way to the
@@ -39,6 +37,7 @@
 		position: relative;
 		inline-size: 46px;
 		block-size: 48px;
+		border-radius: 23px;
 	}
 
 	& svg {
@@ -60,7 +59,6 @@
 	flex-direction: column;
 	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
 	border-radius: 24px;
-	overflow: hidden;
 
 	&:empty {
 		display: none;
@@ -107,6 +105,12 @@
 		margin: 0;
 	}
 
+	/* A person who may not see one of them gets no empty line. */
+	& dt:has(+ dd:not(:has(*))),
+	& dd:not(:has(*)) {
+		display: none;
+	}
+
 	/* The figure beside it says what the little meter would. */
 	& [data-composer-figures] [role="meter"] {
 		display: none;
@@ -117,18 +121,28 @@
 	}
 }
 
-[data-duo-strip] {
-	/* What stands beside the clock or in the sidebar leaves the title bar, the tabs and the sidebar's foot. */
-	& [data-title-bar] [data-account],
-	& [data-title-bar] [data-duo-add],
-	& [data-top-bar="phone"] [data-title-bar-slot="items"],
+[data-duo-buttons] {
+	/* What stands beside the clock or in the sidebar leaves the title bar, the tabs and the sidebar's foot; what another
+	 * plugin put there stays. */
+	& [data-title-bar] [data-coding-rail-open],
+	& [data-title-bar-item]:has(> [data-coding-rail-open]),
 	& [data-coding-rail-collapse],
 	& [data-coding-area] [data-coding-add],
 	& [data-coding-here-share] {
 		display: none;
 	}
 
-	/* The bot has a bubble of its own near the thumb, drawn only while the sidebar he lives in is away (Bots' bar). */
+	/* The person's own page is behind the gear; who has no gear keeps the way to it. */
+	&:has([data-coding-pi-settings]) [data-title-bar] [data-account] {
+		display: none;
+	}
+
+	/* Closed and only Chat is open: tabs with one tab say nothing. */
+	& [data-coding-strip]:not(:has([data-coding-strip-views] > *)) {
+		display: none;
+	}
+
+	/* With the Bots plugin: the bot's face from the title bar, in a bubble of its own near the thumb. */
 	& [data-title-bar] [data-bot-bar] {
 		position: fixed;
 		right: calc((env(safe-area-inset-right) - 50px) / 2);
@@ -141,7 +155,7 @@
 		border-radius: 50%;
 	}
 
-	/* What he says stands over his head, clear of Send. */
+	/* What it says stands over its head, clear of Send. */
 	& [data-bot-bar] [data-peek] {
 		inset-block: auto calc(100% + 12px);
 		inset-inline-end: 0;
@@ -215,48 +229,38 @@
 	padding-right: env(safe-area-inset-right);
 }
 
-/* Closed: what is around the text gives way to it. */
+/* Closed, also in half of the open phone. */
 @media (width < 40rem) {
-	/* Only Chat is open: a strip with one tab says nothing. Its "+" stands in the title bar (add-button.tsx). */
-	[data-coding-strip]:not(:has([data-coding-strip-views] > *)) {
-		display: none;
-	}
+	[data-duo] {
+		/* The strip is a margin already: the column needs little of its own on that side. */
+		& [data-transcript-scroller] > [data-selectable],
+		& [data-coding-session] :has(> [data-main-foot]) {
+			padding-right: var(--semantic-dimension-space-padding-x-small);
+		}
 
-	/* The strip of iOS is a margin already: the column needs little of its own on that side. */
-	[data-transcript-scroller] > [data-selectable],
-	[data-coding-session] :has(> [data-main-foot]) {
-		padding-right: var(--semantic-dimension-space-padding-x-small);
-	}
+		/* The message box at rest is one line: +, the words, Send. Pressed or with something in it, it is Pi's own. */
+		& [data-composer][data-empty]:not(:focus-within) {
+			& [data-composer-field] {
+				display: flex;
+				flex-direction: row;
+				align-items: center;
+				padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
+			}
 
-	/* The message box at rest is one line: +, the words, Send. Pressed or with something in it, it is Pi's own. */
-	[data-composer][data-empty]:not(:focus-within) [data-composer-field] {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
-	}
+			& [data-composer-field] > [role="presentation"] {
+				flex: 1;
+				min-inline-size: 0;
+			}
 
-	[data-composer][data-empty]:not(:focus-within) [data-composer-field] > [role="presentation"] {
-		flex: 1;
-		min-inline-size: 0;
-	}
+			& [data-composer-field] > :has([data-composer-attach]) {
+				display: contents;
+			}
 
-	[data-composer][data-empty]:not(:focus-within) [data-composer-field] > :has([data-composer-attach]) {
-		display: contents;
-	}
-
-	[data-composer][data-empty]:not(:focus-within) [data-composer-attach] {
-		order: -1;
-		margin: 0;
-	}
-
-	/* One row below it. Where the session works stands in Session info, behind "+". */
-	[data-composer-footer] {
-		flex-wrap: nowrap;
-	}
-
-	[data-composer-footer] [data-sessions-location] {
-		display: none;
+			& [data-composer-attach] {
+				order: -1;
+				margin: 0;
+			}
+		}
 	}
 }
 
@@ -310,14 +314,4 @@
 		var(--semantic-color-background-surface) calc(100% - 6rem),
 		var(--semantic-color-background-canvas)
 	);
-}
-
-[data-duo-unopened] {
-	position: absolute;
-	inset-block-start: 6px;
-	inset-inline-end: 6px;
-	inline-size: 6px;
-	block-size: 6px;
-	border-radius: 50%;
-	background: var(--semantic-color-icon-primary);
 }

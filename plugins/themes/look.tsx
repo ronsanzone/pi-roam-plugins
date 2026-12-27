@@ -13,6 +13,7 @@ import { DarkTheme, LightTheme, Look as LookPreference, TintInterface } from "./
 import { DEFAULT_SKIN, isSkin, type Skin, wear } from "./skins.ts";
 import "./skins.module.css";
 import { type Appearance, isPair, type ThemeData, themeOf, themesOf, type Wearable } from "./themes/catalogue.ts";
+import { Yohaku } from "./yohaku.tsx";
 
 /**
  * Themes shown ahead of the preferences, one per appearance at most: `tried` until it is let go, `chosen` from the pick
@@ -118,7 +119,7 @@ export function ThemeHold() {
 		if (chosen.light !== undefined && chosen.light === light) choosing("light", undefined);
 		if (chosen.dark !== undefined && chosen.dark === dark) choosing("dark", undefined);
 	}, [chosen, light, dark]);
-	return null;
+	return worn === "yohaku" ? <Yohaku /> : null;
 }
 
 /** The person's choice, what shows, and how to change it. Each change rejects where it could not be saved. */

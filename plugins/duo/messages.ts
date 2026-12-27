@@ -12,8 +12,6 @@ export const messages = duoPlugin.messages({
 		model: "Model",
 		worksIn: "Works in",
 		used: "Used",
-		add: "Add",
-		addView: "Add a view",
 		newThing: "New…",
 		thingsFailed: "What’s in this session could not be loaded.",
 	},

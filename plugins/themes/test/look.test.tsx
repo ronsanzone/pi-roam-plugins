@@ -100,6 +100,52 @@ it("wears the look a person chose, live, kept for the next page, and takes it of
 	assert.equal(root().getAttribute(SKIN), "threads");
 });
 
+/** A conversation's rows as Pi draws them, as far as the look Yohaku reads them. */
+function Chat({ said }: { readonly said: readonly (readonly [key: string, at: string, own: boolean])[] }) {
+	return (
+		<div data-transcript-scroller="">
+			<div data-selectable="">
+				<div data-row-key="edge">
+					<p data-transcript-edge="start">Start of conversation</p>
+				</div>
+				{said.map(([key, at, own]) => (
+					<div data-row-key={key} key={key}>
+						<article data-transcript-user={own ? "own" : "agent"}>
+							<time dateTime={at}>{at}</time>
+						</article>
+					</div>
+				))}
+			</div>
+		</div>
+	);
+}
+
+it("marks a pause in the look Yohaku, also as messages come, and takes every mark back with the look", async () => {
+	await opened();
+	const early = [
+		["a", "2026-10-11T09:00:00Z", true],
+		["b", "2026-10-11T11:00:00Z", false],
+	] as const;
+	page.render(<Chat said={early} />);
+	await setPreference(page, Look, "yohaku");
+	const marked = () =>
+		[...document.querySelectorAll("[data-themes-pause]")].map((row) => row.getAttribute("data-row-key"));
+	await waitFor(() => assert.ok(document.querySelector("[data-themes-began]") !== null, "the start says since when"));
+	assert.deepEqual(marked(), [], "an agent's report is no pause");
+	page.render(<Chat said={[...early, ["c", "2026-10-11T11:01:00Z", true]]} />);
+	await waitFor(() =>
+		assert.deepEqual(marked(), ["b"], "the person came back: it hangs on the row above their words"),
+	);
+	const left = () =>
+		[...document.querySelectorAll("*")].filter((e) =>
+			[...e.attributes].some(({ name }) => /^data-themes-(pause|began|tapped|waits)/.test(name)),
+		).length;
+	await setPreference(page, Look, "original");
+	await waitFor(() => assert.equal(left(), 0));
+	await setPreference(page, Look, "yohaku");
+	await waitFor(() => assert.deepEqual(marked(), ["b"]));
+});
+
 it("offers the looks in the settings, and goes through them with Switch Look", async () => {
 	await opened();
 	page.render(<ThemesSection />);

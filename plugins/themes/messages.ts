@@ -1,7 +1,16 @@
 // The plugin's texts people read. Theme names are names: the same in every language.
 
+import { formatTime } from "@earendil-works/pi-roam/v1";
 import { NAMES } from "./names.ts";
 import { themesPlugin } from "./plugin.ts";
+
+// `formatTime` keeps its formatter per language and options object. The clock is Pi's own, 24 hours.
+const CLOCK: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+const DAY: Intl.DateTimeFormatOptions = { weekday: "long", month: "long", day: "numeric", ...CLOCK };
+const YEAR: Intl.DateTimeFormatOptions = { ...DAY, year: "numeric" };
+
+/** The look's name, the same in every language. People's choice is kept by its id (`skins.ts`), so a new name goes here alone. */
+const YOHAKU = "Yohaku";
 
 export const messages = themesPlugin.messages({
 	en: {
@@ -35,8 +44,14 @@ export const messages = themesPlugin.messages({
 		original: "Original",
 		ledger: "Ledger",
 		threads: "Threads",
+		yohaku: YOHAKU,
+		yohakuMeans: `${YOHAKU}: the blank part of the page. More air, and time only where it passed.`,
 		switchLook: "Switch Look",
-		switchLookTerm: "skin layout density interface style original ledger threads",
+		switchLookTerm: `skin layout density interface style original ledger threads ${YOHAKU}`,
+		pauseTime: (at: number) => formatTime(at, CLOCK),
+		pauseDay: (at: number) => formatTime(at, DAY),
+		pauseYear: (at: number) => formatTime(at, YEAR),
+		waits: "waits for your answer",
 		use: (name: string) => `Use ${name}`,
 
 		...NAMES.en,
@@ -169,8 +184,14 @@ export const messages = themesPlugin.messages({
 		original: "Original",
 		ledger: "Ledger",
 		threads: "Threads",
+		yohaku: YOHAKU,
+		yohakuMeans: `${YOHAKU}: der leere Teil der Seite. Mehr Luft, und Zeit nur dort, wo sie verging.`,
 		switchLook: "Look wechseln",
-		switchLookTerm: "Skin Layout Dichte Oberfläche Stil Original Ledger Threads",
+		switchLookTerm: `Skin Layout Dichte Oberfläche Stil Original Ledger Threads ${YOHAKU}`,
+		pauseTime: (at: number) => formatTime(at, CLOCK),
+		pauseDay: (at: number) => formatTime(at, DAY),
+		pauseYear: (at: number) => formatTime(at, YEAR),
+		waits: "wartet auf deine Antwort",
 		use: (name: string) => `${name} verwenden`,
 
 		...NAMES.de,
