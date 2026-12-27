@@ -1,6 +1,6 @@
 # Roam Themes
 
-Gives Pi 48 color themes and three looks. The themes are the 41 of the Rex terminal app, OldJobobo's Waffle Cat, the two
+Gives Pi 48 color themes and four looks. The themes are the 41 of the Rex terminal app, OldJobobo's Waffle Cat, the two
 greys of Threads, and two pairs for a season; you choose one for light and one for dark, or a pair for both. A look reshapes Pi itself and goes with every theme. Your choices are
 saved with your account and follow you to every device.
 
@@ -10,7 +10,7 @@ saved with your account and follow you to every device.
   - **Your pairs**: a light and a dark theme that go together, for a season. Press one to put on both. Rest the pointer on
     it to see the page in it first. Light and dark can still be chosen apart, below.
   - **Color scheme**: Auto, Light or Dark. This is Pi's own Theme preference, the same one as under Preferences.
-  - **Look**: Original, Ledger or Threads; see [Looks](#looks).
+  - **Look**: Original, Ledger, Threads or Yohaku; see [Looks](#looks).
   - **Tint with theme**: on, the whole interface takes the theme's colors. Off, Pi keeps its own backgrounds and text, and
     the theme colors only links, buttons, focus, status and code.
   - **Light Mode** and **Dark Mode**: a strip of themes each. Rest the pointer on a card, or move with the arrow keys, to
@@ -65,10 +65,35 @@ A look changes how Pi is shaped and leaves its colors to the theme, so any theme
 - **Threads**: the sidebar lies on the window and the session is a card raised from it, 4px in. Tabs are pills. Your own
   messages are a faint box the width of the column. Corners are rounder everywhere. With Tint with theme on, the window
   takes the theme's sidebar color; off, the page's own, a step darker. The themes Threads Dark and Threads Light are its greys, with no accent color; the look doesn't need them.
+- **Yohaku**: Pi as it comes, calmer to read; see [below](#yohaku).
 
-What a look reshapes so far: the sidebar, the tabs, your messages, the summary of a run, and the composer. It adds
-nothing Pi doesn't draw: no marks for a session's state, no figures on a sidebar row. On a phone a look keeps Pi's own
+What Ledger and Threads reshape: the sidebar, the tabs, your messages, the summary of a run, and the composer. They add
+nothing Pi doesn't draw. On a phone a look keeps Pi's own
 frame and touch sizes, and reshapes the transcript and the composer only.
+
+### Yohaku
+
+The blank part of the page: more air, and time only where it passed. MD, Midori's paper brand, uses the word for the blank
+space writing makes, "[a margin in time, not just on the surface of paper](https://md-product.com/en/pages/about)".
+
+The sidebar, tabs, menus and settings stay Pi's. The conversation gets calmer:
+
+- Prose ends at about 80 characters. Code, tables and pictures use the whole column, which fits 80 characters of code.
+- There is more air before each question, so it stands with its answer.
+- Your bubble has a breath of the theme's link color.
+- **Times** show when you point at a message, or tap it on a phone, or walk through the conversation with the keyboard.
+  Copy and Quote come with them; the newest answer keeps its two, and so does every answer on a phone. Nothing moves.
+- **A wave** marks a pause: it stands above your words, with the time, when you write an hour or more after you last wrote.
+  On a new day it runs across the page and says the date. What agents report meanwhile neither causes a mark nor hides
+  one. Where nobody but agents writes, each new day has one. The conversation's start says since when.
+- **A ring** in the sidebar, where the time stood, marks a session that asked you something and waits.
+
+The marks need more than rules: `yohaku.tsx` gives Pi's rows attributes (`data-themes-*`) while the look is on, and takes
+them back with it. `pauses.ts` is the rule for a pause.
+To rename the look, change `YOHAKU` in `messages.ts`. Its id in `skins.ts` stays: people's choices are kept by it.
+
+What stands between two messages hangs on the upper one. Older rows load above the row a person is reading, and Safari
+keeps that row in place only while its own box doesn't change; else it throws them to the conversation's start.
 
 ### How a look is made
 
@@ -77,13 +102,14 @@ frame and touch sizes, and reshapes the transcript and the composer only.
 
 - **Sizes and shapes by token**: Elanor's radius and size tokens set anew, on the page or on one part.
 - **Rules on Pi's own parts**, found by the attributes Pi's plugins mark them with (`data-coding-*`, `data-pane-*`,
-  `data-transcript-*`, `data-composer-*`), never by a generated class name. Three reach a part Pi marks with nothing by
+  `data-transcript-*`, `data-composer-*`), never by a generated class name. Some reach a part Pi marks with nothing by
   its place: a message's bubble (`article[data-transcript-user] > div:first-child`), the sidebar row's line
   (`[data-coding-item] > div`) and a tab's button (`[data-pane-tab] > button`).
 
 If Pi renames an attribute or moves one of those children, that rule stops matching and the part shows as Pi draws it.
-Nothing else breaks, and no test here catches it: the tests have no real Pi page. After a Pi Roam update, look at both
-looks once.
+Nothing else breaks, and no test here catches it: the tests have no real Pi page. After a Pi Roam update, look at the
+looks once. In Yohaku, see that times still hide and show, that a wave stands where you came back, and that a session with
+an open question has its ring. Pi takes no `data:` image from a plugin's rules, so the wave is made of gradients.
 
 ## What it doesn't color
 
