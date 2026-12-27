@@ -1,0 +1,7 @@
+{
+	"name": "ronsanzone.usageexporter",
+	"version": "0.0.0",
+	"title": "Usage exporter, for tests",
+	"description": "Stands for a plugin that ships usage elsewhere, its status set by a test.",
+	"default": "off"
+}

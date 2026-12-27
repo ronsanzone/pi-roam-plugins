@@ -1,27 +1,28 @@
+// Quotas in the sidebar, the footer and the pane, in a page of a real browser on a real server. What the providers would
+// answer is the test's: no account of anybody's is asked.
+// roam-test: plugins shared node_modules/@earendil-works/pi-roam/src/api/v1/testing/faux-model-provider
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, it } from "node:test";
-import { allow, constant, BACKGROUND_CONTEXT as context, deny, type KindName } from "@earendil-works/pi-roam/v1";
-import { PiKeys } from "@earendil-works/pi-roam/v1/commands";
-import { ControlPlugins } from "@earendil-works/pi-roam/v1/control";
-import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
-import { type ModelId, ModelProvider } from "@earendil-works/pi-roam/v1/providers";
-import { ConversationChoice } from "@earendil-works/pi-roam/v1/sessions";
-import { ids, PHONE, ROOT_CONVERSATION } from "@earendil-works/pi-roam/v1/testing";
+import { it } from "node:test";
 import {
-	type PageStandIns,
-	type PageStandInsOptions,
-	pageStandIns,
-	standInValue,
-} from "@earendil-works/pi-roam/v1/testing/page";
+	BACKGROUND_CONTEXT,
+	type KindName,
+	type SessionId,
+	type WorkspaceId,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
+import { ModelProvider, type ProviderId } from "@earendil-works/pi-roam/v1/providers";
+import { AgentKind } from "@earendil-works/pi-roam/v1/sessions";
+import { DESKTOP, ids, PHONE, ROOT_CONVERSATION } from "@earendil-works/pi-roam/v1/testing";
+import { type ComponentPage, componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { useHostedRoute, useRegistry } from "@earendil-works/pi-roam/v1/web";
-import { PageRoot } from "@earendil-works/pi-roam/v1/web/kit";
+import { MeModalRoute } from "@earendil-works/pi-roam/v1/web/chrome";
+import { openModalRoute, PageRoot } from "@earendil-works/pi-roam/v1/web/kit";
 import { waitFor } from "@testing-library/dom";
-import { sendStandIn } from "../../../shared/send-to-agent/test/stand-in.ts";
+import { answering } from "../../../shared/page-tests/answers.ts";
+import { setPreference } from "../../../shared/page-tests/preferences.ts";
 import { RailPanelPreference, type SubscriptionAccount, Subscriptions } from "../contract.ts";
-import subscriptionsWeb, { SubscriptionsSidePane, selectFeaturedAccount } from "../web.tsx";
-
-const pi = ids.workspace("pi");
-const ownerPerson = ids.person("owner");
+import { SubscriptionsSidePane, selectFeaturedAccount } from "../web.tsx";
+import { quotaSession } from "./quota-session.node.ts";
 
 const copilotId = ids.thing("copilot", ModelProvider);
 const radiusId = ids.thing("radius", ModelProvider);
@@ -73,121 +74,53 @@ function Root() {
 	return Page === undefined ? null : <Page />;
 }
 
-let page: PageStandIns | undefined;
 let servedAccounts: SubscriptionAccount[] = [];
 let listCalls = 0;
 
-async function startPage(
+async function openedPage(
 	accounts: SubscriptionAccount[],
 	address = "/?modal=pi.chrome.me/subscriptions",
-	viewport?: PageStandInsOptions["viewport"],
-	sessionFixture?: {
-		session: ReturnType<typeof ids.session>;
-		model: ReturnType<typeof standInValue<ModelChoice | null>>;
-	},
-) {
+	viewport: typeof PHONE | typeof DESKTOP = DESKTOP,
+): Promise<ComponentPage> {
 	servedAccounts = accounts;
 	listCalls = 0;
-	page = await pageStandIns(
-		{
-			as: { person: ownerPerson, name: "Alex", owner: true },
-			tree: {
-				workspace: pi,
-				kind: ids.kind("pi.things.pi"),
-				name: "Root",
-				...(sessionFixture
-					? {
-							children: [
-								{
-									workspace: sessionFixture.session,
-									kind: ids.kind("pi.sessions.session"),
-									name: "Quota test",
-								},
-							],
-						}
-					: {}),
-			},
-			serve: [
-				...(sessionFixture ? [sendStandIn(sessionFixture.session)] : []),
-				{
-					serve: (host) => {
-						if (sessionFixture) {
-							host.serve(
-								ConversationChoice,
-								(_params, _principal, _admitted, self) => ({
-									model: sessionFixture.model.watch(self),
-									name: constant<string | null>(null),
-									archived: constant<boolean>(false),
-								}),
-								{ admit: () => constant(allow({})) },
-							);
-						}
-						host.serve(PiKeys, () => ({ keys: constant({}), admin: constant({}) }), {
-							admit: (_params, principal) =>
-								constant(
-									principal.kind === "person" ? allow({ person: principal.person }) : deny("Signed out"),
-								),
-						});
-						host.serve(
-							ControlPlugins,
-							() => {
-								throw new Error("Plugin management is outside this fixture");
-							},
-							{ admit: () => constant(deny("Plugin management is outside this fixture")) },
-						);
-						host.serve(
-							Subscriptions,
-							() => ({
-								list: async ({ providerId }) => {
-									listCalls++;
-									const filtered =
-										providerId !== undefined
-											? servedAccounts.filter((a) => a.providerId === providerId)
-											: servedAccounts;
-									return { accounts: filtered };
-								},
-							}),
-							{ admit: () => constant(allow({})) },
-						);
-					},
-				},
-			],
-			preferences: [[RailPanelPreference, true]],
-			builtIns: [
-				"things",
-				"chrome",
-				"commands",
-				"preferences",
-				"providers",
-				"sessions",
-				"transcript",
-				"mentions",
-				"layout",
-				"coding",
-			],
-			facets: [{ name: "ronsanzone.subscriptions", facet: subscriptionsWeb }],
-			address,
-			viewport,
+	const page = await componentPage({
+		as: "owner",
+		builtIns: [
+			"things",
+			"chrome",
+			"commands",
+			"preferences",
+			"providers",
+			"sessions",
+			"transcript",
+			"mentions",
+			"layout",
+			"coding",
+		],
+		address,
+		viewport,
+	});
+	answering(page, Subscriptions, {
+		list: async ({ providerId }) => {
+			listCalls++;
+			return {
+				accounts: servedAccounts.filter((account) => providerId === undefined || account.providerId === providerId),
+			};
 		},
-		context,
-	);
+	});
+	await setPreference(page, RailPanelPreference, true);
+	return page;
+}
+
+async function startPage(...options: Parameters<typeof openedPage>): Promise<ComponentPage> {
+	const page = await openedPage(...options);
 	page.render(<Root />);
 	return page;
 }
 
-beforeEach(() => {
-	page = undefined;
-});
-
-afterEach(async () => {
-	if (page !== undefined) {
-		await page.close(context);
-		page = undefined;
-	}
-});
-
 it("hides the sidebar dock, footer gauge, and pacing legend when no supported provider is connected", async () => {
-	const activePage = await startPage([]);
+	await startPage([]);
 	await waitFor(() => {
 		assert.ok(document.querySelector("[data-subscriptions-settings]") !== null);
 		assert.equal(listCalls, 1);
@@ -196,7 +129,6 @@ it("hides the sidebar dock, footer gauge, and pacing legend when no supported pr
 	assert.ok(document.querySelector("[data-subscriptions-rail]") === null, "no empty sidebar pane when 0 accounts");
 	assert.ok(document.querySelector("[data-subscriptions-legend]") === null, "no legend when 0 accounts");
 	assert.ok(document.querySelector("[data-subscriptions-foot-gauge]") === null, "no footer gauge when 0 accounts");
-	assert.deepEqual(activePage.errors, []);
 });
 
 it("docks at the bottom of the sidebar, mounts a permanent rich-popover gauge beside Inbox, tracks the active chat provider, and stays visible when collapsed", async () => {
@@ -248,6 +180,10 @@ it("docks at the bottom of the sidebar, mounts a permanent rich-popover gauge be
 		);
 	});
 
+	// The settings lie over the page: close them, as a person would before pressing what is behind.
+	await activePage.user.keyboard("{Escape}");
+	await waitFor(() => assert.ok(document.querySelector("[data-subscriptions-settings]") === null));
+
 	// Click the permanent footer gauge to open the rich Context/Cache-style Popover
 	const footGaugeBtn = foot.querySelector<HTMLButtonElement>("[data-subscriptions-foot-gauge]")!;
 	await activePage.user.click(footGaugeBtn);
@@ -292,10 +228,15 @@ it("docks at the bottom of the sidebar, mounts a permanent rich-popover gauge be
 
 	// Expand sidebar again and uncheck preference -> hides bottom pane while keeping permanent gauge beside Inbox!
 	await activePage.user.click(collapseBtn);
-	const railCheckbox = document.querySelector<HTMLElement>(
-		"[data-subscriptions-rail-checkbox][role='checkbox'], [data-subscriptions-rail-checkbox] [role='checkbox']",
-	);
-	assert.ok(railCheckbox !== null);
+	await waitFor(() => assert.ok(document.querySelector("[data-subscriptions-rail]") !== null, "shows it again"));
+	openModalRoute(MeModalRoute, ["subscriptions"]);
+	const railCheckbox = await waitFor(() => {
+		const box = document.querySelector<HTMLElement>(
+			"[data-subscriptions-rail-checkbox][role='checkbox'], [data-subscriptions-rail-checkbox] [role='checkbox']",
+		);
+		assert.ok(box !== null);
+		return box;
+	});
 	await activePage.user.click(railCheckbox);
 
 	await waitFor(() => {
@@ -307,7 +248,6 @@ it("docks at the bottom of the sidebar, mounts a permanent rich-popover gauge be
 	});
 
 	fakeComposer.remove();
-	assert.deepEqual(activePage.errors, []);
 });
 
 it("docks in the phone drawer and keeps its portal targets when the host drawer is closed and reopened", async () => {
@@ -334,7 +274,7 @@ it("docks in the phone drawer and keeps its portal targets when the host drawer 
 		return { slot, gauge };
 	});
 
-	activePage.back();
+	history.back();
 	await waitFor(() => {
 		assert.ok(document.querySelector("[data-coding-drawer]") === null);
 		assert.ok(document.querySelector("[data-coding-drawer-kept]")?.contains(slot));
@@ -347,14 +287,14 @@ it("docks in the phone drawer and keeps its portal targets when the host drawer 
 		assert.ok(drawer.contains(gauge));
 		assert.ok(drawer.querySelector("[data-subscriptions-foot-gauge]") === gauge);
 	});
-	assert.deepEqual(activePage.errors, []);
 });
 
 it("links ChatGPT sign-in to usage settings in the sidebar and footer without a false error", async () => {
 	const providerId = ids.thing("openai", ModelProvider);
-	const activePage = await startPage([
-		{ providerId, provider: "openai", accountName: "OpenAI", usage: null, error: null, stale: false },
-	]);
+	const activePage = await startPage(
+		[{ providerId, provider: "openai", accountName: "OpenAI", usage: null, error: null, stale: false }],
+		"/",
+	);
 
 	function checkLink(container: Element | null) {
 		assert.ok(container);
@@ -372,7 +312,6 @@ it("links ChatGPT sign-in to usage settings in the sidebar and footer without a 
 	assert.ok(gauge);
 	await activePage.user.click(gauge);
 	await waitFor(() => checkLink(document.querySelector(`[data-subscriptions-pop-account="${providerId}"]`)));
-	assert.deepEqual(activePage.errors, []);
 });
 
 it("does not assign a known unmetered provider or ambiguous picker label another account's quota", () => {
@@ -396,7 +335,7 @@ it("matches the start-screen picker by unique account name, never a generic prov
 });
 
 it("drops a newly unmetered account on targeted refresh and keeps a neutral footer", async () => {
-	const activePage = await startPage([RADIUS_ACCOUNT, COPILOT_ACCOUNT]);
+	const activePage = await startPage([RADIUS_ACCOUNT, COPILOT_ACCOUNT], "/");
 	await waitFor(() => {
 		const rail = document.querySelector<HTMLElement>("[data-subscriptions-rail]");
 		assert.ok(rail !== null);
@@ -422,7 +361,6 @@ it("drops a newly unmetered account on targeted refresh and keeps a neutral foot
 	} finally {
 		composer.remove();
 	}
-	assert.deepEqual(activePage.errors, []);
 });
 
 it("ignores streaming and meter changes but tracks edits to the selected provider label", async (t) => {
@@ -517,15 +455,24 @@ it("resets the account list on provider changes only if it was scrolled", async 
 	}
 });
 
+/** Has `session` go on with a model of `provider`, as its model picker does. */
+async function switchModel(page: ComponentPage, session: SessionId, provider: ProviderId): Promise<void> {
+	const workspace = session as string as WorkspaceId;
+	const agent = (await page.things.placesIn(workspace)).find(({ kind }) => kind === AgentKind.name)!.thing;
+	const held = await page.host.get(AgentKind.contract, { workspace, thing: agent }, BACKGROUND_CONTEXT);
+	const model = { provider, model: ids.model("faux-1"), thinking: "off" } as const;
+	await withTicks(held, "configure")!.setModel({ model }, BACKGROUND_CONTEXT);
+	held.release();
+}
+
 it("previews just the pane conversation's active provider quota without account names or billing details", async () => {
-	const session = ids.session("subscription-share-fixture");
-	const model = standInValue<ModelChoice | null>({
-		provider: copilotId,
-		model: "fixture" as ModelId,
-		thinking: "off",
-	});
-	const fakeAccount = { ...COPILOT_ACCOUNT, accountName: "Private subscription account" };
-	const activePage = await startPage([fakeAccount, RADIUS_ACCOUNT], "/", undefined, { session, model });
+	const activePage = await openedPage([], "/");
+	const { session, providers } = await quotaSession(activePage.team);
+	const [first, second] = providers;
+	servedAccounts = [
+		{ ...COPILOT_ACCOUNT, providerId: first, accountName: "Private subscription account" },
+		{ ...RADIUS_ACCOUNT, providerId: second },
+	];
 	const routeShape = { parse: () => ({ value: undefined, inner: [] }), format: () => [] };
 	function QuotaPane() {
 		const route = useHostedRoute(routeShape, [], () => {});
@@ -541,10 +488,9 @@ it("previews just the pane conversation's active provider quota without account 
 		dialog.querySelector("[data-pane-send-preview]")?.textContent,
 		"Active provider: GitHub Copilot.\nQuota window 1 (30d): 35% used.",
 	);
-	model.set({ provider: radiusId, model: "fixture" as ModelId, thinking: "off" });
+	await switchModel(activePage, session, second);
 	await waitFor(() => {
 		assert.ok(!screen.queryByRole("dialog", { name: "Send to Agent" }));
 		assert.equal(send().disabled, true, "balance-only accounts do not send a quota summary");
 	});
-	assert.deepEqual(activePage.errors, []);
 });

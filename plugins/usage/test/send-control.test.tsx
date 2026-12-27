@@ -1,42 +1,45 @@
+// The control a pane shares its readings with, in a page of a real browser on a real session: who may write there is the
+// server's to say. What is sent the test takes, so no agent runs.
+// roam-test: plugins shared
 import assert from "node:assert/strict";
-import { it, type TestContext } from "node:test";
-import { BACKGROUND_CONTEXT as ctx, PluginError, type Static } from "@earendil-works/pi-roam/v1";
+import { it } from "node:test";
+import { PluginError, type Static } from "@earendil-works/pi-roam/v1";
 import { AgentConversation, type Send } from "@earendil-works/pi-roam/v1/sessions";
 import { ids, PHONE, ROOT_CONVERSATION } from "@earendil-works/pi-roam/v1/testing";
-import { pageStandIns } from "@earendil-works/pi-roam/v1/testing/page";
+import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { useHeld } from "@earendil-works/pi-roam/v1/web";
 import { fireEvent, waitFor } from "@testing-library/dom";
 import { SendToAgent } from "../../../shared/send-to-agent/send-to-agent.tsx";
-import { sendStandIn } from "../../../shared/send-to-agent/test/stand-in.ts";
+import { madeSession, takingSent } from "../../../shared/send-to-agent/test/sent.ts";
 import { messages } from "../messages.ts";
 
-const session = ids.session("send-tabs");
-const target = { session, conversation: ROOT_CONVERSATION };
 const title = "Send to Agent";
 
-async function setup(test: TestContext, submit?: Parameters<typeof sendStandIn>[1], canSend = true) {
-	const page = await pageStandIns(
-		{
-			tree: {
-				workspace: ids.workspace("pi"),
-				kind: ids.kind("pi.things.pi"),
-				name: "Root",
-				children: [{ workspace: session, kind: ids.kind("pi.sessions.session"), name: "Sample" }],
-			},
-			serve: [sendStandIn(session, submit, canSend)],
-			builtIns: ["things", "chrome", "commands", "sessions", "layout"],
-			viewport: PHONE,
-			colorScheme: "dark",
-		},
-		ctx,
-	);
-	test.after(() => page.close(ctx));
-	return page;
+async function setup(submit: Parameters<typeof takingSent>[1] = () => {}, as: "editor" | "viewer" = "editor") {
+	const page = await componentPage({
+		as,
+		builtIns: [
+			"things",
+			"chrome",
+			"commands",
+			"sessions",
+			"layout",
+			"transcript",
+			"mentions",
+			"preferences",
+			"coding",
+		],
+		viewport: PHONE,
+		colorScheme: "dark",
+	});
+	const session = await madeSession(page, "Sample");
+	takingSent(page, submit);
+	return { page, session, target: { session, conversation: ROOT_CONVERSATION } };
 }
 
-it("previews one bounded snapshot, sends a follow-up as the person and posts chat without starting a turn", async (test) => {
+it("previews one bounded snapshot, sends a follow-up as the person and posts chat without starting a turn", async () => {
 	const calls: Static<typeof Send>[] = [];
-	const page = await setup(test, (args, conversation) => {
+	const { page, target } = await setup((args, conversation) => {
 		assert.equal(conversation, ROOT_CONVERSATION);
 		calls.push(args);
 	});
@@ -72,10 +75,10 @@ it("previews one bounded snapshot, sends a follow-up as the person and posts cha
 	assert.match(String(calls[1].parts[0]), /new readings/);
 });
 
-it("keeps a refused preview and deduplicates retries, including rapid submissions", async (test) => {
+it("keeps a refused preview and deduplicates retries, including rapid submissions", async () => {
 	const calls: Static<typeof Send>[] = [];
 	const pending = Promise.withResolvers<void>();
-	const page = await setup(test, async (args) => {
+	const { page, target } = await setup(async (args) => {
 		calls.push(args);
 		if (calls.length === 1) throw new PluginError("ronsanzone.usage.refused", "Refused");
 		await pending.promise;
@@ -84,6 +87,7 @@ it("keeps a refused preview and deduplicates retries, including rapid submission
 	await page.user.click(await page.screen.findByRole("button", { name: title }));
 	const note = await page.screen.findByLabelText("Optional note");
 	await page.user.type(note, "Retry this");
+	await page.loaded();
 	const send = page.screen.getByRole("button", { name: "Send" });
 	await page.user.click(send);
 	await page.screen.findByText(/Refused/);
@@ -101,9 +105,9 @@ it("keeps a refused preview and deduplicates retries, including rapid submission
 	assert.ok(page.screen.getByRole("dialog"));
 });
 
-it("drops a preview when its source becomes disabled and limits chat to the main conversation", async (test) => {
+it("drops a preview when its source becomes disabled and limits chat to the main conversation", async () => {
 	const calls: string[] = [];
-	const page = await setup(test, (_, conversation) => {
+	const { page, session } = await setup((_, conversation) => {
 		calls.push(conversation);
 	});
 	const render = (disabled: boolean) =>
@@ -126,13 +130,14 @@ it("drops a preview when its source becomes disabled and limits chat to the main
 	await waitFor(() => assert.ok(!(page.screen.getByRole("button", { name: title }) as HTMLButtonElement).disabled));
 	await page.user.click(page.screen.getByRole("button", { name: title }));
 	await page.screen.findByRole("dialog");
+	await page.loaded();
 	assert.ok(!page.screen.queryByRole("button", { name: "Post to chat" }));
 	await page.user.click(page.screen.getByRole("button", { name: "Send" }));
 	await waitFor(() => assert.deepEqual(calls, ["2"]));
 });
 
-it("does not offer Send to readers or detached views", async (test) => {
-	const page = await setup(test, undefined, false);
+it("does not offer Send to readers or detached views", async () => {
+	const { page, target } = await setup(undefined, "viewer");
 	function Observe() {
 		const access = useHeld(AgentConversation, target, []);
 		return <output>{access.kind}</output>;
@@ -148,9 +153,9 @@ it("does not offer Send to readers or detached views", async (test) => {
 	assert.ok(!page.screen.queryByRole("button", { name: title }));
 });
 
-it("does not reuse a selection or note after cancellation or a conversation switch", async (test) => {
+it("does not reuse a selection or note after cancellation or a conversation switch", async () => {
 	const sent: string[] = [];
-	const page = await setup(test, (_, conversation) => {
+	const { page, session } = await setup((_, conversation) => {
 		sent.push(conversation);
 	});
 	let selection: string | null = null;
