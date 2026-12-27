@@ -2,6 +2,9 @@
 	"name": "@ronsanzone/pi-roam-plugin-reach",
 	"version": "0.4.0",
 	"description": "Your agents reach you, and you can answer: notifications, iMessage, and Hark on the lock screen, with quiet hours.",
+	"keywords": [
+		"pi-roam-plugin"
+	],
 	"type": "module",
 	"license": "MIT",
 	"homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/reach/",
@@ -15,7 +18,7 @@
 		"@earendil-works/pi-roam": "^1.11.0"
 	},
 	"devDependencies": {
-		"@earendil-works/pi-roam": "^1.11.0"
+		"@earendil-works/pi-roam": "1.12.0"
 	},
 	"roam": {
 		"owner": "ronsanzone",
