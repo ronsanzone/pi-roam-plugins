@@ -9,6 +9,7 @@ import { messages } from "./messages.ts";
 import styles from "./studio.module.css";
 import type { ThemeData } from "./themes/theme.ts";
 import { mapTheme } from "./tokens.ts";
+import { whyOf } from "./why.ts";
 
 /** A colour as a small square, and in its lower corner another Pi draws for it; both stand beside it in words. */
 function Swatch({ color, drawn = color }: { readonly color: string; readonly drawn?: string | undefined }) {
@@ -34,7 +35,12 @@ export function ColorList(props: {
 	const { t } = useMessages(messages);
 	const radio = useId();
 	const changed = useMemo(
-		() => new Map(mapTheme(theme, true).corrections.map(({ source, to }) => [source, to])),
+		() =>
+			new Map(
+				mapTheme(theme, true).uses.flatMap(({ source, color, why }) =>
+					why === undefined ? [] : [[source, color]],
+				),
+			),
 		[theme],
 	);
 	return (
@@ -102,61 +108,40 @@ export function ColorDetail(props: {
 			{isUnused(name, theme) ? (
 				<p className={styles.note}>{t(name === "raised" ? "unusedRaised" : "unused")}</p>
 			) : (
-				<Uses chosen={chosen} name={name} theme={theme} />
+				<Uses name={name} theme={theme} />
 			)}
 		</section>
 	);
 }
 
-/** Where Pi draws `name`: those it changed first, each with its reason; the rest in one line. */
-function Uses({
-	theme,
-	name,
-	chosen,
-}: {
-	readonly theme: ThemeData;
-	readonly name: ColorName;
-	readonly chosen: string;
-}) {
+/** Where Pi draws `name`: the places it uses another colour first, each with its reason; the rest in one line. */
+function Uses({ theme, name }: { readonly theme: ThemeData; readonly name: ColorName }) {
 	const { t } = useMessages(messages);
-	const { checks, corrections } = useMemo(() => mapTheme(theme, true), [theme]);
-	const uses = checks.filter(({ source }) => source === name);
-	const reasonOf = (token: string) => corrections.find((each) => each.token === token);
-	const changed = uses.filter(({ color }) => color !== chosen);
-	const same = uses.filter(({ color }) => color === chosen);
+	const uses = useMemo(() => mapTheme(theme, true).uses.filter(({ source }) => source === name), [theme, name]);
+	const changed = uses.filter(({ why }) => why !== undefined);
+	const same = uses.filter(({ why }) => why === undefined);
 	return (
 		<>
 			{changed.length === 0 ? null : (
-				<ul className={styles.uses}>
-					{changed.map(({ token, color }) => {
-						const why = reasonOf(token);
-						return (
+				<>
+					{changed.some(({ why }) => why?.kind === "contrast") ? (
+						<p className={styles.note}>{t("contrastMeans")}</p>
+					) : null}
+					<ul className={styles.uses}>
+						{changed.map(({ token, color, why }) => (
 							<li data-themes-use-of={token} key={token}>
 								<Swatch color={color} />
 								<span className={styles.useName}>{t("tokenName", token)}</span>
 								<code>{color}</code>
-								<small>
-									{why === undefined
-										? t("follows")
-										: t(
-												"because",
-												t("surfaceName", why.forcedBy.name),
-												why.before.toFixed(2),
-												String(why.needed),
-											)}
-								</small>
+								<small>{whyOf(t, why!)}</small>
 							</li>
-						);
-					})}
-				</ul>
+						))}
+					</ul>
+				</>
 			)}
-			<p className={styles.note}>
-				{same.length === 0
-					? changed.length === 0
-						? t("asChosen")
-						: null
-					: t("asChosenIn", same.map(({ token }) => t("tokenName", token)).join(", "))}
-			</p>
+			{same.length === 0 ? null : (
+				<p className={styles.note}>{t("asChosenIn", same.map(({ token }) => t("tokenName", token)).join(", "))}</p>
+			)}
 		</>
 	);
 }
@@ -176,10 +161,17 @@ function HexField({
 	readonly onChange: ((value: string) => void) | undefined;
 }) {
 	const { t } = useMessages(messages);
-	// What is typed, until it is a colour and the field is left: another's change shows in a field nobody types in.
+	// What is typed, until it is taken: another's change shows in a field nobody types in.
 	const [typed, setTyped] = useState<string>();
 	const wrong = typed !== undefined && hexOf(typed) === undefined;
 	const hint = useId();
+	/** Takes what is typed, as the field is left or on Enter; what is no colour stays, with why. */
+	const take = () => {
+		const color = typed === undefined ? undefined : hexOf(typed);
+		if (color === undefined) return;
+		if (color !== value) onChange?.(color);
+		setTyped(undefined);
+	};
 	return (
 		<>
 			<Input
@@ -189,18 +181,19 @@ function HexField({
 				className={styles.hex}
 				data-themes-hex=""
 				disabled={onChange === undefined}
-				onBlur={() => setTyped(undefined)}
+				onBlur={take}
+				onKeyDown={(event) => {
+					if (event.key === "Enter") take();
+					else if (event.key === "Escape" && typed !== undefined) {
+						event.stopPropagation();
+						setTyped(undefined);
+					}
+				}}
 				onValueChange={(text: string) => {
 					setTyped(text);
 					// Three digits may be on their way to six: they count once the field is left.
 					const color = text.replace("#", "").length === 6 ? hexOf(text) : undefined;
 					if (color !== undefined && color !== value) onChange?.(color);
-				}}
-				onKeyDown={(event) => {
-					const color = event.key === "Enter" && typed !== undefined ? hexOf(typed) : undefined;
-					if (color === undefined) return;
-					onChange?.(color);
-					setTyped(undefined);
 				}}
 				spellCheck={false}
 				value={typed ?? value}

@@ -3,15 +3,16 @@
 
 import { Button, SegmentedControl, TextArea } from "@earendil-works/elanor-react";
 import { type Access, ErrorLine, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
-import { useState } from "react";
-import type { About, Comment, DraftKind } from "./contract.ts";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type About, type Comment, type DraftKind, WORDS_MAX } from "./contract.ts";
 import { messages } from "./messages.ts";
 import styles from "./studio.module.css";
+import { When } from "./when.tsx";
 
 type Discuss = Access<typeof DraftKind.contract, "discuss"> | undefined;
 type OnColor = NonNullable<About>;
 
-const WHEN: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
+const tooLong = (text: string) => text.trim().length > WORDS_MAX;
 
 export function Comments(props: {
 	readonly comments: readonly Comment[];
@@ -19,20 +20,30 @@ export function Comments(props: {
 	readonly about: About;
 	readonly discuss: Discuss;
 	readonly onShow: (about: OnColor) => void;
+	/** The way to an agent. */
+	readonly ask: ReactNode;
 }) {
-	const { comments, about, discuss, onShow } = props;
+	const { comments, about, discuss, onShow, ask } = props;
 	const { t } = useMessages(messages);
 	const [all, setAll] = useState(false);
+	const section = useRef<HTMLElement>(null);
 	const newest = comments.toReversed();
 	const open = newest.filter(({ resolved }) => !resolved);
 	const resolved = newest.filter((comment) => comment.resolved);
 	return (
-		<section aria-label={t("comments")} className={styles.comments}>
+		<section aria-label={t("comments")} className={styles.comments} ref={section}>
 			<h3>{t("comments")}</h3>
 			{discuss === undefined ? null : <Compose about={about} discuss={discuss} />}
+			{ask}
 			{comments.length === 0 ? <p className={styles.note}>{t("noComments")}</p> : null}
 			{[...open, ...(all ? resolved : [])].map((comment) => (
-				<One comment={comment} discuss={discuss} key={comment.id} onShow={onShow} />
+				<One
+					comment={comment}
+					discuss={discuss}
+					key={comment.id}
+					onGone={() => section.current?.querySelector("textarea")?.focus()}
+					onShow={onShow}
+				/>
 			))}
 			{resolved.length === 0 ? null : (
 				<div>
@@ -53,7 +64,7 @@ function Compose({ about, discuss }: { readonly about: About; readonly discuss: 
 	const [open, setOpen] = useState(false);
 	const action = useAction(discuss);
 	const send = async () => {
-		if (text.trim() === "") return;
+		if (text.trim() === "" || tooLong(text)) return;
 		const sent = await action.run((ctx) => discuss.comment({ about: whole ? null : about, text: text.trim() }, ctx));
 		if (sent.kind === "done") {
 			setText("");
@@ -94,7 +105,7 @@ function Compose({ about, discuss }: { readonly about: About; readonly discuss: 
 					</SegmentedControl.Root>
 					<Button
 						data-themes-comment=""
-						disabled={text.trim() === ""}
+						disabled={text.trim() === "" || tooLong(text)}
 						hierarchy="secondary"
 						onClick={() => void send()}
 						pending={action.pending}
@@ -103,7 +114,7 @@ function Compose({ about, discuss }: { readonly about: About; readonly discuss: 
 					</Button>
 				</div>
 			) : null}
-			<ErrorLine text={action.error} />
+			<ErrorLine text={tooLong(text) ? t("tooLong", String(WORDS_MAX), String(text.trim().length)) : action.error} />
 		</div>
 	);
 }
@@ -112,14 +123,31 @@ function One(props: {
 	readonly comment: Comment;
 	readonly discuss: Discuss;
 	readonly onShow: (about: OnColor) => void;
+	/** It leaves the list, and the focus with it. */
+	readonly onGone: () => void;
 }) {
-	const { comment, discuss, onShow } = props;
+	const { comment, discuss, onShow, onGone } = props;
 	const { id, about, resolved } = comment;
 	const { t } = useMessages(messages);
 	const [answer, setAnswer] = useState<string>();
+	const again = useRef<HTMLButtonElement>(null);
+	const written = useRef(false);
+	// The answer closed: the focus back on the button that opened it.
+	useEffect(() => {
+		if (answer !== undefined) written.current = true;
+		else if (written.current) {
+			written.current = false;
+			again.current?.focus();
+		}
+	}, [answer]);
 	const action = useAction(discuss);
+	const resolve = async () => {
+		if (discuss === undefined) return;
+		const done = await action.run((ctx) => discuss.resolve({ comment: id, resolved: !resolved }, ctx));
+		if (done.kind === "done" && !resolved) onGone();
+	};
 	const send = async () => {
-		if (discuss === undefined || answer === undefined || answer.trim() === "") return;
+		if (discuss === undefined || answer === undefined || answer.trim() === "" || tooLong(answer)) return;
 		const sent = await action.run((ctx) => discuss.answer({ comment: id, text: answer.trim() }, ctx));
 		if (sent.kind === "done") setAnswer(undefined);
 	};
@@ -142,15 +170,10 @@ function One(props: {
 			))}
 			{discuss === undefined ? null : answer === undefined ? (
 				<div className={styles.composeEnd}>
-					<Button density="compact" hierarchy="tertiary" onClick={() => setAnswer("")}>
+					<Button density="compact" hierarchy="tertiary" onClick={() => setAnswer("")} ref={again}>
 						{t("answer")}
 					</Button>
-					<Button
-						data-themes-resolve=""
-						density="compact"
-						hierarchy="tertiary"
-						onClick={() => void action.run((ctx) => discuss.resolve({ comment: id, resolved: !resolved }, ctx))}
-					>
+					<Button data-themes-resolve="" density="compact" hierarchy="tertiary" onClick={() => void resolve()}>
 						{t(resolved ? "reopen" : "resolve")}
 					</Button>
 				</div>
@@ -178,7 +201,7 @@ function One(props: {
 						</Button>
 						<Button
 							density="compact"
-							disabled={answer.trim() === ""}
+							disabled={answer.trim() === "" || tooLong(answer)}
 							hierarchy="secondary"
 							onClick={() => void send()}
 							pending={action.pending}
@@ -188,7 +211,13 @@ function One(props: {
 					</div>
 				</div>
 			)}
-			<ErrorLine text={action.error} />
+			<ErrorLine
+				text={
+					answer !== undefined && tooLong(answer)
+						? t("tooLong", String(WORDS_MAX), String(answer.trim().length))
+						: action.error
+				}
+			/>
 		</article>
 	);
 }
@@ -199,7 +228,7 @@ function Said({ by, at, text }: Pick<Comment, "by" | "at" | "text">) {
 		<>
 			<p className={styles.by}>
 				<strong>{by.agent ? t("agent") : by.name}</strong>
-				<time dateTime={new Date(at).toISOString()}>{new Date(at).toLocaleString(undefined, WHEN)}</time>
+				<When at={at} />
 			</p>
 			<p className={styles.said}>{text}</p>
 		</>

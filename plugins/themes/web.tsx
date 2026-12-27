@@ -3,6 +3,7 @@
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { command, pageHold, Recommended, thingPage } from "@earendil-works/pi-roam/v1/web";
+import { thingMention } from "@earendil-works/pi-roam/v1/web/mentions";
 import { preferenceSection } from "@earendil-works/pi-roam/v1/web/preferences";
 import { DraftKind, StudioView } from "./contract.ts";
 import { ThemesIcon } from "./icon.tsx";
@@ -33,5 +34,6 @@ export default defineFacet((_host, self) => {
 			{ id: StudioView, title: messages.message("studio"), area: "main", component: Studio, read: STUDIO_READ },
 		],
 	});
+	thingMention(self, DraftKind, { title: messages.message("draftKind"), icon: ThemesIcon });
 	self.contribute(Recommended, [{ place: SessionWorkspace, kinds: [DraftKind] }]);
 });

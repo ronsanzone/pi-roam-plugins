@@ -27,15 +27,18 @@ Each command takes a key of your own under Keyboard shortcuts.
 A theme draft is a theme in the making, with a light and a dark side. In a session, press **+**, then **New…** and
 **Theme draft**, and choose the theme it starts from; or ask your agent for one. Open it beside a chat.
 
-- **The two frames** show your own page twice: in the draft, and in what you pick beside **Light** and **Dark**: any
-  theme here, or the draft's other side. **Samples** shows what a chat seldom does: buttons, statuses, pressed rows, a
-  diff, charts.
+- **The two frames** show your own page twice: in the draft, and in what you pick under **Compare with**: the draft's
+  other side, any other draft of the session or of the places above it, or a theme here. They scroll together, and follow
+  the chat beside them. **Samples** shows what a chat seldom does: buttons, statuses, pressed rows, a diff, charts.
+- **Compare in the whole window** draws both at their true size, for judging small text. Escape goes back.
 - **The colors** are on the left, a split square where Pi draws another color than the draft's somewhere. Pick one to
-  change it. **What Pi draws** names each place, the color used there, and the background your color was too faint on.
-- **Comments** go on the color picked or on the whole draft. Ask an agent to look at them: it reads the draft, changes it
-  and answers, and your frames follow.
+  change it. **What Pi draws** names each place, the color used there, and why it differs.
+- **Changes** lists the last 20, yours and the agents'. **Undo** puts both sides back as they were before one; that can
+  be undone too.
+- **Comments** go on the color picked or on the whole draft. **Ask the agent** puts the open ones into the session's chat
+  as your message; the agent changes the draft and answers each, and your frames follow.
 
-The frames hold a still copy of the page as it was when the studio opened. **Copy the page again** takes a new one. The
+The frames hold a still copy of the page. **Copy the page again** takes a new one, also after you change the look. The
 copy stays in that browser window's memory: it isn't saved, sent or shown to anyone else who opens the draft. Terminals
 and widgets are blank in it. On a phone, or with no chat beside the studio, the frames show the samples.
 

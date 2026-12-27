@@ -43,8 +43,7 @@
 	display: grid;
 	flex: none;
 	gap: var(--semantic-dimension-space-gap-small);
-	max-inline-size: 72rem;
-	padding-inline: var(--semantic-dimension-space-padding-large);
+	padding: 0 var(--semantic-dimension-space-padding-large) var(--semantic-dimension-space-padding-medium);
 }
 
 .framed {
@@ -62,35 +61,101 @@
 	white-space: nowrap;
 }
 
-.bar > button:last-of-type {
-	flex: 1 1 10rem;
-	inline-size: auto;
+.beside {
+	flex: 1 1 14rem;
 	min-inline-size: 0;
-	max-inline-size: 22rem;
+	max-inline-size: 26rem;
 }
 
-/* A page 900 px wide, drawn as small as the box is (`--scale`, `twin-frame.tsx`). */
+.beside > button {
+	inline-size: 100%;
+	min-inline-size: 0;
+}
+
+.end {
+	display: flex;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.bar p {
+	flex-basis: 100%;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+/* A page drawn as small as the box is narrow, never larger than it is (`twin-frame.tsx` sets the lengths). */
 .box {
-	--page-height: 420px;
 	position: relative;
 	overflow: hidden;
-	block-size: calc(var(--page-height) * var(--scale, 0.5));
+	block-size: max(9rem, 24dvh);
 	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
 	border-radius: var(--semantic-dimension-radius-medium);
+}
+
+.box:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-ring) solid var(--semantic-color-focus-ring);
+	outline-offset: var(--semantic-dimension-border-width-default);
 }
 
 .page {
 	position: absolute;
 	inset: 0 auto auto 0;
+	inline-size: var(--window-width);
 	block-size: var(--page-height);
 	border: 0;
 	opacity: 0;
-	transform: scale(var(--scale, 0.5));
+	transform: scale(var(--scale));
 	transform-origin: 0 0;
 }
 
 .page[data-ready] {
 	opacity: 1;
+}
+
+/* The frames in the whole window, clear of the window's own buttons in an app (the host bridge's lengths). */
+.fullPlace {
+	padding: 0;
+}
+
+.full {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	inline-size: 100vw;
+	block-size: 100dvh;
+	max-block-size: none;
+	padding: calc(var(--titlebar-area-y, 0px) + var(--titlebar-area-height, 0px)) 0
+		var(--semantic-dimension-space-padding-large);
+	border: 0;
+	border-radius: 0;
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.full .frames {
+	flex: 1;
+	max-inline-size: none;
+	min-block-size: 0;
+}
+
+.full .framed,
+.full .box {
+	min-block-size: 0;
+	block-size: 100%;
+}
+
+.full .box {
+	flex: 1;
+}
+
+.full figure {
+	margin: 0;
+}
+
+/* Two pages at their true size beside each other, else one over the other. */
+@media (width >= 72rem) {
+	.full .frames {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
 }
 
 .noFrame {
@@ -102,21 +167,10 @@
 	color: var(--semantic-color-text-secondary);
 }
 
-.shown {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: var(--semantic-dimension-space-gap-small);
-	padding: var(--semantic-dimension-space-padding-medium) var(--semantic-dimension-space-padding-large);
-	border-block-end: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
-	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-tertiary);
-}
-
 /* The colours beside the one picked, each scrolling by itself; a low pane scrolls whole. */
 .workbench {
 	display: grid;
-	flex: 1 0 20rem;
+	flex: 1 0 17rem;
 	grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
 	grid-template-rows: minmax(0, 1fr);
 	block-size: 0;
@@ -292,8 +346,33 @@
 	color: var(--semantic-color-text-secondary);
 }
 
-/* The comments. */
+.workbench {
+	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
 
+/* The changes and the comments. */
+
+.changes ul {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.changes li {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.changes time {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.changes,
 .comments {
 	display: flex;
 	flex-direction: column;
@@ -361,15 +440,18 @@
 	border-inline-start: var(--semantic-dimension-border-width-medium) solid var(--semantic-color-border-secondary);
 }
 
-@container studio (inline-size >= 44rem) {
+/* Side by side only where that makes neither page smaller than one over the other does. */
+@container studio (inline-size >= 93rem) {
 	.frames {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 
 	.box {
-		--page-height: 600px;
+		block-size: max(9rem, 48dvh);
 	}
+}
 
+@container studio (inline-size >= 44rem) {
 	.workbench {
 		grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
 	}
@@ -394,6 +476,9 @@
 .samples {
 	display: flex;
 	flex-direction: column;
+	overflow-y: auto;
+	block-size: 100%;
+	box-sizing: border-box;
 	gap: var(--semantic-dimension-space-gap-small);
 	padding: var(--semantic-dimension-space-padding-x-large);
 	color: var(--semantic-color-text-primary);
@@ -410,8 +495,13 @@
 	gap: var(--semantic-dimension-space-gap-small);
 }
 
+.samples > * {
+	flex: none;
+}
+
 .sampleGrid p {
 	display: flex;
+	flex-wrap: wrap;
 	gap: var(--semantic-dimension-space-gap-medium);
 	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-medium);
 }
