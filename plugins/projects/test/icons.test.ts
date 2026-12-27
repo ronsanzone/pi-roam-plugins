@@ -550,6 +550,36 @@ describe("a project's own icon in a browser", () => {
 		assert.deepEqual(b.errors, []);
 	});
 
+	it(
+		"keeps the last of several quick choices, also with Done pressed while they are on their way",
+		BROWSER,
+		async () => {
+			const b = page.browser;
+			await at(DESKTOP, "light");
+			await openPicker(garden, false);
+			// Three choices and Done in one turn of the page: no answer of the server's can come between them, so the first
+			// is out and the others wait as the sheet closes.
+			await b.evaluate(
+				`(() => { const picker = ${q(PICKER)};` +
+					' for (const name of ["Star", "Heart", "Moon"]) picker.querySelector("[data-projects-glyphs] button[aria-label=" + name + "]").click();' +
+					' picker.querySelector("[data-projects-icon-done]").click(); })()',
+			);
+			await b.wait(`${q(PICKER)} === null`);
+			await b.wait(shown(glyphIn(fold(garden), "moon", "accent")));
+			// And it is the one the server has: a page loaded anew shows it, and the picker opens on it with nothing to say.
+			await at(DESKTOP, "light");
+			await b.wait(shown(glyphIn(fold(garden), "moon", "accent")));
+			await openPicker(garden, false);
+			assert.equal(await b.text(CHOICE), "Moon · Accent");
+			assert.equal(await b.evaluate(`${q(`${PICKER} [role="alert"]`)} === null`), true);
+			await b.click("[data-projects-icon-folder]");
+			await b.wait(`${q(`${fold(garden)} [data-projects-glyph]`)} === null`);
+			await b.click("[data-projects-icon-done]");
+			await b.wait(`${q(PICKER)} === null`);
+			assert.deepEqual(b.errors, []);
+		},
+	);
+
 	it("is chosen with presses at desktop width, and stands in the rail in its colour", BROWSER, async (t) => {
 		const b = page.browser;
 		await at(DESKTOP, "light");

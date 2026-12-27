@@ -12,6 +12,7 @@ import type { ReactElement } from "react";
 import { CoordinatorKind, EMPTY, IconMark, type Plan, type Session } from "../contract.ts";
 import { ProjectRowIcon } from "../glyph.tsx";
 import type { Ask } from "../groups.ts";
+import { ICON_PICKER, iconSaves, PROJECT_ROW } from "../icon-picker.tsx";
 import { OverviewView } from "../overview.tsx";
 import { boardOf } from "../rules.ts";
 import { StatusLine } from "../status.tsx";
@@ -259,5 +260,54 @@ it("draws a project's own icon in its row, and the rail's folder without one", a
 	await waitFor(() => assert.deepEqual(drawn(), ["rocket:accent"]));
 	page.render(<ProjectRowIcon row={projectRow()} />);
 	await waitFor(() => assert.deepEqual(drawn(), ["open"]));
+	assert.deepEqual(page.errors, []);
+});
+
+it("shows, when the picker opens again, a refusal that came after it closed, with what the server kept", async () => {
+	const project = ids.workspace("s-lead");
+	const row = { ...projectRow({ [IconMark.name]: "star:accent" }), workspace: project, path: [pi, project] };
+	const Picker = ICON_PICKER.component;
+	// The rail's model is nothing the picker's place reads. The words beside it tell when both are on the page.
+	await shown(
+		PLAN,
+		<>
+			<Picker model={undefined as never} root={pi} />
+			<span>the rail</span>
+			<ProjectRowIcon row={row} />
+		</>,
+	);
+	await page.screen.findByText("the rail");
+	// A choice whose save the server refused once Done had closed the picker: nobody was there to be told.
+	iconSaves.open(project, "star:accent");
+	await iconSaves.choose(
+		project,
+		"heart:coral",
+		() => Promise.reject(new Error("refused")),
+		() => "The server did not keep it.",
+	);
+	// The row draws what its mark says and nothing of a choice on its way or refused: it never showed the heart.
+	assert.deepEqual(drawn(), ["star:accent"]);
+	await PROJECT_ROW.actions![0]!.run(row, context, { open: () => {} });
+	const picker = within(await page.screen.findByRole("dialog", { name: "Icon for Pi themes" }));
+	assert.equal((await picker.findByRole("alert")).textContent, "The server did not keep it.");
+	// The row's own icon, not the refused one: chosen in its group, and said in words.
+	assert.equal(picker.getByRole("button", { name: "Star", pressed: true }).getAttribute("aria-pressed"), "true");
+	assert.equal(picker.getByRole("button", { name: "Heart" }).getAttribute("aria-pressed"), "false");
+	assert.ok(picker.getByText("Star · Accent"));
+
+	// The next choice goes to the server as the person's own mark, and the refusal is no longer said.
+	await page.user.click(picker.getByRole("button", { name: "Moon" }));
+	await waitFor(() => assert.ok(picker.getByText("Moon · Accent")));
+	await waitFor(() => assert.equal(picker.queryByRole("alert"), null));
+	assert.deepEqual(
+		page.log.calls.filter(({ method }) => method === "set").map(({ args }) => args),
+		[{ workspace: project, row: project, mark: IconMark.name, value: "moon:accent" }],
+	);
+	assert.deepEqual(iconSaves.read(project), {
+		kept: "moon:accent",
+		sending: undefined,
+		waiting: undefined,
+		error: undefined,
+	});
 	assert.deepEqual(page.errors, []);
 });

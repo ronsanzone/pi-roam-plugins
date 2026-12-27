@@ -2,11 +2,29 @@
 // the way back to the folder. A choice is kept at once, as the person's own mark on the project (`IconMark`), so the
 // row beside the sheet shows it as it is made.
 import { Button, SegmentedControl } from "@earendil-works/elanor-react";
-import { MyMarks, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { type Context, MyMarks, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
-import { ErrorLine, ImageIcon, RowSheet, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
+import {
+	ErrorLine,
+	ImageIcon,
+	RowSheet,
+	useAction,
+	useErrorText,
+	useHeld,
+	useMessages,
+} from "@earendil-works/pi-roam/v1/web";
 import type { CodingRailRow, CodingRailSection, RailAction } from "@earendil-works/pi-roam/v1/web/coding";
-import { type CSSProperties, type FocusEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+	type CSSProperties,
+	type FocusEvent,
+	useEffect,
+	useId,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from "react";
 import { IconMark } from "./contract.ts";
 import { Folder, Glyph, ProjectRowIcon, Swatch } from "./glyph.tsx";
 import styles from "./glyphs.module.css";
@@ -23,6 +41,7 @@ import {
 } from "./glyphs.ts";
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
+import { lastWins, shownOf } from "./saves.ts";
 
 const NO_READ = [] as const;
 
@@ -91,9 +110,17 @@ function enterOnChosen(event: FocusEvent<HTMLDivElement>): void {
 type Asked = {
 	readonly project: WorkspaceId;
 	readonly name: string;
-	readonly icon: ProjectIcon | undefined;
+	/** Its icon as its row has it, in the mark's words (`writeIcon`). */
+	readonly kept: string;
 	readonly from: Element | null;
 };
+
+/**
+ * Every project's choices on their way to the server, in the mark's words. Outside the picker: a choice still out when
+ * Done is pressed goes on, a picker opened again adds to the same line (so nothing older is sent after something
+ * newer), and a refusal that came after the picker closed waits here to be shown.
+ */
+export const iconSaves = lastWins<WorkspaceId, string>();
 
 /** Keeps the picker within reach of the rail's menu item, which has no hooks of its own. */
 let ask: ((asked: Asked) => void) | undefined;
@@ -132,7 +159,8 @@ function afterMenu(from: Element | null, open: () => void): () => void {
 function IconPickerHost() {
 	const [asked, setAsked] = useState<Asked>();
 	const [shown, setShown] = useState<Asked>();
-	useEffect(() => {
+	// As it is put on the page, not a frame later: a menu's item may be pressed as soon as the rail shows.
+	useLayoutEffect(() => {
 		ask = setAsked;
 		return () => {
 			if (ask === setAsked) ask = undefined;
@@ -141,6 +169,8 @@ function IconPickerHost() {
 	useEffect(() => {
 		if (asked === undefined) return;
 		return afterMenu(asked.from, () => {
+			// What the row says is what the server has, unless a choice made before is still on its way.
+			iconSaves.open(asked.project, asked.kept);
 			setAsked(undefined);
 			setShown(asked);
 		});
@@ -155,43 +185,32 @@ function IconPickerHost() {
  * project's name with the icon as chosen so far.
  */
 function IconPicker({
-	asked: { project, name, icon: first },
+	asked: { project, name, kept },
 	onClose,
 }: {
 	readonly asked: Asked;
 	readonly onClose: () => void;
 }) {
 	const { t } = useMessages(messages);
+	const errorText = useErrorText();
 	const hold = useHeld(MyMarks, {}, NO_READ);
-	const marks = hold.kind === "ready" ? hold.held.plain : undefined;
-	const action = useAction();
-	const [icon, setIcon] = useState(first);
-	// What the server has, to go back to when it refuses a choice; and the newest choice not sent yet. One call is out
-	// at a time, so the last choice of several made quickly is the one that stays.
-	const kept = useRef(first);
-	const next = useRef<{ readonly icon: ProjectIcon | undefined }>(undefined);
-	const sending = useRef(false);
+	const held = hold.kind === "ready" ? hold.held : undefined;
+	// A call out keeps the person's marks held, also after Done let go of this picker's own hold.
+	const action = useAction(held);
+	const line = useSyncExternalStore(iconSaves.subscribe, () => iconSaves.read(project));
+	// The newest choice while it is on its way, else what the server has: a refused one is not shown as chosen.
+	const shown = line === undefined ? kept : shownOf(line);
+	const icon = useMemo(() => readIcon(shown), [shown]);
+	const saving = line?.sending !== undefined;
 	const done = useRef<HTMLButtonElement>(null);
 	const glyphsLabel = useId();
 	const colorsLabel = useId();
-	const choose = async (chosen: ProjectIcon | undefined) => {
-		if (marks === undefined) return;
-		setIcon(chosen);
-		next.current = { icon: chosen };
-		if (sending.current) return;
-		sending.current = true;
-		while (next.current !== undefined) {
-			const { icon: value } = next.current;
-			next.current = undefined;
-			const sent = await action.overlap((ctx) =>
-				marks.set({ workspace: project, row: project, mark: IconMark.name, value: writeIcon(value) }, ctx),
-			);
-			if (sent.kind === "failed") {
-				// A choice made meanwhile is still tried; without one the picker shows what is kept.
-				if (next.current === undefined) setIcon(kept.current);
-			} else kept.current = value;
-		}
-		sending.current = false;
+	const choose = (chosen: ProjectIcon | undefined) => {
+		if (held === undefined) return;
+		const set = (value: string, ctx: Context) =>
+			held.plain.set({ workspace: project, row: project, mark: IconMark.name, value }, ctx);
+		// One call for all that is sent until the line is at rest; with one out already this adds to it and ends at once.
+		void action.overlap((ctx) => iconSaves.choose(project, writeIcon(chosen), (value) => set(value, ctx), errorText));
 	};
 	// The preview in the sheet's head, a component of its own as the sheet asks for one.
 	const Preview = useMemo(
@@ -212,11 +231,15 @@ function IconPicker({
 					{icon === undefined ? t("iconFolder") : `${t(GLYPH_NAME[icon.glyph])} · ${t(COLOR_NAME[icon.color])}`}
 				</span>
 			}
-			onClose={onClose}
+			onClose={() => {
+				// A refusal shown here was read; one that comes after this is kept for the next opening.
+				iconSaves.seen(project);
+				onClose();
+			}}
 			title={t("iconFor", name)}
 		>
 			{({ close }) => (
-				<div aria-busy={action.pending || undefined} className={styles.picker}>
+				<div aria-busy={saving || undefined} className={styles.picker}>
 					<div className={styles.group}>
 						<span className={styles.label} id={glyphsLabel}>
 							{t("iconGlyph")}
@@ -225,7 +248,7 @@ function IconPicker({
 							aria-labelledby={glyphsLabel}
 							className={styles.choices}
 							data-projects-glyphs=""
-							disabled={marks === undefined}
+							disabled={held === undefined}
 							onFocus={enterOnChosen}
 							// The control knows one row: Left and Right. Up, Down, Home and End move by the grid it is wrapped into.
 							onKeyDown={(event) => {
@@ -243,7 +266,7 @@ function IconPicker({
 							style={inRowsOf(COLUMNS)}
 							// Pressing the chosen one again asks for none: it stays, "Use the folder" is the way back.
 							onValueChange={([glyph]) => {
-								if (glyph !== undefined) void choose({ glyph, color });
+								if (glyph !== undefined) choose({ glyph, color });
 							}}
 							value={icon === undefined ? [] : [icon.glyph]}
 						>
@@ -268,11 +291,10 @@ function IconPicker({
 							className={styles.choices}
 							data-projects-colors=""
 							// A colour is a glyph's: the folder has the rail's own.
-							disabled={marks === undefined || icon === undefined}
+							disabled={held === undefined || icon === undefined}
 							onFocus={enterOnChosen}
 							onValueChange={([chosen]) => {
-								if (chosen !== undefined && icon !== undefined)
-									void choose({ glyph: icon.glyph, color: chosen });
+								if (chosen !== undefined && icon !== undefined) choose({ glyph: icon.glyph, color: chosen });
 							}}
 							style={inRowsOf(COLORS.length)}
 							value={icon === undefined ? [] : [icon.color]}
@@ -289,23 +311,23 @@ function IconPicker({
 							))}
 						</SegmentedControl.Root>
 					</div>
-					<ErrorLine text={action.error ?? failure} />
+					<ErrorLine text={line?.error ?? failure} />
 					<div className={styles.buttons}>
 						<Button
 							data-projects-icon-folder=""
-							disabled={marks === undefined || icon === undefined}
+							disabled={held === undefined || icon === undefined}
 							hierarchy="tertiary"
 							onClick={() => {
 								// It turns off once pressed, and a button turned off loses the keyboard: Done takes it first.
 								done.current?.focus();
-								void choose(undefined);
+								choose(undefined);
 							}}
 						>
 							{t("useFolder")}
 						</Button>
 						{/* Done never waits: a choice still on its way is kept all the same. */}
 						<output className={styles.status}>
-							{action.pending ? <span className={styles.saving}>{t("iconSaving")}</span> : null}
+							{saving ? <span className={styles.saving}>{t("iconSaving")}</span> : null}
 						</output>
 						<Button data-projects-icon-done="" onClick={close} ref={done}>
 							{t("iconDone")}
@@ -328,7 +350,7 @@ const CHANGE_ICON: RailAction = {
 		ask?.({
 			project: row.workspace,
 			name: row.name,
-			icon: readIcon(row.presence.marks[IconMark.name]),
+			kept: writeIcon(readIcon(row.presence.marks[IconMark.name])),
 			from: document.activeElement,
 		});
 	},
