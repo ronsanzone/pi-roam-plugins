@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0]
+
+### Changed
+
+- On a phone, or with the sidebar collapsed, the bot no longer drops its bubble from the top. With an answer or a failure
+  it comes down to the message box, says what it is, and stands there until you have read it.
+- A press on it then opens the chat with the news.
+
 ## [0.3.1]
 
 ### Changed

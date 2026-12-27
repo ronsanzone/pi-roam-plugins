@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.2]
+
+### Changed
+
+- A plainer description.
+
 ## [0.4.1]
 
 ### Changed

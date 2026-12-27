@@ -37,8 +37,7 @@
 }
 
 .paneMeta {
-	font: var(--semantic-typography-ui-secondary);
-	font-size: 0.76rem;
+	font: var(--semantic-typography-ui-tertiary);
 	color: var(--semantic-color-text-secondary);
 	font-variant-numeric: tabular-nums;
 	overflow-wrap: anywhere;
@@ -84,7 +83,7 @@
 .chartTitle {
 	margin: 0;
 	font: var(--semantic-typography-ui-primary);
-	font-weight: 600;
+	font-weight: var(--semantic-font-weight-ui-selected);
 	color: var(--semantic-color-text-primary);
 }
 
@@ -96,8 +95,7 @@
 }
 
 .chartWindow {
-	font: var(--semantic-typography-ui-secondary);
-	font-size: 0.75rem;
+	font: var(--semantic-typography-ui-tertiary);
 	color: var(--semantic-color-text-secondary);
 	font-variant-numeric: tabular-nums;
 }
@@ -112,16 +110,13 @@
 }
 
 .kpiPrimary {
-	font: var(--semantic-typography-ui-primary);
-	font-size: 1.2rem;
-	font-weight: 680;
-	letter-spacing: -0.01em;
+	font: var(--semantic-typography-ui-lead);
+	font-weight: var(--semantic-font-weight-ui-selected);
 	color: var(--semantic-color-text-primary);
 }
 
 .kpiSecondary {
-	font: var(--semantic-typography-ui-secondary);
-	font-size: 0.76rem;
+	font: var(--semantic-typography-ui-tertiary);
 	color: var(--semantic-color-text-secondary);
 }
 
@@ -154,27 +149,26 @@
 }
 
 .axisLabel {
-	font-size: 10.5px;
+	font-size: var(--semantic-typography-ui-tertiary-font-size);
 	fill: var(--semantic-color-text-secondary);
 	font-variant-numeric: tabular-nums;
 }
 
 .barTopLabel {
-	font-size: 10px;
-	font-weight: 600;
+	font-size: var(--semantic-typography-ui-tertiary-font-size);
+	font-weight: var(--semantic-font-weight-ui-selected);
 	fill: var(--semantic-color-text-primary);
 	font-variant-numeric: tabular-nums;
 }
 
 .gapMarker {
-	font-size: 11px;
-	font-weight: 600;
+	font-size: var(--semantic-typography-ui-tertiary-font-size);
+	font-weight: var(--semantic-font-weight-ui-selected);
 	fill: var(--semantic-color-text-warning, var(--semantic-color-text-secondary));
 }
 
 .stripTitle {
-	font-size: 10.5px;
-	font-weight: 500;
+	font-size: var(--semantic-typography-ui-tertiary-font-size);
 	fill: var(--semantic-color-text-secondary);
 }
 
@@ -231,8 +225,7 @@
 	border-radius: 4px;
 	background: transparent;
 	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-secondary);
-	font-size: 0.76rem;
+	font: var(--semantic-typography-ui-tertiary);
 	font-variant-numeric: tabular-nums;
 	cursor: pointer;
 }
@@ -256,8 +249,7 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--semantic-dimension-space-gap-medium, 12px);
-	font: var(--semantic-typography-ui-secondary);
-	font-size: 0.77rem;
+	font: var(--semantic-typography-ui-tertiary);
 	color: var(--semantic-color-text-secondary);
 	font-variant-numeric: tabular-nums;
 }
@@ -269,7 +261,7 @@
 }
 
 .legendValue {
-	font-weight: 600;
+	font-weight: var(--semantic-font-weight-ui-selected);
 	color: var(--semantic-color-text-primary);
 }
 
@@ -298,17 +290,13 @@
 }
 
 .subSectionTitle {
-	font: var(--semantic-typography-ui-secondary);
-	font-size: 0.72rem;
-	font-weight: 650;
-	letter-spacing: 0.03em;
-	text-transform: uppercase;
+	font: var(--semantic-typography-ui-tertiary);
+	font-weight: var(--semantic-font-weight-ui-selected);
 	color: var(--semantic-color-text-secondary);
 }
 
 .subSectionMeta {
-	font: var(--semantic-typography-ui-secondary);
-	font-size: 0.74rem;
+	font: var(--semantic-typography-ui-tertiary);
 	color: var(--semantic-color-text-secondary);
 	font-variant-numeric: tabular-nums;
 }
@@ -341,23 +329,20 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-	font: var(--semantic-typography-ui-secondary);
-	font-size: 0.78rem;
-	font-weight: 600;
+	font: var(--semantic-typography-ui-tertiary);
+	font-weight: var(--semantic-font-weight-ui-selected);
 	color: var(--semantic-color-text-primary);
 }
 
 .miniValue {
 	flex-shrink: 0;
-	font: var(--semantic-typography-ui-secondary);
-	font-size: 0.77rem;
-	font-weight: 600;
+	font: var(--semantic-typography-ui-tertiary);
+	font-weight: var(--semantic-font-weight-ui-selected);
 	color: var(--semantic-color-text-primary);
 }
 
 .miniSub {
-	font: var(--semantic-typography-ui-secondary);
-	font-size: 0.72rem;
+	font: var(--semantic-typography-ui-tertiary);
 	color: var(--semantic-color-text-secondary);
 	font-variant-numeric: tabular-nums;
 }
@@ -372,14 +357,14 @@
 }
 
 .miniAxisLabel {
-	font-size: 9.5px;
+	font-size: var(--semantic-typography-ui-tertiary-font-size);
 	fill: var(--semantic-color-text-secondary);
 	font-variant-numeric: tabular-nums;
 }
 
 .miniGapMarker {
-	font-size: 10.5px;
-	font-weight: 600;
+	font-size: var(--semantic-typography-ui-tertiary-font-size);
+	font-weight: var(--semantic-font-weight-ui-selected);
 	fill: var(--semantic-color-text-warning, var(--semantic-color-text-secondary));
 }
 
@@ -390,8 +375,7 @@
 .dataTable {
 	inline-size: 100%;
 	border-collapse: collapse;
-	font: var(--semantic-typography-ui-secondary);
-	font-size: 0.77rem;
+	font: var(--semantic-typography-ui-tertiary);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -399,7 +383,7 @@
 	padding: 5px 6px;
 	border-block-end: var(--semantic-dimension-border-width-default, 1px) solid var(--semantic-color-border-secondary);
 	color: var(--semantic-color-text-secondary);
-	font-weight: 500;
+	font-weight: var(--semantic-font-weight-ui-selected);
 	text-align: start;
 	white-space: nowrap;
 }
@@ -456,25 +440,24 @@
 }
 
 .modelName {
-	font-weight: 500;
+	font-weight: var(--semantic-font-weight-ui-selected);
 	color: var(--semantic-color-text-primary);
 	word-break: break-word;
 }
 
 .numStrong {
-	font-weight: 600;
+	font-weight: var(--semantic-font-weight-ui-selected);
 }
 
 .rebillWarn {
 	color: var(--semantic-color-text-warning, var(--semantic-color-text-primary));
-	font-weight: 600;
+	font-weight: var(--semantic-font-weight-ui-selected);
 }
 
 .emptyNote {
 	margin: 0;
 	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-secondary);
-	font-size: 0.8rem;
+	font: var(--semantic-typography-ui-tertiary);
 }
 
 .detailsFold {
@@ -485,8 +468,7 @@
 .detailsSummary {
 	cursor: pointer;
 	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-secondary);
-	font-size: 0.78rem;
+	font: var(--semantic-typography-ui-tertiary);
 	user-select: none;
 }
 
@@ -505,7 +487,6 @@
 .footnote {
 	margin: 0;
 	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-secondary);
-	font-size: 0.74rem;
+	font: var(--semantic-typography-ui-tertiary);
 	line-height: 1.4;
 }

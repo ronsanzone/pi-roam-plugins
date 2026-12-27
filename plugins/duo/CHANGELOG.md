@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.2]
+
+### Changed
+
+- With the new Bots, the bot keeps its place beside the clock.
+
 ## [0.3.1]
 
 ### Changed

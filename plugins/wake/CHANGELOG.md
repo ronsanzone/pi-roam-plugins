@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.2]
+
+### Changed
+
+- An automation that runs has Pi's own mark for work, so it differs from a failed one by more than color.
+
 ## [0.2.1]
 
 ### Changed

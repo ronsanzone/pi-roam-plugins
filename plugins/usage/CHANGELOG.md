@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.2]
+
+### Changed
+
+- The charts are drawn at the size they have, so their text is as large as Pi's small text everywhere. It was smaller on a
+  phone and larger in a wide pane.
+- Text sizes and weights are Pi's own.
+- Plainer words in the settings and under the charts.
+
 ## [0.1.1]
 
 ### Changed

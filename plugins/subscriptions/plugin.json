@@ -1,9 +1,9 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "ronsanzone.subscriptions",
-	"version": "0.1.1",
+	"version": "0.1.2",
 	"title": "Subscriptions",
-	"description": "Provider subscription window, pacing, and prepaid credit meters for Pi Roam with a sidebar dock, footer gauge, and session split pane.",
+	"description": "Shows used quota, reset times and prepaid credit for each AI provider.",
 	"icon": "dock_to_right",
 	"requires": [
 		"pi.chrome",

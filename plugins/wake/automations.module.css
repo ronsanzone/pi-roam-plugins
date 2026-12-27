@@ -91,15 +91,14 @@
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-tertiary);
 }
-.dot {
+.mark {
 	grid-row: 1 / span 2;
 	grid-column: 3;
+}
+.dot {
 	inline-size: 8px;
 	block-size: 8px;
 	border-radius: 50%;
-	background: var(--semantic-color-icon-information);
-}
-.dot[data-state="failed"] {
 	background: var(--semantic-color-icon-negative);
 }
 

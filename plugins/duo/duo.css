@@ -145,8 +145,7 @@
 	/* With the Bots plugin: the bot's face from the title bar, in a bubble of its own near the thumb. */
 	& [data-title-bar] [data-bot-bar] {
 		position: fixed;
-		right: calc((env(safe-area-inset-right) - 50px) / 2);
-		bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+		inset: auto calc((env(safe-area-inset-right) - 50px) / 2) calc(env(safe-area-inset-bottom, 0px) + 8px) auto;
 		display: grid;
 		place-items: center;
 		inline-size: 50px;
@@ -155,10 +154,16 @@
 		border-radius: 50%;
 	}
 
+	/* It stands here with news too, not on the message box. */
+	& [data-title-bar] [data-bot-bar] > a:not([data-peek]) {
+		align-items: center;
+		inline-size: 40px;
+		block-size: 40px;
+	}
+
 	/* What it says stands over its head, clear of Send. */
 	& [data-bot-bar] [data-peek] {
-		inset-block: auto calc(100% + 12px);
-		inset-inline-end: 0;
+		inset: auto 0 calc(100% + 12px) auto;
 
 		&::before {
 			display: none;

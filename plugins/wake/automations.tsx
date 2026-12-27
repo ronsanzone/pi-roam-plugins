@@ -14,6 +14,7 @@ import {
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import { type RailRow, StartComposer } from "@earendil-works/pi-roam/v1/web/coding";
+import { SessionMark } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useState } from "react";
 import styles from "./automations.module.css";
 import { BoardKind, type BoardRow } from "./board.ts";
@@ -151,7 +152,9 @@ function Row({
 			<span className={styles.name}>{name}</span>
 			<span className={styles.sub}>{trigger(automation)}</span>
 			{mark === undefined ? null : (
-				<span aria-label={t(mark)} className={styles.dot} data-state={mark} role="img" title={t(mark)} />
+				<span className={styles.mark} title={t(mark)}>
+					<SessionMark status={mark === "running" ? "working" : "failed"} />
+				</span>
 			)}
 		</button>
 	);
@@ -191,5 +194,5 @@ export function RowMark({ row }: { readonly row: RailRow }) {
 	const failing = hold.held.data.rows.filter(({ automation }) => !isDone(automation) && isFailing(automation)).length;
 	if (failing === 0) return null;
 	const words = t("failing", failing);
-	return <span aria-label={words} className={styles.dot} data-state="failed" role="img" title={words} />;
+	return <span aria-label={words} className={styles.dot} role="img" title={words} />;
 }
