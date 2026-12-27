@@ -157,6 +157,18 @@ export const ICON_ITEMS: readonly IconManifestItem[] = [
 		...itemPaths("homescreen"),
 	},
 	{
+		slug: "duo",
+		title: "Duo",
+		pluginName: "ronsanzone.duo",
+		issueNumber: null,
+		tier: "tier1",
+		tierLabel: "CORE",
+		roamManifestIcon: "dock_to_right",
+		subtitle: "iPhone Duo Layout",
+		summary: "More room to read on the closed phone, two columns that meet at the fold on the open one.",
+		...itemPaths("duo"),
+	},
+	{
 		slug: "usage",
 		title: "Usage",
 		pluginName: "ronsanzone.usage",
@@ -415,6 +427,13 @@ export const ICON_SPECS: Record<string, IconGeometrySpec> = {
 		groups: [
 			{ originX: 20.5, originY: 19, cellSize: 5, cells: [[0, 0, "yellow"], [0, 1, "blue"], [0, 2, "blue"], [1, 0, "cyan"], [1, 1, "cyan"]] },
 			{ originX: 20.5, originY: 33, cellSize: 5, cells: [[0, 0, "coral"]] },
+		],
+	},
+	duo: {
+		wire: [`<rect x="12" y="16" width="40" height="32" rx="5"/>`, `<path d="M32 16V48M46.5 21V27"/>`],
+		groups: [
+			{ originX: 17, originY: 22, cellSize: 5, cells: [[0, 0, "blue"], [1, 0, "blue"], [1, 1, "cyan"]] },
+			{ originX: 35.5, originY: 34, cellSize: 5, cells: [[0, 0, "coral"], [0, 1, "yellow"]] },
 		],
 	},
 	homescreen: {

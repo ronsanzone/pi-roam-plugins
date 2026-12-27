@@ -117,6 +117,20 @@
       "darkAssetPath": "assets/icons/dark/homescreen.svg"
     },
     {
+      "slug": "duo",
+      "title": "Duo",
+      "pluginName": "ronsanzone.duo",
+      "issueNumber": null,
+      "tier": "tier1",
+      "tierLabel": "CORE",
+      "roamManifestIcon": "dock_to_right",
+      "subtitle": "iPhone Duo Layout",
+      "summary": "More room to read on the closed phone, two columns that meet at the fold on the open one.",
+      "assetPath": "assets/icons/duo.svg",
+      "lightAssetPath": "assets/icons/light/duo.svg",
+      "darkAssetPath": "assets/icons/dark/duo.svg"
+    },
+    {
       "slug": "usage",
       "title": "Usage",
       "pluginName": "ronsanzone.usage",
