@@ -6,11 +6,21 @@ import { MyMarks, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { ErrorLine, ImageIcon, RowSheet, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { CodingRailRow, CodingRailSection, RailAction } from "@earendil-works/pi-roam/v1/web/coding";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type FocusEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { IconMark } from "./contract.ts";
 import { Folder, Glyph, ProjectRowIcon, Swatch } from "./glyph.tsx";
 import styles from "./glyphs.module.css";
-import { COLORS, type ColorName, GLYPHS, type GlyphName, type ProjectIcon, readIcon, writeIcon } from "./glyphs.ts";
+import {
+	COLORS,
+	COLUMNS,
+	type ColorName,
+	GLYPHS,
+	type GlyphName,
+	gridStep,
+	type ProjectIcon,
+	readIcon,
+	writeIcon,
+} from "./glyphs.ts";
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
 
@@ -59,6 +69,23 @@ const COLOR_NAME = {
 	violet: "colorViolet",
 	grey: "colorGrey",
 } as const satisfies Record<ColorName, string>;
+
+/** A group's choices in rows of `count` (`glyphs.module.css`). */
+const inRowsOf = (count: number) => ({ "--projects-icon-columns": count }) as CSSProperties;
+
+/**
+ * Brings the keyboard's focus, as it enters a group from outside it, to the choice made there: a group of one choice
+ * is entered on what is chosen. The control itself keeps its way in on its first choice, or the one last focused.
+ */
+function enterOnChosen(event: FocusEvent<HTMLDivElement>): void {
+	const group = event.currentTarget;
+	// A DOM event's targets: a trust boundary of the browser's.
+	const { target, relatedTarget } = event;
+	if (!(target instanceof HTMLElement) || (relatedTarget instanceof Node && group.contains(relatedTarget))) return;
+	const chosen = group.querySelector<HTMLElement>('[aria-pressed="true"]');
+	// The keyboard's focus alone: a press with the mouse stays on what it pressed.
+	if (chosen !== null && chosen !== target && target.matches(":focus-visible")) chosen.focus();
+}
 
 /** The project whose icon is asked for, and what had the focus when it was: the item pressed in the row's menu. */
 type Asked = {
@@ -199,6 +226,21 @@ function IconPicker({
 							className={styles.choices}
 							data-projects-glyphs=""
 							disabled={marks === undefined}
+							onFocus={enterOnChosen}
+							// The control knows one row: Left and Right. Up, Down, Home and End move by the grid it is wrapped into.
+							onKeyDown={(event) => {
+								if (event.altKey || event.metaKey || event.shiftKey) return;
+								const choices = [...event.currentTarget.querySelectorAll<HTMLElement>("button")];
+								const at = choices.findIndex((each) => each.matches(":focus"));
+								const to =
+									at === -1 ? undefined : gridStep(event.key, at, choices.length, COLUMNS, event.ctrlKey);
+								if (to === undefined) return;
+								// Handled here, also where the focus stays put: the page doesn't scroll, the control doesn't move it.
+								event.preventDefault();
+								event.preventBaseUIHandler();
+								choices[to]?.focus();
+							}}
+							style={inRowsOf(COLUMNS)}
 							// Pressing the chosen one again asks for none: it stays, "Use the folder" is the way back.
 							onValueChange={([glyph]) => {
 								if (glyph !== undefined) void choose({ glyph, color });
@@ -223,14 +265,16 @@ function IconPicker({
 						</span>
 						<SegmentedControl.Root<ColorName>
 							aria-labelledby={colorsLabel}
-							className={`${styles.choices} ${styles.colors}`}
+							className={styles.choices}
 							data-projects-colors=""
 							// A colour is a glyph's: the folder has the rail's own.
 							disabled={marks === undefined || icon === undefined}
+							onFocus={enterOnChosen}
 							onValueChange={([chosen]) => {
 								if (chosen !== undefined && icon !== undefined)
 									void choose({ glyph: icon.glyph, color: chosen });
 							}}
+							style={inRowsOf(COLORS.length)}
 							value={icon === undefined ? [] : [icon.color]}
 						>
 							{COLORS.map((each) => (

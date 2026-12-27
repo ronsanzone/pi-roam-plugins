@@ -94,11 +94,15 @@ const KEYS = {
 	Tab: ["Tab", 9],
 	Enter: ["Enter", 13, "\r"],
 	ArrowDown: ["ArrowDown", 40],
+	ArrowUp: ["ArrowUp", 38],
 	ArrowRight: ["ArrowRight", 39],
+	Home: ["Home", 36],
+	End: ["End", 35],
 	F10: ["F10", 121],
 	" ": ["Space", 32, " "],
 } as const satisfies Record<string, readonly [code: string, virtual: number, text?: string]>;
 const SHIFT = 8;
+const CTRL = 2;
 
 /** Presses and releases `key`, as a keyboard would. */
 async function press(key: keyof typeof KEYS, modifiers = 0): Promise<void> {
@@ -225,6 +229,24 @@ async function openPicker(project: WorkspaceId, phone: boolean): Promise<void> {
 	await b.click(`[data-coding-action="${CHANGE}"]`);
 	await b.wait(shown(`[data-projects-icon-picker="${project}"]`));
 	await rested(PICKER);
+}
+
+/**
+ * Opens the picker of `project` with the keyboard alone: to its row with Tab, as a person without a mouse gets there,
+ * its menu with Shift+F10, down to the item and Enter. Leaves the menu's items as `window.projectsMenuItems`.
+ */
+async function openPickerWithKeys(project: WorkspaceId): Promise<void> {
+	const b = page.browser;
+	await pressUntil("Tab", `document.activeElement?.dataset.codingRow === "${project}"`, 40);
+	await press("F10", SHIFT);
+	await b.wait(shown("[data-coding-menu] [data-coding-action]"));
+	await b.evaluate(
+		'window.projectsMenuItems = [...document.querySelectorAll("[data-coding-menu] [data-coding-action]")].map((each) => each.textContent)',
+	);
+	await pressUntil("ArrowDown", `document.activeElement?.dataset.codingAction === "${CHANGE}"`, 8);
+	await press("Enter");
+	await b.wait(shown(`[data-projects-icon-picker="${project}"]`));
+	await b.wait(`${q(PICKER)}.contains(document.activeElement)`);
 }
 
 /** Chooses `glyph` in `color` for `project` with presses and closes the picker with Done. */
@@ -375,17 +397,9 @@ describe("a project's own icon in a browser", () => {
 		const b = page.browser;
 		await at(DESKTOP, "light");
 		const before = { icon: (await lead(garden))[0]!.box, name: await b.box(row(garden)) };
-		// To the row with Tab, as a person without a mouse gets there.
-		await pressUntil("Tab", `document.activeElement?.dataset.codingRow === "${garden}"`, 40);
-		await press("F10", SHIFT);
-		await b.wait(shown("[data-coding-menu] [data-coding-action]"));
-		const items = await b.evaluate<string[]>(
-			'[...document.querySelectorAll("[data-coding-menu] [data-coding-action]")].map((each) => each.textContent)',
-		);
+		await openPickerWithKeys(garden);
+		const items = await b.evaluate<string[]>("window.projectsMenuItems");
 		assert.deepEqual(items.slice(0, 4), ["New…", "Rename", "Change icon…", "Move…"]);
-		await pressUntil("ArrowDown", `document.activeElement?.dataset.codingAction === "${CHANGE}"`, 8);
-		await press("Enter");
-		await b.wait(shown(`[data-projects-icon-picker="${garden}"]`));
 		// The sheet has the focus, and says whose icon it is and that it has none.
 		await b.wait(`${q(PICKER)}.contains(document.activeElement)`);
 		assert.equal(await b.evaluate(`${q(PICKER)}.getAttribute("role")`), "dialog");
@@ -445,6 +459,55 @@ describe("a project's own icon in a browser", () => {
 		await b.wait(shown(glyphIn(fold(garden), "flask", "accent")));
 		await mark(garden, IconMark.name, "");
 		await b.wait(`${q(`${fold(garden)} [data-projects-glyph]`)} === null`);
+		assert.deepEqual(b.errors, []);
+	});
+
+	it("is entered on the chosen glyph, and all four arrows move through its grid", BROWSER, async () => {
+		const b = page.browser;
+		await mark(garden, IconMark.name, writeIcon({ glyph: "chip", color: "green" }));
+		await at(DESKTOP, "light");
+		await b.wait(shown(glyphIn(fold(garden), "chip", "green")));
+		await openPickerWithKeys(garden);
+		const label = () => focused("aria-label");
+		// Tab enters a group on what is chosen in it, as a group of one choice is entered.
+		await pressUntil("Tab", 'document.activeElement?.closest("[data-projects-glyphs]")', 3);
+		assert.equal(await label(), "Chip");
+		// Chip is the fourth of the second row of eight: Flag below it, Gem below that, Wrench above it.
+		for (const [key, lands] of [
+			["ArrowDown", "Flag"],
+			["ArrowDown", "Gem"],
+			["ArrowDown", "Gem"],
+			["ArrowUp", "Flag"],
+			["ArrowUp", "Chip"],
+			["ArrowUp", "Wrench"],
+			["ArrowUp", "Wrench"],
+			["End", "Heart"],
+			["Home", "Rocket"],
+			["ArrowDown", "Star"],
+			["ArrowRight", "House"],
+			["ArrowUp", "Flask"],
+		] as const) {
+			await press(key);
+			assert.equal(await label(), lands, `${key} to ${lands}`);
+		}
+		await press("End", CTRL);
+		assert.equal(await label(), "Bell");
+		await press("Home", CTRL);
+		assert.equal(await label(), "Rocket");
+		// Moving chose nothing.
+		assert.equal(await b.text(CHOICE), "Chip · Green");
+		await press("Tab");
+		assert.equal(await label(), "Green");
+		// Back into the glyphs: on the chosen one again, not where the arrows had left the focus.
+		await press("Tab", SHIFT);
+		assert.equal(await label(), "Chip");
+		// A press with the mouse takes the glyph pressed, whichever is chosen.
+		await b.click('[data-projects-glyphs] button[aria-label="Moon"]');
+		await b.wait(shown(glyphIn(fold(garden), "moon", "green")));
+		assert.equal(await label(), "Moon");
+		await b.escape();
+		await b.wait(`${q(PICKER)} === null`);
+		await mark(garden, IconMark.name, "");
 		assert.deepEqual(b.errors, []);
 	});
 

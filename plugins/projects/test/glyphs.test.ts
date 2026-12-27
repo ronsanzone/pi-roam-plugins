@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { it } from "node:test";
 import { IconMark } from "../contract.ts";
-import { COLORS, GLYPHS, GRID, lookOf, readIcon, SWATCH, squaresOf, writeIcon } from "../glyphs.ts";
+import { COLORS, COLUMNS, GLYPHS, GRID, gridStep, lookOf, readIcon, SWATCH, squaresOf, writeIcon } from "../glyphs.ts";
 
 const present = (marks: Record<string, unknown>) => ({ kind: "present", marks }) as const;
 
@@ -119,4 +119,29 @@ it("gives a project's row its glyph, and the folder as the rail draws it without
 		assert.deepEqual(lookOf(present(marks), name), { kind: "folder", open: "fold" });
 	// A place the person only passes through has no marks and no fold: the rail always shows it open.
 	assert.deepEqual(lookOf({ kind: "inert" }, name), { kind: "folder", open: "always" });
+});
+
+it("moves through the picker's grid by rows with Up and Down, and to a row's ends with Home and End", () => {
+	// 32 glyphs, eight to a row: the last row is whole.
+	assert.equal(COLUMNS, 8);
+	const step = (key: string, at: number, whole = false) => gridStep(key, at, GLYPHS.length, COLUMNS, whole);
+	assert.equal(step("ArrowDown", 0), 8);
+	assert.equal(step("ArrowDown", 11), 19);
+	assert.equal(step("ArrowUp", 19), 11);
+	// At an edge the focus stays: no wrap to the other end, which no picture of the grid would suggest.
+	assert.equal(step("ArrowUp", 3), 3);
+	assert.equal(step("ArrowDown", 27), 27);
+	assert.equal(step("Home", 11), 8);
+	assert.equal(step("End", 11), 15);
+	assert.equal(step("Home", 8), 8);
+	assert.equal(step("End", 15), 15);
+	// With Ctrl, the grid's ends.
+	assert.equal(step("Home", 11, true), 0);
+	assert.equal(step("End", 11, true), 31);
+	// Left and Right are the control's own, as every other key.
+	for (const key of ["ArrowLeft", "ArrowRight", "Tab", " ", "Enter", "a"]) assert.equal(step(key, 11), undefined, key);
+	// A last row that is not whole: Down stays where there is nothing below, End stops at the last one.
+	assert.equal(gridStep("ArrowDown", 5, 12, 8, false), 5);
+	assert.equal(gridStep("ArrowDown", 2, 12, 8, false), 10);
+	assert.equal(gridStep("End", 9, 12, 8, false), 11);
 });

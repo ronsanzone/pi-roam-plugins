@@ -101,16 +101,13 @@ button[aria-expanded="true"] .folderClosed {
 	font-weight: var(--semantic-font-weight-ui-selected);
 }
 
-/* Elanor's segmented control, wrapped into a grid: eight glyphs a line at both widths, six colours in one. The class
- * twice, so the grid holds whichever stylesheet comes first. */
+/* Elanor's segmented control, wrapped into a grid: the glyphs eight to a line at both widths, the six colours in one
+ * (the picker says how many, as its keys move by the same rows). The class twice, so the grid holds whichever
+ * stylesheet comes first. */
 .choices.choices {
 	display: grid;
-	grid-template-columns: repeat(8, minmax(0, 1fr));
+	grid-template-columns: repeat(var(--projects-icon-columns), minmax(0, 1fr));
 	inline-size: auto;
-}
-
-.colors.colors {
-	grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
 .choice.choice {

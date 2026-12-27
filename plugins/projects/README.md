@@ -24,7 +24,8 @@ sessions, but nothing wakes the coordinator any more.
 In the sidebar, open a project's **⋯** and choose **Change icon…**. Pick one of 32 small pictures (a rocket, a flask, a
 book, π and so on) and one of six colours: Accent, Coral, Green, Amber, Violet or Grey. Each choice is kept at once and
 shows in the project's row in place of the folder. **Use the folder** takes it away again; **Done** or Escape closes the
-picker. With the keyboard, Tab moves between the two groups and the arrow keys within one; Space or Enter chooses.
+picker. With the keyboard, Tab moves between the two groups, entering each on what is chosen, and the arrow keys within
+one: Up and Down by a row of pictures, Home and End to a row's ends. Space or Enter chooses.
 
 The colours are your theme's own and change with it. The icon is yours alone: it is kept with your account, shows in every
 browser you use, and nobody else sees it. Any project can have one, with or without a coordinator.

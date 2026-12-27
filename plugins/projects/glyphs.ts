@@ -117,6 +117,30 @@ export const SWATCH = squaresIn([
 	"..####..",
 ]);
 
+/** How many glyphs the picker sets in a row. */
+export const COLUMNS = 8;
+
+/**
+ * Where `key` takes the focus from place `at` of `count` choices set in rows of `columns`: a row up or down, staying
+ * put where there is none; a row's ends with Home and End, the grid's own with `whole` (Ctrl held). `undefined` for
+ * every other key: Left and Right are the control's own.
+ */
+export function gridStep(key: string, at: number, count: number, columns: number, whole: boolean): number | undefined {
+	const start = at - (at % columns);
+	switch (key) {
+		case "ArrowUp":
+			return at - columns >= 0 ? at - columns : at;
+		case "ArrowDown":
+			return at + columns < count ? at + columns : at;
+		case "Home":
+			return whole ? 0 : start;
+		case "End":
+			return whole ? count - 1 : Math.min(start + columns, count) - 1;
+		default:
+			return undefined;
+	}
+}
+
 /**
  * What stands in a project's row in place of the folder: its glyph, or the folder, open while the row is (`fold`: the
  * rail's fold says so) or always (a place the person only passes through, which the rail always shows open).
