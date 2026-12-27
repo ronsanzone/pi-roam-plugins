@@ -156,7 +156,7 @@ it("opens for choosing, compares with another draft, live, and keeps what a pers
 	assert.deepEqual(groups, [
 		["Drafts", "Two", "One, light"],
 		["Dark themes", "Merino Dark", "Waffle Cat"],
-		["Light themes", "Glacier Mint", themeOf("waffle-cat-fall-light").name],
+		["Light themes", "Glacier Mint", themeOf("yama-budo-light").name],
 	]);
 	await press(option("Two"));
 	await ready();

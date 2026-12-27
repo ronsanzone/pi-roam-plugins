@@ -102,8 +102,9 @@ The owner chose their colors, side by side in the theme studio. They stand in `t
 
 - **Yuki-akari**, for January and February: the light that snow gives off at night. Its inks are charcoal, peacock and a
   blue-purple.
-- **Waffle Cat Plum**, for fall: the dark side is OldJobobo's Waffle Cat with plum links and selection, the light side plum
-  ink on pale paper.
+- **Yama-budo**, for fall: wild mountain grape, and Pilot's plum-purple Iroshizuku ink of that name. Gold for what you
+  press, plum for links. The dark side is OldJobobo's Waffle Cat with plum links and selection, the light side plum ink on
+  pale paper.
 
 To rename a pair, change its `name` there. The ids stay: people's choices are kept by them.
 

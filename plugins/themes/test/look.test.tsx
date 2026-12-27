@@ -246,9 +246,9 @@ it("finds a theme by its words, their starts or letters in order", () => {
 	assert.equal(first("waffle"), "waffle-cat");
 	assert.deepEqual(
 		matching(themesOf.dark, "cat")
-			.slice(0, 3)
+			.slice(0, 2)
 			.map(({ id }) => id),
-		["cathode-amber", "waffle-cat", "waffle-cat-fall-dark"],
+		["cathode-amber", "waffle-cat"],
 	);
 	assert.equal(first("hze"), "heliotrope-haze");
 	assert.equal(first("zzz"), undefined);

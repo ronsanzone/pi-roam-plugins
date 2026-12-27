@@ -31,7 +31,7 @@ it("ships 48 themes, the owner's Rex pair the defaults and their own right after
 	assert.deepEqual(DEFAULT_THEME, { light: "glacier-mint", dark: "merino-dark" });
 	assert.deepEqual(
 		themesOf.dark.slice(0, 5).map(({ id }) => id),
-		["merino-dark", "waffle-cat", "waffle-cat-fall-dark", "yuki-akari-dark", "abyssal-trench"],
+		["merino-dark", "waffle-cat", "yama-budo-dark", "yuki-akari-dark", "abyssal-trench"],
 	);
 	for (const theme of THEMES) {
 		assert.equal(theme.ansi.split(" ").length, 16, theme.id);

@@ -25,7 +25,8 @@ export const messages = themesPlugin.messages({
 		winterSeason: "January and February",
 		fallSeason: "Fall",
 		yukiAkariMeans: "The light that snow gives off at night. Charcoal, peacock and blue-purple inks.",
-		waffleCatFallMeans: "Waffle Cat with its links in plum. By day, plum ink on pale paper.",
+		yamaBudoMeans:
+			"Wild mountain grape, and the plum-purple ink named after it. Gold for what you press, plum for links.",
 		changeTheme: "Change Theme…",
 		changeThemeTerm: "color palette appearance season pair",
 		switchAppearance: "Switch Appearance Mode",
@@ -163,7 +164,8 @@ export const messages = themesPlugin.messages({
 		winterSeason: "Januar und Februar",
 		fallSeason: "Herbst",
 		yukiAkariMeans: "Das Licht, das Schnee nachts abgibt. Tinten in Holzkohle, Pfauenblau und Blauviolett.",
-		waffleCatFallMeans: "Waffle Cat mit Links in Pflaume. Am Tag Pflaumentinte auf hellem Papier.",
+		yamaBudoMeans:
+			"Wilde Bergtraube, und die pflaumenviolette Tinte, die nach ihr heißt. Gold für alles zum Drücken, Pflaume für Links.",
 		changeTheme: "Theme wechseln…",
 		changeThemeTerm: "Farben Palette Aussehen Jahreszeit Paar",
 		switchAppearance: "Hell/Dunkel umschalten",

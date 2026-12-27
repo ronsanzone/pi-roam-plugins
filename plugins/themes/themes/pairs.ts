@@ -10,7 +10,7 @@ export type Pair = {
 	readonly name: string;
 	/** What the plugin's texts say of it (`messages.ts`): when it is worn, and what it comes from. */
 	readonly season: "winterSeason" | "fallSeason";
-	readonly means: "yukiAkariMeans" | "waffleCatFallMeans";
+	readonly means: "yukiAkariMeans" | "yamaBudoMeans";
 } & Readonly<Record<Appearance, ThemeData>>;
 
 type Colors = Omit<ThemeData, "id" | "name" | "appearance">;
@@ -83,8 +83,8 @@ const YUKI_AKARI = pair(
 );
 
 /** The dark side is OldJobobo's Waffle Cat (THIRD-PARTY.md) with other links and another selection. */
-const WAFFLE_CAT_FALL = pair(
-	{ id: "waffle-cat-fall", name: "Waffle Cat Plum", season: "fallSeason", means: "waffleCatFallMeans" },
+const YAMA_BUDO = pair(
+	{ id: "yama-budo", name: "Yama-budo", season: "fallSeason", means: "yamaBudoMeans" },
 	{
 		background: "#f1efe7",
 		foreground: "#361d23",
@@ -115,4 +115,4 @@ const WAFFLE_CAT_FALL = pair(
 	{ ...WAFFLE_CAT, selection: "#5a4163", roles: { ...WAFFLE_CAT.roles, accent: "#d6a9de" } },
 );
 
-export const PAIRS: readonly Pair[] = [YUKI_AKARI, WAFFLE_CAT_FALL];
+export const PAIRS: readonly Pair[] = [YUKI_AKARI, YAMA_BUDO];
