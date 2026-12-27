@@ -1,6 +1,13 @@
 # Changelog
 
-## [0.4.1]
+## [0.5.0]
+
+### Added
+
+- Your pairs: a light and a dark theme put on in one press, in your settings under Themes and in Change Theme. You can
+  still choose light and dark apart.
+- The pair Yuki-akari, for January and February: the light that snow gives off at night.
+- The pair Waffle Cat Plum, for fall: Waffle Cat with plum links, and a light side of plum ink on pale paper.
 
 ### Changed
 

@@ -1,12 +1,14 @@
 # Roam Themes
 
-Gives Pi 44 color themes and three looks. The themes are the 41 of the Rex terminal app, OldJobobo's Waffle Cat and the two greys of
-Threads; you choose one for light and one for dark. A look reshapes Pi itself and goes with every theme. Your choices are
+Gives Pi 48 color themes and three looks. The themes are the 41 of the Rex terminal app, OldJobobo's Waffle Cat, the two
+greys of Threads, and two pairs for a season; you choose one for light and one for dark, or a pair for both. A look reshapes Pi itself and goes with every theme. Your choices are
 saved with your account and follow you to every device.
 
 ## Use it
 
 - **Your settings, Themes** (your name in the title bar, then Themes):
+  - **Your pairs**: a light and a dark theme that go together, for a season. Press one to put on both. Rest the pointer on
+    it to see the page in it first. Light and dark can still be chosen apart, below.
   - **Color scheme**: Auto, Light or Dark. This is Pi's own Theme preference, the same one as under Preferences.
   - **Look**: Original, Ledger or Threads; see [Looks](#looks).
   - **Tint with theme**: on, the whole interface takes the theme's colors. Off, Pi keeps its own backgrounds and text, and
@@ -15,7 +17,7 @@ saved with your account and follow you to every device.
     see the page in that theme; press it, or Enter, to keep it. The strip of the appearance not showing changes nothing
     until that appearance shows.
 - **Change Theme…** in the command menu (⌘K): type part of a name and move with the arrow keys; the page wears the
-  highlighted theme. Enter keeps it; Escape, Back or a press outside gives your theme back. On a phone, tap to try and press
+  highlighted theme. The pairs come first, and put on both sides. Enter keeps it; Escape, Back or a press outside gives your theme back. On a phone, tap to try and press
   Use to keep.
 - **Switch Appearance Mode** in the command menu goes from dark to light and back.
 - **Switch Look** in the command menu goes to the next look, the first after the last.
@@ -93,6 +95,17 @@ looks once.
 ## Where the colors come from
 
 The 41 Rex palettes are those of the Rex terminal app, by Superlogical.
+
+### The pairs
+
+The owner chose their colors, side by side in the theme studio. They stand in `themes/pairs.ts`, the newest season first.
+
+- **Yuki-akari**, for January and February: the light that snow gives off at night. Its inks are charcoal, peacock and a
+  blue-purple.
+- **Waffle Cat Plum**, for fall: the dark side is OldJobobo's Waffle Cat with plum links and selection, the light side plum
+  ink on pale paper.
+
+To rename a pair, change its `name` there. The ids stay: people's choices are kept by them.
 
 ### Threads Dark and Threads Light
 

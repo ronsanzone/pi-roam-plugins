@@ -1,6 +1,7 @@
 # Third-party work
 
-The palette of the theme Waffle Cat (`themes/waffle-cat.ts`) is from [OldJobobo/waffle-cat](https://github.com/OldJobobo/waffle-cat), under this licence:
+The palette of the theme Waffle Cat (`themes/waffle-cat.ts`), and of the dark side of the pair made from it
+(`themes/pairs.ts`, with other links and another selection), is from [OldJobobo/waffle-cat](https://github.com/OldJobobo/waffle-cat), under this licence:
 
 > MIT License
 >

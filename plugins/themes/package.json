@@ -1,6 +1,6 @@
 {
 	"name": "@ronsanzone/pi-roam-plugin-themes",
-	"version": "0.4.1",
+	"version": "0.5.0",
 	"description": "Themes and looks for Pi: a color theme for light and one for dark, tried on live and readable everywhere, a look that reshapes Pi whatever the theme, and a studio to make new themes in.",
 	"keywords": [
 		"pi-roam-plugin"

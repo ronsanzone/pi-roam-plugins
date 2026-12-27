@@ -25,13 +25,13 @@ for (const [, name, value] of css.matchAll(/--semantic-color-([\w-]+):\s*([^;]+)
 
 const both = THEMES.flatMap((theme) => [true, false].map((tint) => ({ theme, tint, ...mapTheme(theme, tint) })));
 
-it("ships 44 themes, the owner's pair the defaults and Waffle Cat right after", () => {
-	assert.deepEqual([themesOf.dark.length, themesOf.light.length], [29, 15]);
-	assert.equal(new Set(THEMES.map(({ id }) => id)).size, 44);
+it("ships 48 themes, the owner's Rex pair the defaults and their own right after", () => {
+	assert.deepEqual([themesOf.dark.length, themesOf.light.length], [31, 17]);
+	assert.equal(new Set(THEMES.map(({ id }) => id)).size, 48);
 	assert.deepEqual(DEFAULT_THEME, { light: "glacier-mint", dark: "merino-dark" });
 	assert.deepEqual(
-		themesOf.dark.slice(0, 3).map(({ id }) => id),
-		["merino-dark", "waffle-cat", "abyssal-trench"],
+		themesOf.dark.slice(0, 5).map(({ id }) => id),
+		["merino-dark", "waffle-cat", "waffle-cat-fall-dark", "yuki-akari-dark", "abyssal-trench"],
 	);
 	for (const theme of THEMES) {
 		assert.equal(theme.ansi.split(" ").length, 16, theme.id);
