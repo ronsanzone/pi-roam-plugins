@@ -196,3 +196,197 @@
 	border-radius: 0.75rem;
 	background: color-mix(in oklab, var(--semantic-color-text-primary) 2%, var(--semantic-color-background-canvas));
 }
+
+/*
+ * Yohaku: Pi as it comes, and calmer to read. MD, Midori's paper brand, says yohaku for the blank part of a page.
+ * Lines end sooner, a question stands apart from the last answer, the person's bubble has a breath of the theme's
+ * accent, and times show when one points. What rules can't know (where the conversation paused, which message was
+ * tapped, which session waits) `yohaku.tsx` says by `data-themes-*`. Only gradients here: Pi takes no image from a
+ * plugin's rules.
+ */
+
+:root[data-ronsanzone-themes-skin="yohaku"] {
+	/* The column is as wide as 80 characters of code. A phone's is narrower anyway. */
+	@container (inline-size > 48rem) {
+		& :is([data-selectable], div:has(> [data-main-foot])) {
+			max-inline-size: calc(42rem + 2 * var(--transcript-column-padding));
+		}
+	}
+
+	/* Prose stops at about 80; tables, code and pictures run to the column's edge. */
+	& [data-transcript-markdown] > div > :is(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote) {
+		max-inline-size: 33.5rem;
+	}
+
+	/* Air before what a person says, so a question stands with its answer; none after the chat's start, nor between two
+	 * messages of people. Agents' reports are part of a turn. It hangs on the row above: as older rows load, the row the
+	 * reader is at must not change itself, or Safari lets go of it and throws them to the chat's start. */
+	&
+		[data-row-key]:not(
+			[data-row-key="edge"],
+			:has(> article:is([data-transcript-user="own"], [data-transcript-user="person"]))
+		):has(+ [data-row-key] > article:is([data-transcript-user="own"], [data-transcript-user="person"])) {
+		padding-block-end: 2.5rem;
+
+		/* The room of the buttons that hide (below) is air as well. */
+		@media (hover: hover) {
+			padding-block-end: 1.5rem;
+		}
+
+		/* Under a thumb's larger buttons there is some already. */
+		@container (inline-size <= 30rem) {
+			padding-block-end: 1.25rem;
+		}
+	}
+
+	& article[data-transcript-user="own"] > div:first-child {
+		background: color-mix(in oklab, var(--semantic-color-text-link) 8%, var(--semantic-color-background-canvas));
+	}
+}
+
+/* Times: in air that is there anyway, right under a bubble and beside an answer's buttons, so nothing moves. */
+
+:root[data-ronsanzone-themes-skin="yohaku"] [data-transcript] {
+	& article[data-transcript-user] > div:first-child:has(> div > time) {
+		position: relative;
+
+		/* Pi keeps a corner of the bubble free for the time, as wide as this says. */
+		--message-time: none;
+
+		& > div:has(> time) {
+			position: absolute;
+			inset: 100% 0 auto auto;
+			align-items: center;
+			block-size: 1rem;
+			margin: 0;
+			padding: 0;
+
+			&::before {
+				content: none;
+			}
+		}
+	}
+
+	& article[data-transcript-user]:not([data-transcript-user="own"]) > div:first-child > div:has(> time) {
+		inset-inline: 0 auto;
+	}
+
+	/* Words Pi puts under a bubble stand there already. */
+	& article[data-transcript-user]:has(> :nth-child(2)) > div:first-child > div:has(> time) {
+		inset-block: auto 100%;
+	}
+
+	& :is(article[data-transcript-user] > div:first-child, [data-transcript-answer-foot]) time {
+		opacity: 0;
+		transition: opacity 120ms ease-out;
+	}
+
+	/* Copy and Quote come with the time. The newest answer keeps them, and so does a touch screen. */
+	@media (hover: hover) {
+		& [data-row-key]:has(~ [data-row-key] [data-transcript-answer-foot]) [data-transcript-answer-foot] > div {
+			opacity: 0;
+			transition: opacity 120ms ease-out;
+		}
+
+		/* A moment's wait, so nothing flashes past while the page scrolls under a resting pointer. */
+		& [data-row-key][data-row-key]:is(:hover, :focus-within) {
+			& :is(article[data-transcript-user] > div:first-child, [data-transcript-answer-foot]) time,
+			& [data-transcript-answer-foot] > div {
+				opacity: 1;
+				transition-delay: 150ms;
+			}
+		}
+	}
+
+	/* All of them while the keyboard walks through the conversation. */
+	&
+		:is(
+			[data-row-key][data-themes-tapped],
+			[data-transcript-scroller]:has(:focus-visible) [data-row-key][data-row-key]
+		) {
+		& :is(article[data-transcript-user] > div:first-child, [data-transcript-answer-foot]) time,
+		& [data-transcript-answer-foot] > div {
+			opacity: 1;
+		}
+	}
+}
+
+/* A longer pause: a wave to both sides of the time, across the page where a day begins. It hangs on the row above the
+ * words it stands over, as the air does. Both kinds take the same room, so one turning into the other moves nothing. */
+
+:root[data-ronsanzone-themes-skin="yohaku"]
+	[data-row-key][data-themes-pause][data-themes-pause][data-themes-pause][data-themes-pause][data-themes-pause] {
+	position: relative;
+	padding-block-end: 5rem;
+
+	@media (hover: hover) {
+		padding-block-end: 4rem;
+	}
+
+	&::before,
+	&::after {
+		position: absolute;
+		inset-block-end: 1.25rem;
+		block-size: 1.5rem;
+	}
+
+	&::before {
+		--wave: color-mix(in oklab, var(--semantic-color-text-information) 30%, var(--semantic-color-background-canvas));
+		content: "";
+		inset-inline: var(--transcript-column-padding);
+		pointer-events: none;
+		/* One arc bent up, one bent down. */
+		background:
+			radial-gradient(circle at 2.5px 4.33px, transparent 2.3px, var(--wave) 2.7px 3px, transparent 3.4px) 50% 9.5px
+			/ 10px 3px repeat-x,
+			radial-gradient(circle at 7.5px -1.33px, transparent 2.3px, var(--wave) 2.7px 3px, transparent 3.4px) 50%
+			12.5px / 10px 3px repeat-x;
+	}
+
+	&[data-themes-pause-kind="pause"]::before {
+		inline-size: 12rem;
+		margin-inline: auto;
+	}
+
+	&::after {
+		content: attr(data-themes-pause);
+		inset-inline: 0;
+		inline-size: fit-content;
+		margin-inline: auto;
+		padding-inline: 0.625rem;
+		background: var(--semantic-color-background-canvas);
+		color: color-mix(in oklab, var(--semantic-color-text-secondary) 88%, var(--semantic-color-background-canvas));
+		font: 400 0.8125rem / 1.5rem var(--semantic-font-family-ui);
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+}
+
+:root[data-ronsanzone-themes-skin="yohaku"] [data-themes-began]::after {
+	content: " · " attr(data-themes-began);
+}
+
+/* A session that waits for the person: a ring where its time stood. Pi's own marks there are small filled dots, so the
+ * shape tells it apart, not only the colour. */
+
+:root[data-ronsanzone-themes-skin="yohaku"] [data-themes-waits] {
+	& [data-coding-status] {
+		display: none;
+	}
+
+	& [data-coding-session-time] {
+		display: inline-grid;
+		place-items: center;
+		inline-size: var(--semantic-dimension-size-icon);
+		font-size: 0;
+
+		&::before {
+			content: "";
+			box-sizing: border-box;
+			inline-size: 11px;
+			block-size: 11px;
+			border: 2.5px solid light-dark(oklch(0.53 0.125 66), oklch(0.83 0.15 85));
+			border-radius: 50%;
+		}
+	}
+}

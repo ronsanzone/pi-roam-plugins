@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.6.0]
+
+### Added
+
+- The look Yohaku, the blank part of the page: Pi as it comes, with more air, and time only where it passed. Lines end
+  at about 80 characters, each question has more air before it, and your bubble has a breath of your theme's link color.
+- In Yohaku a message's time shows when you point at it, together with Copy and Quote. On a phone, tap the message.
+- In Yohaku a wave marks where you came back after an hour or more, with the time, and with the date on a new day.
+- In Yohaku a ring in the sidebar marks a session that waits for your answer.
+
 ## [0.5.1]
 
 ### Fixed
