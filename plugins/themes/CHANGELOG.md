@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.0]
+
+### Added
+
+- Paper: put your light theme on another page color and keep its text and accent colors. Six papers besides the theme's
+  own, in your settings under Themes and with **Change Paper…** in the command menu. Each theme remembers its paper.
+
+### Changed
+
+- Yuki-akari's cursor is blue-purple instead of orange.
+
 ## [0.7.1]
 
 ### Changed

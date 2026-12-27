@@ -3,10 +3,17 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { THEMES } from "../themes/catalogue.ts";
+import { THEMES, themesOf } from "../themes/catalogue.ts";
+import { onPaper, papersFor } from "../themes/papers.ts";
 import { mapTheme } from "../tokens.ts";
 
-const sections = THEMES.map((theme) => {
+const sheets = themesOf.light.flatMap((theme) =>
+	papersFor(theme).flatMap((paper) =>
+		paper === "own" ? [] : [{ ...onPaper(theme, paper), name: `${theme.name}, paper ${paper}` }],
+	),
+);
+
+const sections = [...THEMES, ...sheets].map((theme) => {
 	const rows = mapTheme(theme, true).corrections.map(
 		({ token, from, to, before, after, needed }) =>
 			`| \`${token}\` | \`${from}\` | \`${to}\` | ${before.toFixed(2)} | ${after.toFixed(2)} | ${needed} |`,

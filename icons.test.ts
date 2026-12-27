@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
 import { contrast } from "./plugins/themes/color.ts";
 import { THEMES } from "./plugins/themes/themes/catalogue.ts";
+import { onPaper, PAPERS } from "./plugins/themes/themes/papers.ts";
 import { PI_NEUTRALS } from "./plugins/themes/tokens.ts";
 import { checkRepoIcons, validateIcon } from "./scripts/check-icons.ts";
 import { CELL_TOKENS, type CellColor, colorsIn, ICON_COLORS, ICON_ITEMS, renderIcon, renderPluginIconTsx } from "./scripts/generate-icons.ts";
@@ -24,8 +25,8 @@ describe("icons", () => {
 		}
 	});
 
-	test("every block reaches 3:1 on the page and in the sidebar in every theme, tinted or not", () => {
-		for (const theme of THEMES) {
+	test("every block reaches 3:1 on the page and in the sidebar in every theme on every paper, tinted or not", () => {
+		for (const theme of THEMES.flatMap((each) => PAPERS.map((paper) => onPaper(each, paper)))) {
 			for (const tint of [true, false]) {
 				const colors = colorsIn(theme, tint);
 				const grounds = tint ? [theme.background, theme.roles.sidebar] : [PI_NEUTRALS[theme.appearance].background];

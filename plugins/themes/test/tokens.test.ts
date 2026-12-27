@@ -6,7 +6,8 @@ import { createRequire } from "node:module";
 import { it } from "node:test";
 import { contrast, distance, over } from "../color.ts";
 import { COLOR_NAMES, type ColorName, colorOf, isUnused, withColor } from "../colors.ts";
-import { DEFAULT_PAIR, THEMES, themeOf, WEARABLES, wearableOf } from "../themes/catalogue.ts";
+import { DEFAULT_PAIR, THEMES, themeOf, themesOf, WEARABLES, wearableOf } from "../themes/catalogue.ts";
+import { onPaper, papersFor } from "../themes/papers.ts";
 import { mapTheme, PI_NEUTRALS, PREFIX, SIDEBAR } from "../tokens.ts";
 
 /** `/tokens.css` as the installed Pi Roam serves it. */
@@ -34,7 +35,14 @@ const GREY = COLOR_NAMES.reduce(
 	{ ...themeOf("yuki-akari-light"), id: "grey" },
 );
 
-const both = [...THEMES, GREY].flatMap((theme) =>
+/** The light themes on every paper but their own. */
+const SHEETS = themesOf.light.flatMap((theme) =>
+	papersFor(theme)
+		.filter((paper) => paper !== "own")
+		.map((paper) => ({ ...onPaper(theme, paper), id: `${theme.id} on ${paper}` })),
+);
+
+const both = [...THEMES, ...SHEETS, GREY].flatMap((theme) =>
 	[true, false].map((tint) => ({ theme, tint, ...mapTheme(theme, tint) })),
 );
 
@@ -256,4 +264,13 @@ it("says where each colour is drawn, and why in another than the theme's", () =>
 			assert.equal(contrast(colorOf(theme, source), why.on.color), why.has, `${theme.id} ${token}`);
 			assert.ok(why.has < why.needs, `${theme.id} ${token}`);
 		}
+});
+
+it("lays a light theme on another paper, its inks and lines kept, and leaves a dark one alone", () => {
+	const theme = themeOf("yama-budo-light");
+	assert.deepEqual(papersFor(theme), ["own", "cotton", "ivory", "cream", "linen", "rose"]);
+	const cream = onPaper(theme, "cream");
+	assert.deepEqual(cream, { ...theme, background: "#edead9", roles: { ...theme.roles, sidebar: "#e1ddc6" } });
+	assert.equal(onPaper(theme, "cream"), cream);
+	assert.equal(onPaper(themeOf("waffle-cat"), "cream"), themeOf("waffle-cat"));
 });

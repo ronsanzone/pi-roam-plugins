@@ -4,19 +4,18 @@
 
 import { BAR_COLOR, CANVAS, TINTED } from "./first-paint.ts";
 import { SKIN } from "./skins.ts";
-import { themeOf } from "./themes/catalogue.ts";
 import type { ThemeData } from "./themes/theme.ts";
 import { mapTheme, PREFIX, SIDEBAR, type Tokens } from "./tokens.ts";
 
-const mapped = new Map<string, Tokens>();
+const mapped = { tinted: new WeakMap<ThemeData, Tokens>(), plain: new WeakMap<ThemeData, Tokens>() };
 
-/** The tokens of theme `id`, worked out once. */
-export function tokensOf(id: string, tint: boolean): Tokens {
-	const key = `${id} ${tint}`;
-	let tokens = mapped.get(key);
+/** The tokens of `theme`, worked out once. */
+export function tokensOf(theme: ThemeData, tint: boolean): Tokens {
+	const known = tint ? mapped.tinted : mapped.plain;
+	let tokens = known.get(theme);
 	if (tokens === undefined) {
-		tokens = mapTheme(themeOf(id), tint).tokens;
-		mapped.set(key, tokens);
+		tokens = mapTheme(theme, tint).tokens;
+		known.set(theme, tokens);
 	}
 	return tokens;
 }
@@ -30,7 +29,7 @@ export function dress(root: HTMLElement, tokens: Tokens, tint: boolean): void {
 
 /** Draws the page in `theme`. */
 export function paint(theme: ThemeData, tint: boolean): void {
-	const tokens = tokensOf(theme.id, tint);
+	const tokens = tokensOf(theme, tint);
 	dress(document.documentElement, tokens, tint);
 	if (tint) paintBar(tokens[CANVAS]!);
 	else document.head.querySelector(`meta[${BAR_COLOR}]`)?.remove();
