@@ -76,7 +76,11 @@ export function readIcon(kept: unknown): ProjectIcon | undefined {
 export const writeIcon = (icon: ProjectIcon | undefined): string =>
 	icon === undefined ? "" : `${icon.glyph}:${icon.color}`;
 
-/** A square's shade: a fixed scatter, so a glyph looks laid by hand and never flickers (as the Bots figure's). */
+/**
+ * A square's shade: a fixed scatter, so a glyph looks laid by hand and never flickers. The same scatter as the Bots
+ * figure's (`plugins/bots/face.tsx`), copied on purpose: a plugin imports nothing of another's. To be shared under
+ * `shared/` when Bots is next touched.
+ */
 const shadeOf = (x: number, y: number) =>
 	([undefined, "light", undefined, "deep", undefined, undefined, "light", undefined] as const)[
 		(x * 7 + y * 13 + x * y * 3) % 8

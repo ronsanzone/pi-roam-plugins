@@ -42,6 +42,8 @@
 	fill: var(--tone);
 }
 
+/* The two shades of the scatter, mixed as the Bots figure's are (`plugins/bots/bots.module.css`): copied on purpose, to
+ * be shared under `shared/` when Bots is next touched. */
 .glyph rect[data-shade="light"] {
 	fill: color-mix(in oklab, var(--tone) 84%, white);
 }

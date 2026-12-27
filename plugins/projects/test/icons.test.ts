@@ -277,12 +277,18 @@ async function holds(where: string): Promise<string> {
 	return `${where}: ${each.map(([color, ratio]) => `${color} ${ratio.toFixed(2)}`).join(", ")}`;
 }
 
+/** A glyph as the contact sheet drew it once: its colour's name, the ink of its squares and its box's sides. */
+type Drawn = { readonly color: string; readonly ink: string; readonly side: readonly [number, number] };
+/** A line of the contact sheet: a glyph in every colour, at the rail's size and four times as large. */
+type SheetLine = { readonly glyph: string; readonly small: readonly Drawn[]; readonly large: readonly Drawn[] };
+
 /**
  * Lays every glyph in every colour over the page, at the rail's size and four times as large, on the rail's own
  * background: the picker's glyphs, copied, so each is drawn by the plugin's own stylesheet. The picker must be open.
+ * Answers what it drew, line by line.
  */
 const laySheet = () =>
-	page.browser.evaluate<number>(
+	page.browser.evaluate<SheetLine[]>(
 		`(() => { const picker = ${q(PICKER)};
 			const glyphs = [...picker.querySelectorAll("[data-projects-glyphs] button")];
 			const colors = [...picker.querySelectorAll("[data-projects-colors] svg")].map((each) => each.dataset.color);
@@ -292,6 +298,7 @@ const laySheet = () =>
 			sheet.id = "projects-contact-sheet";
 			sheet.style.cssText = "position: fixed; inset: 0; z-index: 2147483647; display: grid; grid-template-columns: repeat(2, max-content); grid-auto-flow: column; grid-template-rows: repeat(16, 84px); gap: 0 40px; padding: 12px; align-content: start; color: var(--semantic-color-text-secondary); font: var(--semantic-typography-ui-tertiary);";
 			sheet.style.background = getComputedStyle(under ?? document.body).backgroundColor;
+			const lines = [];
 			for (const button of glyphs) {
 				const line = document.createElement("div");
 				line.style.cssText = "display: flex; align-items: center; gap: 4px;";
@@ -299,16 +306,22 @@ const laySheet = () =>
 				name.textContent = button.getAttribute("aria-label");
 				name.style.cssText = "inline-size: 96px;";
 				line.append(name);
+				const copies = [];
 				for (const size of [20, 80]) for (const color of colors) {
 					const copy = button.querySelector("svg").cloneNode(true);
 					copy.dataset.color = color;
-					copy.style.inlineSize = copy.style.blockSize = size + "px";
+					if (size !== 20) copy.style.inlineSize = copy.style.blockSize = size + "px";
 					line.append(copy);
+					copies.push(copy);
 				}
 				sheet.append(line);
+				lines.push(copies);
 			}
 			document.body.append(sheet);
-			return sheet.querySelectorAll("svg").length; })()`,
+			const drawn = (copy) => { const box = copy.getBoundingClientRect(); return { color: copy.dataset.color,
+				ink: getComputedStyle(copy.querySelector("rect:not([data-shade]):not([data-ink])")).fill, side: [box.width, box.height] }; };
+			return lines.map((copies) => ({ glyph: copies[0].dataset.projectsGlyph,
+				small: copies.slice(0, colors.length).map(drawn), large: copies.slice(colors.length).map(drawn) })); })()`,
 	);
 
 describe("a project's own icon in a browser", () => {
@@ -522,7 +535,28 @@ describe("a project's own icon in a browser", () => {
 			for (const sharp of [1, 2]) {
 				await at(sheet, scheme, sharp);
 				await openPicker(garden, false);
-				assert.equal(await laySheet(), GLYPHS.length * COLORS.length * 2);
+				const lines = await laySheet();
+				// Every glyph once, each in the six colours in turn: at the rail's size as the stylesheet alone sizes it,
+				// and four times that.
+				assert.deepEqual(
+					lines.map(({ glyph }) => glyph),
+					[...GLYPHS],
+				);
+				// A colour's ink is one in every glyph, and no two colours share one.
+				const inks = lines[0]!.small.map(({ ink }) => ink);
+				assert.equal(new Set(inks).size, COLORS.length, inks.join(" | "));
+				for (const { glyph, small, large } of lines) {
+					assert.deepEqual(
+						small,
+						COLORS.map((color, at) => ({ color, ink: inks[at], side: [20, 20] })),
+						glyph,
+					);
+					assert.deepEqual(
+						large,
+						COLORS.map((color, at) => ({ color, ink: inks[at], side: [80, 80] })),
+						glyph,
+					);
+				}
 				// A square and its hairline are whole pixels on a sharp screen; a screen without them has squares that touch.
 				const side = await b.evaluate<string>(
 					'getComputedStyle(document.querySelector("#projects-contact-sheet rect")).width',

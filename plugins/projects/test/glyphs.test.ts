@@ -1,5 +1,6 @@
 // A project's own icon as it is kept and read back, and what stands in a row for it. Pure.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { it } from "node:test";
 import { IconMark } from "../contract.ts";
 import { COLORS, GLYPHS, GRID, lookOf, readIcon, SWATCH, squaresOf, writeIcon } from "../glyphs.ts";
@@ -59,11 +60,52 @@ it("draws every glyph on the one grid, each its own picture, shaded only in its 
 		// The second ink is a highlight: the first carries the picture.
 		assert.ok(squares.filter(({ second }) => !second).length > squares.length / 2, glyph);
 		pictures.add(squares.map(({ x, y, second }) => `${x},${y},${second}`).join(" "));
-		// A shade is a place's, whatever the glyph: the same square is shaded the same in every one.
-		assert.deepEqual(squares, squaresOf(glyph));
 	}
 	assert.equal(pictures.size, GLYPHS.length);
 	assert.ok(SWATCH.every(({ second }) => !second));
+});
+
+it("shades a place of the grid the same in every glyph, a scatter of lighter and deeper squares", () => {
+	// Each place's shade as the first glyph with a square there has it (`plain`: none).
+	const places = new Map<string, string>();
+	for (const picture of [
+		...GLYPHS.map((glyph) => ({ glyph: glyph as string, squares: squaresOf(glyph) })),
+		{ glyph: "the swatch", squares: SWATCH },
+	]) {
+		for (const { x, y, second, shade } of picture.squares) {
+			if (second) continue;
+			const place = `${x},${y}`;
+			const seen = places.get(place);
+			if (seen === undefined) places.set(place, shade ?? "plain");
+			else assert.equal(shade ?? "plain", seen, `${picture.glyph} at ${place}`);
+		}
+	}
+	// The glyphs together use the whole grid, so this is every place.
+	assert.equal(places.size, GRID * GRID);
+	const count = (shade: string) => [...places.values()].filter((each) => each === shade).length;
+	// Most squares in the colour itself, a few a shade off either way: laid by hand, not striped.
+	assert.ok(count("plain") > (GRID * GRID) / 2, `${count("plain")} plain`);
+	assert.ok(count("light") >= 8 && count("deep") >= 4, `${count("light")} light, ${count("deep")} deep`);
+});
+
+it("keeps the stylesheet's rules that show the rail's one folder: closed, and open while the row's fold is", () => {
+	// A project without an icon gets both folders (`glyph.tsx`); these three rules leave the one the rail showed before.
+	// Without them both would show, or the wrong one: no browser runs where this must still fail.
+	const sheet = readFileSync(new URL("../glyphs.module.css", import.meta.url), "utf8").replace(
+		/\/\*[\s\S]*?\*\//g,
+		"",
+	);
+	const rules = new Map(
+		[...sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => [
+			selector!.trim().replace(/\s+/g, " "),
+			body!.trim().replace(/\s+/g, " "),
+		]),
+	);
+	assert.equal(rules.get(".folderOpen"), "display: none;");
+	assert.equal(rules.get('button[aria-expanded="true"] .folderOpen'), "display: block;");
+	assert.equal(rules.get('button[aria-expanded="true"] .folderClosed'), "display: none;");
+	// Nothing else in the sheet touches either folder.
+	assert.equal([...rules.keys()].filter((selector) => /folder(Open|Closed)/.test(selector)).length, 3);
 });
 
 it("gives a project's row its glyph, and the folder as the rail draws it without one", () => {
