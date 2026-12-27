@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { it } from "node:test";
 import { contrast, distance, over } from "../color.ts";
+import { COLOR_NAMES, type ColorName, colorOf, isUnused, withColor } from "../colors.ts";
 import { DEFAULT_THEME, THEMES, themeOf, themesOf } from "../themes/catalogue.ts";
 import { mapTheme, PI_NEUTRALS, PREFIX, SIDEBAR } from "../tokens.ts";
 
@@ -198,4 +199,46 @@ it("keeps statuses, a diff's lines and the page's layers apart", () => {
 		apart("text and supporting text", get("text-primary"), get("text-secondary"), 0.08);
 	}
 	assert.deepEqual(failures, []);
+});
+
+it("reads and changes each of a theme's 38 colours by its name", () => {
+	const theme = themeOf("waffle-cat");
+	assert.equal(new Set(COLOR_NAMES).size, 38);
+	for (const name of COLOR_NAMES) {
+		const changed = withColor(theme, name, "#123456");
+		assert.equal(colorOf(changed, name), "#123456", name);
+		assert.deepEqual(withColor(changed, name, colorOf(theme, name)), theme, name);
+	}
+});
+
+it("names as unused exactly the colours that change nothing on the page", () => {
+	for (const id of ["waffle-cat", "glacier-mint"]) {
+		const theme = themeOf(id);
+		const drawn = JSON.stringify(mapTheme(theme, true).tokens);
+		for (const name of COLOR_NAMES)
+			assert.equal(
+				JSON.stringify(mapTheme(withColor(theme, name, "#8040c0"), true).tokens) === drawn,
+				isUnused(name, theme),
+				`${id} ${name}`,
+			);
+	}
+});
+
+it("says where each colour is drawn, and why in another than the theme's", () => {
+	const usesOf = (id: string, source: ColorName) =>
+		mapTheme(themeOf(id), true)
+			.uses.filter((use) => use.source === source)
+			.map(({ token, color, why }) => [token, color, why?.kind === "contrast" ? why.on.name : why?.kind]);
+	assert.deepEqual(usesOf("waffle-cat", "accent"), [["text-link", "#e79a4b", "pagePressed"]]);
+	assert.deepEqual(usesOf("waffle-cat", "background")[0], ["background-canvas", "#292025", undefined]);
+	assert.deepEqual(usesOf("waffle-cat", "sidebar"), [["sidebar", "#1f181c", undefined]]);
+	// A light theme's hairlines are too faint as they come: that is said too.
+	assert.deepEqual(usesOf("glacier-mint", "strokeSubtle"), [["border-secondary", "#ccd6d3", "sidebar"]]);
+	for (const theme of THEMES)
+		for (const { token, source, color, why } of mapTheme(theme, true).uses) {
+			assert.equal(color !== colorOf(theme, source), why !== undefined, `${theme.id} ${token}`);
+			if (why?.kind !== "contrast") continue;
+			assert.equal(contrast(colorOf(theme, source), why.on.color), why.has, `${theme.id} ${token}`);
+			assert.ok(why.has < why.needs, `${theme.id} ${token}`);
+		}
 });

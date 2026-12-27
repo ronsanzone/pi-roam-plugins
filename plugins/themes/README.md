@@ -22,6 +22,29 @@ saved with your account and follow you to every device.
 
 Each command takes a key of your own under Keyboard shortcuts.
 
+## Theme studio
+
+A theme draft is a theme in the making, with a light and a dark side. In a session, press **+**, then **New…** and
+**Theme draft**, and choose the theme it starts from; or ask your agent for one. Open it beside a chat.
+
+- **The two frames** show your own page twice: in the draft, and in what you pick under **Compare with**: the draft's
+  other side, any other draft of the session or of the places above it, or a theme here. They scroll together, and follow
+  the chat beside them. **Samples** shows what a chat seldom does: buttons, statuses, pressed rows, a diff, charts.
+- **Compare in the whole window** draws both at their true size, for judging small text. Escape goes back.
+- **The colors** are on the left, a split square where Pi draws another color than the draft's somewhere. Pick one to
+  change it. **What Pi draws** names each place, the color used there, and why it differs.
+- **Changes** lists the last 20, yours and the agents'. **Undo** puts both sides back as they were before one; that can
+  be undone too.
+- **Comments** go on the color picked or on the whole draft. **Ask the agent** puts the open ones into the session's chat
+  as your message; the agent changes the draft and answers each, and your frames follow.
+
+The frames hold a still copy of the page. **Copy the page again** takes a new one, also after you change the look. The
+copy stays in that browser window's memory: it isn't saved, sent or shown to anyone else who opens the draft. Terminals
+and widgets are blank in it. On a phone, or with no chat beside the studio, the frames show the samples.
+
+A draft doesn't change your own theme, and isn't in the list of themes. Editors of its place change it, Participants
+comment, Viewers look.
+
 ## Looks
 
 A look changes how Pi is shaped and leaves its colors to the theme, so any theme goes with any look.
@@ -90,7 +113,8 @@ terminals use the theme's own background, the sidebar and menus Rex's sidebar an
 tinted fills are derived. A head script puts the last look on the page before its first paint.
 
 Text reaches 4.5:1 on every background Pi draws it on (also hovered rows and a diff's lines), and what a control is told by
-3:1. A color that misses is made lighter or darker by the least that does; [docs/contrast.md](docs/contrast.md) lists each.
+3:1. A color that misses is made lighter or darker by the least that does; the theme studio shows each, and
+`scripts/contrast-report.ts` writes them all to a file. Hairlines are held to 1.25:1.
 The two Silver Point themes are all greys, so their status colors get a muted hue to tell a failure from a success.
 
 The sidebar's own background is the one thing not done by tokens: Pi has a single token for both, so one CSS rule finds the

@@ -1,13 +1,16 @@
 {
 	"name": "@ronsanzone/pi-roam-plugin-themes",
-	"version": "0.3.0",
-	"description": "Themes and looks for Pi: a color theme for light and one for dark, tried on live and readable everywhere, and a look that reshapes Pi whatever the theme.",
+	"version": "0.4.0",
+	"description": "Themes and looks for Pi: a color theme for light and one for dark, tried on live and readable everywhere, a look that reshapes Pi whatever the theme, and a studio to make new themes in.",
 	"keywords": [
 		"pi-roam-plugin"
 	],
 	"type": "module",
 	"license": "MIT",
 	"homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/themes/",
+	"exports": {
+		"./contract": "./contract.ts"
+	},
 	"engines": {
 		"node": ">=26.15.1"
 	},

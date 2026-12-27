@@ -1,11 +1,15 @@
 // The themes on the page: what draws the person's theme and look, their settings' section, and the three commands.
 
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { command, pageHold } from "@earendil-works/pi-roam/v1/web";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { command, pageHold, Recommended, thingPage } from "@earendil-works/pi-roam/v1/web";
+import { thingMention } from "@earendil-works/pi-roam/v1/web/mentions";
 import { preferenceSection } from "@earendil-works/pi-roam/v1/web/preferences";
+import { DraftKind, StudioView } from "./contract.ts";
 import { ThemesIcon } from "./icon.tsx";
 import { ThemeHold } from "./look.tsx";
 import { messages } from "./messages.ts";
+import { DraftMake, STUDIO_READ, Studio } from "./studio.tsx";
 import { ChangeTheme, SwitchAppearance, SwitcherHold, SwitchLook } from "./theme-switcher.tsx";
 import { ThemesSection } from "./themes-section.tsx";
 
@@ -22,4 +26,14 @@ export default defineFacet((_host, self) => {
 		icon: ThemesIcon,
 		component: ThemesSection,
 	});
+	thingPage(self, DraftKind, {
+		title: messages.message("draftKind"),
+		icon: ThemesIcon,
+		make: { component: DraftMake },
+		views: [
+			{ id: StudioView, title: messages.message("studio"), area: "main", component: Studio, read: STUDIO_READ },
+		],
+	});
+	thingMention(self, DraftKind, { title: messages.message("draftKind"), icon: ThemesIcon });
+	self.contribute(Recommended, [{ place: SessionWorkspace, kinds: [DraftKind] }]);
 });
