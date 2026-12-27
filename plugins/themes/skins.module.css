@@ -179,6 +179,11 @@
 	grid-template-columns: 0 auto minmax(0, 1fr);
 }
 
+/* Anyone else's stands at the start, where that first column would leave it no width. */
+:root[data-ronsanzone-themes-skin="threads"] article[data-transcript-user][data-align="start"] {
+	grid-template-columns: fit-content(100%) auto minmax(0, 1fr);
+}
+
 :root[data-ronsanzone-themes-skin="threads"] article[data-transcript-user] > div:first-child {
 	max-inline-size: none;
 	border-radius: 0.5rem;

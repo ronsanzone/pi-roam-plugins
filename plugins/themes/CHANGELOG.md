@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1]
+
+### Fixed
+
+- In the look Threads, messages from other people and from agents are readable again. They were squeezed to one letter a
+  line.
+
 ## [0.5.0]
 
 ### Added
