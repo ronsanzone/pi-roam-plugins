@@ -5,6 +5,7 @@
 ### Changed
 
 - The icon takes the colors of your theme, light and dark.
+- Small text uses Pi's own text size. Most of it is half a pixel larger.
 - The README is shorter.
 - Needs Pi Roam 1.12 or newer.
 
