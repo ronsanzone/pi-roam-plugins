@@ -20,10 +20,24 @@ import {
 	str,
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
-import { Batch, CoordinatorId, type Goal, GoalArgs, Offer, Outgoing, Plan, Worker } from "./contract.ts";
+import { Batch, CoordinatorId, type Goal, GoalArgs, KeptModel, Offer, Outgoing, Plan, Worker } from "./contract.ts";
 import { BoardV1 } from "./contract-v1.ts";
+import { PlanV2 } from "./contract-v2.ts";
 import { projectsPlugin } from "./plugin.ts";
-import { batched, moved, planOf, withNews } from "./rules.ts";
+import {
+	batched,
+	moved,
+	planOf,
+	secondOf,
+	takenOver,
+	unanswered,
+	withAway,
+	withBack,
+	withMessage,
+	withNews,
+	withRest,
+	withSeenAtWork,
+} from "./rules.ts";
 
 const Row = obj({ thing: CoordinatorId, workspace: WorkspaceId, board: Plan });
 const Of = obj({ thing: CoordinatorId });
@@ -43,14 +57,39 @@ export const Coordinators = projectsPlugin.local("coordinators", {
 		read: method(Of, nullable(Row)),
 		put: method(Row),
 		clear: method(Of),
-		setCoordinator: method(obj({ thing: CoordinatorId, session: SessionId })),
+		/** Writes down the coordinator's first session, and the model it was made with. */
+		setCoordinator: method(obj({ thing: CoordinatorId, session: SessionId, model: nullable(KeptModel) })),
+		/** Marks that a new coordinator session is being made in place of a deleted one. */
+		remaking: method(obj({ thing: CoordinatorId, now: int() })),
+		/** Writes down the coordinator session made in place of a deleted one. */
+		takenOver: method(obj({ thing: CoordinatorId, session: SessionId, now: int() })),
+		/** Gives a goal back to the coordinator whose question can no longer be answered: to be asked again. */
+		unanswered: method(obj({ thing: CoordinatorId, id: str(), now: int(), why: oneOf("unanswered", "withdrawn") })),
 		setLimit: method(obj({ thing: CoordinatorId, limit: int() })),
 		addWorker: method(obj({ thing: CoordinatorId, worker: Worker })),
 		/** Queues a message for a worker; one with that id queued or sent by the same call is not queued twice. */
 		queue: method(obj({ thing: CoordinatorId, session: SessionId, message: Outgoing, now: int() })),
+		/** Marks a worker as at work that was seen at work on a run nobody here handed it. */
+		atWork: method(obj({ thing: CoordinatorId, session: SessionId, now: int() })),
+		/** Ends the work of a worker that was only seen at work, where the facts given say its session rests. */
+		atRest: method(obj({ thing: CoordinatorId, session: SessionId, facts: FactsSchema })),
 		stopping: method(obj({ thing: CoordinatorId, session: SessionId, on: bool() })),
 		sent: method(obj({ thing: CoordinatorId, session: SessionId, id: str() })),
-		takeNews: method(obj({ thing: CoordinatorId, session: SessionId, facts: FactsSchema, said: str(), now: int() })),
+		/** Takes in what a worker came to: the answers its session has, oldest first, and why its run failed or stopped. */
+		takeNews: method(
+			obj({
+				thing: CoordinatorId,
+				session: SessionId,
+				facts: FactsSchema,
+				answers: arr(obj({ at: int(), said: str(), person: bool() })),
+				reason: str(),
+				now: int(),
+			}),
+		),
+		/** Lets a worker go whose session was archived or deleted. */
+		away: method(obj({ thing: CoordinatorId, session: SessionId, away: oneOf("archived", "deleted"), now: int() })),
+		/** Takes a worker back whose session a person restored. */
+		back: method(obj({ thing: CoordinatorId, session: SessionId, now: int() })),
 		/** Puts the news into one batch, unless one is still being sent; answers the batch to send. */
 		batch: method(
 			obj({
@@ -79,8 +118,12 @@ export const RowsV1 = projectsPlugin.table("coordinators", {
 	columns: { thing: CoordinatorId, workspace: WorkspaceId, board: json(BoardV1, { version: 1 }) },
 	key: ["thing"],
 });
-const Rows = evolveTable(RowsV1, (t) =>
-	t.json("board", json(Plan, { version: 2, migrate: (old) => planOf(old as BoardV1) })),
+/** The rows of 0.2.0 to 0.3.1. */
+export const RowsV2 = evolveTable(RowsV1, (t) =>
+	t.json("board", json(PlanV2, { version: 2, migrate: (old) => secondOf(old as BoardV1) })),
+);
+const Rows = evolveTable(RowsV2, (t) =>
+	t.json("board", json(Plan, { version: 3, migrate: (old) => planOf(old as BoardV1 | PlanV2) })),
 );
 
 export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
@@ -124,8 +167,20 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					tx.delete(rows, { thing });
 					return null;
 				}, ctx),
-			setCoordinator: ({ thing, session }, ctx) =>
-				change(thing, (board) => [{ ...board, coordinator: session }, null], null, ctx),
+			setCoordinator: ({ thing, session, model }, ctx) =>
+				change(thing, (board) => [{ ...board, coordinator: session, model }, null], null, ctx),
+			remaking: ({ thing, now }, ctx) =>
+				change(
+					thing,
+					// One marked before keeps its time: the session that take-over may have made is told by it.
+					(board) => [board.takeover === "making" ? board : { ...board, takeover: "making", markedAt: now }, null],
+					null,
+					ctx,
+				),
+			takenOver: ({ thing, session, now }, ctx) =>
+				change(thing, (board) => [takenOver(board, session, now), null], null, ctx),
+			unanswered: ({ thing, id, now, why }, ctx) =>
+				change(thing, (board) => [unanswered(board, id, now, why), null], null, ctx),
 			setLimit: ({ thing, limit }, ctx) => change(thing, (board) => [{ ...board, limit }, null], null, ctx),
 			addWorker: ({ thing, worker: added }, ctx) =>
 				change(
@@ -135,24 +190,11 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					ctx,
 				),
 			queue: ({ thing, session, message, now }, ctx) =>
-				change(
-					thing,
-					(board) => [
-						worker(moved(board, goalOf(board, session), now), session, (each) =>
-							each.outgoing.some(({ id }) => id === message.id)
-								? each
-								: {
-										...each,
-										awaiting: true,
-										startedAt: each.awaiting ? each.startedAt : now,
-										outgoing: [...each.outgoing, message],
-									},
-						),
-						null,
-					],
-					null,
-					ctx,
-				),
+				change(thing, (board) => [withMessage(board, session, message, now), null], null, ctx),
+			atWork: ({ thing, session, now }, ctx) =>
+				change(thing, (board) => [withSeenAtWork(board, session, now), null], null, ctx),
+			atRest: ({ thing, session, facts }, ctx) =>
+				change(thing, (board) => [withRest(board, session, facts), null], null, ctx),
 			stopping: ({ thing, session, on }, ctx) =>
 				change(thing, (board) => [worker(board, session, (each) => ({ ...each, stopping: on })), null], null, ctx),
 			sent: ({ thing, session, id }, ctx) =>
@@ -168,8 +210,12 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					null,
 					ctx,
 				),
-			takeNews: ({ thing, session, facts, said, now }, ctx) =>
-				change(thing, (board) => [withNews(board, session, facts, said, now), null], null, ctx),
+			takeNews: ({ thing, session, facts, answers, reason, now }, ctx) =>
+				change(thing, (board) => [withNews(board, session, facts, answers, now, reason), null], null, ctx),
+			away: ({ thing, session, away, now }, ctx) =>
+				change(thing, (board) => [withAway(board, session, away, now), null], null, ctx),
+			back: ({ thing, session, now }, ctx) =>
+				change(thing, (board) => [withBack(board, session, now), null], null, ctx),
 			batch: ({ thing, id, now, pace }, ctx) =>
 				change<Batch | null>(
 					thing,
@@ -226,9 +272,6 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 		};
 	});
 }
-
-const goalOf = (board: Plan, session: SessionId) =>
-	board.workers.find((each) => each.session === session)?.goal ?? null;
 
 /** `board` with goal `args.id` made, or the fields given changed. */
 function withGoal(board: Plan, { id, ...given }: Static<typeof GoalArgs>, now: number): Plan {

@@ -19,6 +19,9 @@
 .mark[data-state="failed"] {
 	color: var(--semantic-color-icon-negative);
 }
+.mark[data-state="asking"] {
+	color: var(--semantic-color-text-warning);
+}
 .mark[data-state="done"] {
 	color: var(--semantic-color-icon-positive);
 }
@@ -93,8 +96,8 @@
 	.row:focus-within .full {
 		display: inline-flex;
 	}
-	.row:hover .when,
-	.row:focus-within .when {
+	.row:has(.full):hover .when,
+	.row:has(.full):focus-within .when {
 		visibility: hidden;
 	}
 }
@@ -221,6 +224,13 @@
 .goalSub {
 	grid-column: 1 / -1;
 	color: var(--semantic-color-text-secondary);
+}
+/* The goal of a worker that asks, under its row and in line with its words. */
+.askGoal {
+	margin: 0;
+	padding-inline: var(--semantic-dimension-space-padding-medium);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
 }
 .goal[aria-expanded="false"] .goalSub {
 	display: -webkit-box;
@@ -533,6 +543,7 @@ button.aimText:hover {
 	.line,
 	.offerWhy,
 	.goalSub,
+	.askGoal,
 	.when,
 	.head,
 	.label,

@@ -36,6 +36,8 @@ export function WorkerPaneView({ session: lead, route }: SidePartProps<SessionId
 	const quote = useCallback((quoted: Quote) => composer.current?.quote(quoted), []);
 	const pickModel = useCallback(() => composer.current?.pickModel(), []);
 	const state = worker && stateOf(worker);
+	// A tab left open on a worker a person archived or deleted since: it says so, and offers nothing that leads nowhere.
+	const away = state === "archived" || state === "deleted";
 	return (
 		<div className={styles.peek} data-projects-worker={session}>
 			<header className={styles.peekHead}>
@@ -43,22 +45,26 @@ export function WorkerPaneView({ session: lead, route }: SidePartProps<SessionId
 					<>
 						<WorkerMark state={state} />
 						<span>{t(state === "idle" ? "finishedWord" : `${state}Word`)}</span>
-						<TimeAgo
-							at={(state === "working" ? worker.startedAt : (worker.last?.at ?? 0)) as EpochMs}
-							className={styles.dotted}
-						/>
+						{!away && (
+							<TimeAgo
+								at={(state === "working" ? worker.startedAt : (worker.last?.at ?? 0)) as EpochMs}
+								className={styles.dotted}
+							/>
+						)}
 					</>
 				)}
 				{goal && <span className={styles.peekGoal}>{goal.title}</span>}
-				<IconButton
-					aria-label={t("openFull")}
-					className={styles.peekOpen}
-					density="compact"
-					hierarchy="tertiary"
-					onClick={() => links.open({ kind: "workspace", workspace: workspaceOf(session) })}
-				>
-					<OpenInFullIcon />
-				</IconButton>
+				{!away && (
+					<IconButton
+						aria-label={t("openFull")}
+						className={styles.peekOpen}
+						density="compact"
+						hierarchy="tertiary"
+						onClick={() => links.open({ kind: "workspace", workspace: workspaceOf(session) })}
+					>
+						<OpenInFullIcon />
+					</IconButton>
+				)}
 			</header>
 			<AttachDrop to={composer}>
 				<div className={styles.peekChat}>

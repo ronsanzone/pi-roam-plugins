@@ -9,6 +9,7 @@ import { overviewOf } from "./groups.ts";
 import { messages } from "./messages.ts";
 import { OpenedOnce, OverviewPane } from "./parts.ts";
 import styles from "./projects.module.css";
+import { useAsks } from "./use-asks.ts";
 import { usePlan } from "./use-plan.ts";
 
 export function StatusButton({ where }: ComposerButtonProps) {
@@ -20,6 +21,7 @@ export function StatusLine({ session }: { readonly session: SessionId }) {
 	const side = useSessionSide();
 	const narrow = useNarrowViewport();
 	const plan = usePlan(session)?.plan;
+	const asks = useAsks(plan);
 	const [opened, setOpened] = usePageSlot(OpenedOnce, session);
 	const here = plan !== undefined;
 	// Beside the chat by itself the first time, on a screen with room for both; the person's from then on.
@@ -29,7 +31,7 @@ export function StatusLine({ session }: { readonly session: SessionId }) {
 		side.open(OverviewPane, undefined, { focus: false });
 	}, [here, opened, narrow, side, setOpened]);
 	if (plan === undefined || (plan.goals.length === 0 && plan.workers.length === 0)) return null;
-	const { needsYou, failed, working, progress, needs } = overviewOf(plan);
+	const { needsYou, failed, working, progress, needs } = overviewOf(plan, asks);
 	const facts = [
 		needsYou > 0 && { key: "warning", text: t("statusNeedsYou", String(needsYou)) },
 		failed > 0 && { key: "negative", text: t("statusFailed", String(failed)) },

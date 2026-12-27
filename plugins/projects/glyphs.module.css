@@ -1,0 +1,191 @@
+/* A project's own icon in the sidebar and its picker. A glyph is laid from small squares as the Bots figure and this
+ * catalog's icons are: one colour of the theme, a few squares a shade lighter or deeper. Elanor's tokens only. */
+
+/* A glyph in the rail's icon box, as large as the folder it stands for. Its picture has a square of margin around it,
+ * so in the box of 20 px a square is 2 px and the glyph is as wide as the folder is drawn. */
+.glyph {
+	display: block;
+	flex: none;
+	inline-size: var(--semantic-dimension-size-icon);
+	block-size: var(--semantic-dimension-size-icon);
+	--tone: var(--semantic-color-icon-secondary);
+}
+
+/* The colours, each the theme's own, so they change with it. A part of the text's colour is mixed in, which deepens a
+ * colour on a light page and lightens it on a dark one: a glyph this small must hold against the sidebar, and against
+ * the fill of the shown project's row, which stands closer to it (3 to 1 on both, in Pi's own colours and in every
+ * theme of this catalog). Two need a share of their own by the page's scheme (`light-dark`, which follows Pi's Theme):
+ * the accent is a fill's colour, too deep for a dark page, and the coral is the logo's, too light for a light one. */
+.glyph[data-color="accent"] {
+	--tone: light-dark(
+		color-mix(in oklab, var(--semantic-color-background-fill-primary) 75%, var(--semantic-color-text-primary)),
+		color-mix(in oklab, var(--semantic-color-background-fill-primary) 70%, var(--semantic-color-text-primary))
+	);
+}
+
+/* On a light page deepened with black, not with the text's colour: a theme's text can be too soft to deepen it enough,
+ * and then no share that holds there would leave it coral in Pi's own light. */
+.glyph[data-color="coral"] {
+	--tone: light-dark(
+		color-mix(in oklab, var(--semantic-color-logo-symbol-2) 74%, black),
+		color-mix(in oklab, var(--semantic-color-logo-symbol-2) 65%, var(--semantic-color-text-primary))
+	);
+}
+
+.glyph[data-color="green"] {
+	--tone: color-mix(in oklab, var(--semantic-color-text-positive) 85%, var(--semantic-color-text-primary));
+}
+
+.glyph[data-color="amber"] {
+	--tone: color-mix(in oklab, var(--semantic-color-text-warning) 85%, var(--semantic-color-text-primary));
+}
+
+.glyph[data-color="violet"] {
+	--tone: color-mix(in oklab, var(--semantic-color-text-message-sender-4) 85%, var(--semantic-color-text-primary));
+}
+
+.glyph[data-color="grey"] {
+	--tone: var(--semantic-color-icon-secondary);
+}
+
+.glyph rect {
+	fill: var(--tone);
+}
+
+/* The two shades of the scatter, mixed as the Bots figure's are (`plugins/bots/bots.module.css`): copied on purpose, to
+ * be shared under `shared/` when Bots is next touched. */
+.glyph rect[data-shade="light"] {
+	fill: color-mix(in oklab, var(--tone) 84%, white);
+}
+
+.glyph rect[data-shade="deep"] {
+	fill: color-mix(in oklab, var(--tone) 92%, black);
+}
+
+/* The second ink: the same colour, half way to the page. */
+.glyph rect[data-ink="second"] {
+	fill: color-mix(in oklab, var(--tone) 50%, var(--semantic-color-background-canvas));
+}
+
+/* The hairline between two squares is half a pixel: one whole pixel of a sharp screen. A screen with fewer pixels has
+ * none to give it, and would blur every square instead: there the squares touch, and their shades alone tell them
+ * apart. */
+@media (max-resolution: 1.99dppx) {
+	.glyph rect {
+		width: 1px;
+		height: 1px;
+	}
+}
+
+/* A project without an icon of its own keeps the rail's folder, open while its row is. The rail gives a row's icon
+ * the row and nothing of its fold; the fold's button around the icon says whether it is open. */
+.folderOpen {
+	display: none;
+}
+
+button[aria-expanded="true"] .folderOpen {
+	display: block;
+}
+
+button[aria-expanded="true"] .folderClosed {
+	display: none;
+}
+
+/* The picker, in a row's sheet: the two groups, then its buttons. */
+.picker {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+	padding-inline: var(--semantic-dimension-space-padding-small);
+}
+
+.group {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.label {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	font-weight: var(--semantic-font-weight-ui-selected);
+}
+
+/* Elanor's segmented control, wrapped into a grid: the glyphs eight to a line at both widths, the six colours in one
+ * (the picker says how many, as its keys move by the same rows). The class twice, so the grid holds whichever
+ * stylesheet comes first. */
+.choices.choices {
+	display: grid;
+	grid-template-columns: repeat(var(--projects-icon-columns), minmax(0, 1fr));
+	inline-size: auto;
+}
+
+.choice.choice {
+	min-block-size: var(--semantic-dimension-size-medium);
+	padding: 0;
+}
+
+.buttons {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+/* That a choice is on its way to the server, between the two buttons: said only once it takes long enough to wonder,
+ * so a choice kept at once flickers nothing. */
+.status {
+	flex: 1;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: end;
+}
+
+.saving {
+	visibility: hidden;
+	animation: late 0s linear 0.4s forwards;
+}
+
+@keyframes late {
+	to {
+		visibility: visible;
+	}
+}
+
+/* A phone's touch targets, as tall as the host's own in its sheets. */
+@media (width < 48rem) {
+	.choice.choice {
+		min-block-size: var(--semantic-dimension-size-large);
+	}
+
+	.buttons > button {
+		min-block-size: var(--semantic-dimension-size-x-large);
+	}
+}
+
+/* A person's own colours forced on the page (a contrast theme of the system's): the theme's colours are not theirs, and
+ * an SVG keeps what its stylesheet says. Every square takes the colour the system gives the text where the glyph
+ * stands, the second ink the same at half its strength; the six colours then differ by their names alone. A chosen
+ * glyph or colour is told by a fill in Elanor's control, which says nothing there: it gets a line around it, heavier
+ * and outside while it also has the keyboard's focus. */
+@media (forced-colors: active) {
+	.glyph rect,
+	.glyph rect[data-shade],
+	.glyph rect[data-ink] {
+		fill: currentColor;
+	}
+
+	.glyph rect[data-ink="second"] {
+		fill-opacity: 0.5;
+	}
+
+	.choice.choice[data-pressed] {
+		outline: var(--semantic-dimension-border-width-focus-ring) solid Highlight;
+		outline-offset: calc(-1 * var(--semantic-dimension-border-width-focus-ring));
+	}
+
+	.choice.choice[data-pressed]:focus-visible {
+		outline-width: var(--semantic-dimension-border-width-focus-halo);
+		outline-offset: 0;
+	}
+}

@@ -7,10 +7,11 @@ import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type ReactNode, useState } from "react";
 import type { Worker } from "./contract.ts";
-import { type GoalBlock, overviewOf } from "./groups.ts";
+import { type Ask, type Asking, type GoalBlock, overviewOf } from "./groups.ts";
 import { messages } from "./messages.ts";
 import { OfferRow, useOfferActions } from "./offers.tsx";
 import styles from "./projects.module.css";
+import { useAsks } from "./use-asks.ts";
 import { type Planned, usePlan } from "./use-plan.ts";
 import { WorkerRow } from "./worker-row.tsx";
 
@@ -19,18 +20,29 @@ const FEW = 5;
 export function OverviewPaneView({ session }: SidePartProps<undefined>) {
 	const { t } = useMessages(messages);
 	const planned = usePlan(session);
+	const asks = useAsks(planned?.plan);
 	if (planned === undefined) return <p className={styles.quiet}>{t("notHere")}</p>;
-	return <OverviewView planned={planned} />;
+	return <OverviewView asks={asks} planned={planned} />;
 }
 
-export function OverviewView({ planned }: { readonly planned: Planned }) {
+export function OverviewView({
+	planned,
+	asks = [],
+}: {
+	readonly planned: Planned;
+	/** The open questions the plan's workers asked the reader (`useAsks`). */
+	readonly asks?: readonly Ask[];
+}) {
 	const { t } = useMessages(messages);
 	const { plan } = planned;
-	const { needs, progress, done, offers, needsYou, failed, working } = overviewOf(plan);
+	const { needs, progress, done, offers, needsYou, failed, working } = overviewOf(plan, asks);
 	const actions = useOfferActions(planned);
 	const empty = plan.goals.length === 0 && plan.workers.length === 0;
-	const count = (list: { readonly goals: readonly unknown[]; readonly workers: readonly unknown[] }) =>
-		list.goals.length + list.workers.length;
+	const count = (list: {
+		readonly goals: readonly unknown[];
+		readonly workers: readonly unknown[];
+		readonly asking?: readonly unknown[];
+	}) => list.goals.length + list.workers.length + (list.asking?.length ?? 0);
 	return (
 		<div className={styles.overview} data-projects-overview="">
 			{(plan.aim !== "" || empty) && <Aim key={plan.aim} planned={planned} />}
@@ -38,6 +50,9 @@ export function OverviewView({ planned }: { readonly planned: Planned }) {
 				<Section fact={String(needsYou + failed)} head={t("needsYou")} tone="warning">
 					{needs.goals.map((block) => (
 						<Goal block={block} key={block.goal.id} />
+					))}
+					{needs.asking.map((asking) => (
+						<Asks asking={asking} key={asking.worker.session} />
 					))}
 					<Rows workers={needs.workers} />
 				</Section>
@@ -193,6 +208,20 @@ function Goal({ block: { goal, workers } }: { readonly block: GoalBlock }) {
 					more={(hidden) => t("earlier", String(hidden))}
 				/>
 			)}
+		</div>
+	);
+}
+
+/** A worker that waits for the person: its row, its goal, and each of its questions to answer here. */
+function Asks({ asking: { worker, goal, asks } }: { readonly asking: Asking }) {
+	const { t } = useMessages(messages);
+	return (
+		<div data-asking={worker.session}>
+			<WorkerRow asks worker={worker} />
+			{goal !== undefined && <p className={styles.askGoal}>{t("forGoal", goal.title)}</p>}
+			{asks.map(({ request, description }) => (
+				<Question fallback={description} key={request} request={request} />
+			))}
 		</div>
 	);
 }

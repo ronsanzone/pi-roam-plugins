@@ -15,34 +15,32 @@ import {
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
-import { InstructionsKind } from "@earendil-works/pi-roam/v1/prompt";
 import {
-	makeThing,
 	makeWorkspace,
 	ServerRuntime,
+	serveMarks,
 	Things,
 	thingServer,
 	WorkspaceKindOf,
 } from "@earendil-works/pi-roam/v1/server";
 import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
 import { SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { COORDINATOR_RULES, RULES_NAME, workerBrief } from "./brief.ts";
+import { workerBrief } from "./brief.ts";
 import {
 	CoordinatorKind,
 	DEFAULT_LIMIT,
 	EMPTY,
+	IconMark,
 	type Offer,
 	type Pressed,
 	PressedEntry,
 	type StartArgs as StartSchema,
 } from "./contract.ts";
 import { messages } from "./messages.ts";
-import { projectsPlugin } from "./plugin.ts";
-import { boardOf } from "./rules.ts";
+import { awayRefusal, boardOf, secondFrom, working } from "./rules.ts";
+import { BY, giveRules, makeSession } from "./session.ts";
 import { Coordinators, serveStore } from "./store.ts";
-import { BRIEF, deliver, send, serveWatch } from "./watch.ts";
-
-const BY = { kind: "plugin", plugin: projectsPlugin.name, name: "Coordinator" } as const;
+import { answersOf, BRIEF, deliver, factsOf, send, serveWatch } from "./watch.ts";
 
 type Ctx = Scope<PiRoamPrincipal>;
 type StartArgs = Static<typeof StartSchema>;
@@ -50,6 +48,7 @@ type StartArgs = Static<typeof StartSchema>;
 export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 	serveStore(host);
 	serveWatch(host);
+	serveMarks(host, [IconMark]);
 	/** Starts run one after another, so two at once can't both take the last place. */
 	let starting: Promise<unknown> = Promise.resolve();
 	thingServer(host, CoordinatorKind, {
@@ -73,6 +72,9 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 				const found = await coordinating(ctx);
 				const worker = found.board.workers.find((each) => each.session === session);
 				if (worker === undefined) throw invalid("args", `no worker of yours is session ${session}: see list`);
+				// Archived or deleted: nothing reaches its session.
+				const away = awayRefusal(worker);
+				if (away !== undefined) throw invalid("args", away);
 				return { ...found, worker };
 			};
 			/** Sends `text` to the coordinator as the person who pressed, drawn as `pressed`. */
@@ -112,10 +114,19 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 					const aimed = goal === undefined ? undefined : board.goals.find(({ id }) => id === goal);
 					if (goal !== undefined && aimed === undefined)
 						throw invalid("args", `no goal ${goal}: make it with goal first`);
-					if (board.workers.filter((worker) => worker.awaiting).length >= board.limit) {
+					// Counted as the sessions are now: a run a person started in a worker takes a place as any other.
+					const facts = await runtime.value.host.root(
+						(root) =>
+							factsOf(
+								board.workers.map((worker) => worker.session),
+								root,
+							),
+						ctx,
+					);
+					if (working(board, facts).length >= board.limit) {
 						throw invalid(
 							"args",
-							`${board.limit} workers are at work, the limit: start this once news of a finished one comes`,
+							`${board.limit} workers are at work, the limit: save this as its goal's next step (goal with next), and start it when news of a finished worker comes`,
 							{ message: messages.message("limitReached", String(board.limit)) },
 						);
 					}
@@ -145,13 +156,16 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 								call,
 								goal: goal ?? null,
 								awaiting: true,
+								handed: true,
 								note: "",
 								startedAt: Date.now(),
 								last: null,
-								unheard: false,
+								news: [],
+								more: 0,
 								stopping: false,
 								seen: { answered: 0, ended: 0 },
 								outgoing: [message],
+								away: null,
 							},
 						},
 						ctx,
@@ -232,14 +246,17 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 					await store.choose({ thing, ids, state: "dismissed" }, ctx);
 					return null;
 				},
-				report: async ({ session }, ctx) => {
+				report: async ({ session, last = 1 }, ctx) => {
 					await workerOf(session, ctx);
 					return runtime.value.host.root(async (root) => {
-						const { state, answers } = await (await root.get(SessionControl, { session })).answer(
-							{ entries: 20 },
-							root,
-						);
-						return { state, text: answers.at(-1)?.text ?? "" };
+						const { state, answers } = await answersOf(session, root);
+						const asked = answers.slice(-last);
+						// One as it is; several each under its place among them, oldest first.
+						const text =
+							asked.length < 2
+								? (asked[0]?.text ?? "")
+								: asked.map((each, at) => `Answer ${at + 1} of ${asked.length}:\n${each.text}`).join("\n\n");
+						return { state, text };
 					}, ctx);
 				},
 				stop: async ({ session }, ctx) => {
@@ -256,6 +273,11 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 				setLimit: ({ limit }, ctx) => store.setLimit({ thing, limit }, ctx),
 			};
 		},
+		// Holders built against an earlier version ask for a report as then, and those of version 2 read its plan.
+		accepts: {
+			1: { methods: { report: { args: (asked) => asked } } },
+			2: { state: { plan: secondFrom }, methods: { report: { args: (asked) => asked } } },
+		},
 		making: async ({ thing, workspace, input }, ctx) => {
 			const place = await ctx.get(WorkspaceKindOf, { workspace });
 			if ((await until(place.kind, (kind) => kind !== undefined, ctx)) !== Project.name) {
@@ -271,20 +293,9 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 			const store = await ctx.get(Coordinators, {});
 			const row = await store.read({ thing }, ctx);
 			if (row === null || row.board.coordinator !== null) return;
-			const things = await ctx.get(Things, {});
-			const made = await makeWorkspace(
-				things,
-				SessionWorkspace,
-				{ workspace, name: "Coordinator", input: input.model === undefined ? {} : { model: input.model }, by: BY },
-				ctx,
-			);
-			await makeThing(
-				things,
-				InstructionsKind,
-				{ workspace: made.workspace, name: RULES_NAME, input: { text: COORDINATOR_RULES }, by: BY },
-				ctx,
-			);
-			await store.setCoordinator({ thing, session: sessionOf(made.workspace) }, ctx);
+			const session = await makeSession(workspace, input.model, ctx);
+			await giveRules(session, ctx);
+			await store.setCoordinator({ thing, session, model: input.model ?? null }, ctx);
 		},
 		// Its sessions stay: they hold the person's conversations.
 		deleted: async (thing, ctx) => {

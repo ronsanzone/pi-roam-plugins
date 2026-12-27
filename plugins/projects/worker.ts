@@ -11,6 +11,7 @@ import {
 	nullable,
 	obj,
 	oneOf,
+	opt,
 	Question,
 	type RequestId,
 	SessionId,
@@ -30,7 +31,7 @@ import {
 	thingHarness,
 	thingTools,
 } from "@earendil-works/pi-roam/v1/worker/harness";
-import { CoordinatorKind, Goal, GoalToolArgs, News, OfferArgs, StartArgs } from "./contract.ts";
+import { CoordinatorKind, Goal, GoalToolArgs, News, OfferArgs, REPORT_MAX, StartArgs } from "./contract.ts";
 import { stateText } from "./rules.ts";
 
 type Scope = Parameters<Parameters<typeof chord>[0]>[0];
@@ -177,7 +178,8 @@ export default defineFacet((_host, self) => {
 			defineTool({
 				name: "list",
 				description:
-					"Lists your goals and workers whole: each worker's goal, whether it is at work, its note and last news.",
+					"Lists your goals and workers whole: each worker's goal, whether it is at work, its note and last news, and " +
+					"`away` when its session was archived or deleted (nothing reaches it then).",
 				parameters: obj({}),
 				structuredOutputSchema: obj({
 					limit: int(),
@@ -190,6 +192,7 @@ export default defineFacet((_host, self) => {
 							working: bool(),
 							note: str(),
 							last: nullable(News),
+							away: nullable(oneOf("archived", "deleted")),
 						}),
 					),
 				}),
@@ -202,21 +205,25 @@ export default defineFacet((_host, self) => {
 					return answered({
 						limit: plan.limit,
 						goals: plan.goals,
-						workers: plan.workers.map(({ session, name, goal, awaiting, note, last }) => ({
+						workers: plan.workers.map(({ session, name, goal, awaiting, note, last, away }) => ({
 							session,
 							name,
 							goal,
 							working: awaiting,
 							note,
 							last,
+							away,
 						})),
 					});
 				},
 			}),
 			defineTool({
 				name: "report",
-				description: `Reads a worker's newest answer whole, and whether it is at work now (${WORKER}).`,
-				parameters: obj({ session: SessionId }),
+				description:
+					`Reads a worker's newest answer whole, and whether it is at work now (${WORKER}). \`last\`: that many of its ` +
+					`newest answers instead, oldest first, when it gave several since you last heard (up to ${REPORT_MAX}, as far ` +
+					"back as its newest 100 entries reach).",
+				parameters: obj({ session: SessionId, last: opt(int({ min: 1, max: REPORT_MAX })) }),
 				structuredOutputSchema: obj({ state: oneOf("idle", "working"), text: str() }),
 				replay: "safe",
 				execute: async (args, _api, context) =>
