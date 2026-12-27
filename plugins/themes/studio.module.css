@@ -1,0 +1,447 @@
+/*
+ * The theme studio, in Elanor's tokens. The frames stay in view while the colours and comments under them scroll; in a
+ * wide pane the frames stand side by side and the colours beside the comments.
+ */
+
+.studio {
+	container: studio / inline-size;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	overflow-y: auto;
+	/* Over the inset Pi gives a view in a pane, so the lines between the parts reach its edges. */
+	block-size: 0;
+	margin: calc(-1 * var(--semantic-dimension-space-padding-small))
+		calc(-1 * var(--pane-inset, var(--semantic-dimension-space-padding-small)));
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.studio :is(h3, h4, p, figure) {
+	margin: 0;
+}
+
+.studio h3 {
+	font: var(--semantic-typography-ui-label);
+}
+
+.studio h4,
+.studio .group h3 {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding: var(--semantic-dimension-space-padding-medium) var(--semantic-dimension-space-padding-large);
+}
+
+.frames {
+	display: grid;
+	flex: none;
+	gap: var(--semantic-dimension-space-gap-small);
+	max-inline-size: 72rem;
+	padding-inline: var(--semantic-dimension-space-padding-large);
+}
+
+.framed {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+	min-inline-size: 0;
+}
+
+.framed figcaption {
+	overflow: hidden;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bar > button:last-of-type {
+	flex: 1 1 10rem;
+	inline-size: auto;
+	min-inline-size: 0;
+	max-inline-size: 22rem;
+}
+
+/* A page 900 px wide, drawn as small as the box is (`--scale`, `twin-frame.tsx`). */
+.box {
+	--page-height: 420px;
+	position: relative;
+	overflow: hidden;
+	block-size: calc(var(--page-height) * var(--scale, 0.5));
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium);
+}
+
+.page {
+	position: absolute;
+	inset: 0 auto auto 0;
+	block-size: var(--page-height);
+	border: 0;
+	opacity: 0;
+	transform: scale(var(--scale, 0.5));
+	transform-origin: 0 0;
+}
+
+.page[data-ready] {
+	opacity: 1;
+}
+
+.noFrame {
+	display: grid;
+	place-items: center;
+	min-block-size: var(--semantic-dimension-size-min-height-file-card-media);
+	border: var(--semantic-dimension-border-width-default) dashed var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium);
+	color: var(--semantic-color-text-secondary);
+}
+
+.shown {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding: var(--semantic-dimension-space-padding-medium) var(--semantic-dimension-space-padding-large);
+	border-block-end: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+/* The colours beside the one picked, each scrolling by itself; a low pane scrolls whole. */
+.workbench {
+	display: grid;
+	flex: 1 0 20rem;
+	grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+	grid-template-rows: minmax(0, 1fr);
+	block-size: 0;
+}
+
+.workbench > * {
+	overflow-y: auto;
+	padding: var(--semantic-dimension-space-padding-large);
+}
+
+.side {
+	display: flex;
+	flex-direction: column;
+	grid-column: -2 / -1;
+	gap: var(--semantic-dimension-space-gap-medium);
+	border-inline-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+
+.side > * {
+	max-inline-size: 30rem;
+}
+
+.empty {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+/* The colours. */
+
+.colors {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.group {
+	display: flex;
+	flex-direction: column;
+}
+
+.color {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: var(--semantic-dimension-size-small);
+	margin-inline: calc(-1 * var(--semantic-dimension-space-padding-x-small));
+	padding-inline: var(--semantic-dimension-space-padding-x-small);
+	border-radius: var(--semantic-dimension-radius-small);
+}
+
+.color:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.color:has(input:checked) {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+
+.color:has(input:focus-visible) {
+	outline: var(--semantic-dimension-border-width-focus-ring) solid var(--semantic-color-focus-ring);
+}
+
+.color input {
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	opacity: 0;
+}
+
+.colorName {
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.swatch {
+	flex: none;
+	inline-size: var(--semantic-dimension-size-x-small);
+	block-size: var(--semantic-dimension-size-x-small);
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-edge);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: linear-gradient(135deg, var(--color) 50%, var(--drawn) 50%);
+}
+
+.count {
+	flex: none;
+	font: var(--semantic-typography-ui-tertiary);
+	min-inline-size: var(--semantic-dimension-size-x-small);
+	border-radius: var(--semantic-dimension-radius-full);
+	background: var(--semantic-color-background-fill-secondary-information);
+	color: var(--semantic-color-text-on-secondary-fill-information);
+	text-align: center;
+}
+
+.hidden {
+	position: absolute;
+	overflow: hidden;
+	inline-size: 1px;
+	block-size: 1px;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.detail {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.picker {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.picker input[type="color"] {
+	inline-size: var(--semantic-dimension-size-x-large);
+	block-size: var(--semantic-dimension-size-medium);
+	padding: 0;
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-primary);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+}
+
+.picker input[type="color"]:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-ring) solid var(--semantic-color-focus-ring);
+	outline-offset: var(--semantic-dimension-border-width-focus-ring);
+}
+
+.hex {
+	max-inline-size: 8rem;
+	font-family: var(--semantic-font-family-code);
+}
+
+.wrong {
+	color: var(--semantic-color-text-negative);
+}
+
+.uses {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.uses li {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	column-gap: var(--semantic-dimension-space-gap-small);
+	align-items: center;
+}
+
+.uses small {
+	grid-column: 2 / -1;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.uses code,
+.said {
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+.note {
+	color: var(--semantic-color-text-secondary);
+}
+
+/* The comments. */
+
+.comments {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.compose {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.composeEnd {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.comment {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	padding-block: var(--semantic-dimension-space-padding-medium);
+	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+
+.comment[data-resolved] .said {
+	color: var(--semantic-color-text-secondary);
+}
+
+.comment header {
+	color: var(--semantic-color-text-secondary);
+}
+
+.by {
+	display: flex;
+	gap: var(--semantic-dimension-space-gap-small);
+	align-items: baseline;
+}
+
+.by strong {
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.by time {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.said {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.compose .composeEnd > :first-child {
+	margin-inline-end: auto;
+}
+
+.answer {
+	display: flex;
+	flex-direction: column;
+	padding-inline-start: var(--semantic-dimension-space-padding-large);
+	border-inline-start: var(--semantic-dimension-border-width-medium) solid var(--semantic-color-border-secondary);
+}
+
+@container studio (inline-size >= 44rem) {
+	.frames {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.box {
+		--page-height: 600px;
+	}
+
+	.workbench {
+		grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+	}
+}
+
+/* A phone: one column, the colour picked over the list it is picked from. */
+@container studio (inline-size < 24rem) {
+	.workbench {
+		display: flex;
+		flex: none;
+		flex-direction: column-reverse;
+		block-size: auto;
+	}
+
+	.side {
+		border-inline-start: 0;
+	}
+}
+
+/* The samples, inside a frame. */
+
+.samples {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding: var(--semantic-dimension-space-padding-x-large);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.samples :is(p, pre) {
+	margin: 0;
+}
+
+.sampleRow {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.sampleGrid p {
+	display: flex;
+	gap: var(--semantic-dimension-space-gap-medium);
+	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-medium);
+}
+
+.sampleGrid small {
+	margin-inline-start: auto;
+	color: var(--semantic-color-text-secondary);
+}
+
+.sampleStatus {
+	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-medium);
+	border: var(--semantic-dimension-border-width-default) solid;
+	border-radius: var(--semantic-dimension-radius-small);
+}
+
+.sampleCode {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding: var(--semantic-dimension-space-padding-medium);
+	border-radius: var(--semantic-dimension-radius-small);
+	font: var(--semantic-typography-code-secondary);
+}
+
+.sampleBars {
+	display: flex;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.sampleBars span {
+	flex: 1;
+	block-size: var(--semantic-dimension-size-small);
+}

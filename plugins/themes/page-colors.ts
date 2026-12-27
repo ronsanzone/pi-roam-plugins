@@ -21,13 +21,17 @@ export function tokensOf(id: string, tint: boolean): Tokens {
 	return tokens;
 }
 
-/** Draws the page in `theme`. */
-export function paint(theme: ThemeData, tint: boolean): void {
-	const root = document.documentElement;
-	const tokens = tokensOf(theme.id, tint);
+/** Puts `tokens` on `root`, the `<html>` of the page or of a frame, in the place of a theme's before. */
+export function dress(root: HTMLElement, tokens: Tokens, tint: boolean): void {
 	for (const name of ours(root)) if (!(name in tokens)) root.style.removeProperty(name);
 	for (const [name, color] of Object.entries(tokens)) root.style.setProperty(name, color);
 	root.toggleAttribute(TINTED, tint);
+}
+
+/** Draws the page in `theme`. */
+export function paint(theme: ThemeData, tint: boolean): void {
+	const tokens = tokensOf(theme.id, tint);
+	dress(document.documentElement, tokens, tint);
 	if (tint) paintBar(tokens[CANVAS]!);
 	else document.head.querySelector(`meta[${BAR_COLOR}]`)?.remove();
 	announce(theme.appearance);
