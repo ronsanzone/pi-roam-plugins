@@ -3,8 +3,10 @@
 // nothing is there twice; a dot on the sidebar's button says when something in it waits.
 import { IconButton, Popover as Panel } from "@earendil-works/elanor-react";
 import {
+	AddIcon,
 	ChoiceRow,
 	DockToRightIcon,
+	ErrorLine,
 	GroupIcon,
 	InfoIcon,
 	MoreHorizIcon,
@@ -44,23 +46,64 @@ function slot() {
 			),
 	};
 }
+const STRIP = "data-duo-strip";
+
+/** Pi's own buttons for the sidebar: closed ☰ in the title bar, open the one at its foot. */
+const SIDEBAR = ["[data-coding-rail-open]", "[data-coding-rail-collapse]"] as const;
+
+/** Pi's button that invites people to a session of one's own: there for who may share, while nobody else is in it. */
+const SHARE = "[data-coding-here-share]";
+
+/** A hook that is true in the first of those using it: a session can show a subagent beside itself, and one has the bar. */
+function firstOf(): () => boolean {
+	const all = new Set<object>();
+	const heard = new Set<() => void>();
+	const tell = () => {
+		for (const call of heard) call();
+	};
+	const follow = (call: () => void) => {
+		heard.add(call);
+		return () => {
+			heard.delete(call);
+		};
+	};
+	return function useFirst() {
+		const [self] = useState(() => ({}));
+		useEffect(() => {
+			all.add(self);
+			tell();
+			return () => {
+				all.delete(self);
+				tell();
+			};
+		}, [self]);
+		return useSyncExternalStore(follow, () => all.values().next().value === self);
+	};
+}
+const useFirst = firstOf();
+const useFirstFooter = firstOf();
+
 const chatGroup = slot();
 const facts = slot();
 
 export function StripBar() {
 	const { t } = useMessages(messages);
-	const { shown, waiting } = useStrip();
+	const { shown, waiting, sidebar } = useStrip();
+	useEffect(() => {
+		const root = document.documentElement;
+		root.toggleAttribute("data-duo-buttons", shown);
+		return () => root.removeAttribute("data-duo-buttons");
+	}, [shown]);
 	if (!shown) return null;
 	return createPortal(
 		<nav aria-label={t("strip")} data-duo-bar="">
 			<div data-duo-group="">
-				<IconButton
-					aria-label={waiting ? t("sidebarWaiting") : t("sidebar")}
-					onClick={() => press("[data-coding-rail-open]", "[data-coding-rail-collapse]")}
-				>
-					<DockToRightIcon />
-					{waiting ? <span aria-hidden="true" data-duo-badge="" /> : null}
-				</IconButton>
+				{sidebar ? (
+					<IconButton aria-label={waiting ? t("sidebarWaiting") : t("sidebar")} onClick={() => press(...SIDEBAR)}>
+						<DockToRightIcon />
+						{waiting ? <span aria-hidden="true" data-duo-badge="" /> : null}
+					</IconButton>
+				) : null}
 			</div>
 			<div data-duo-group="" ref={chatGroup.fill} />
 		</nav>,
@@ -74,56 +117,77 @@ export function ChatButtons() {
 	const group = chatGroup.use();
 	const tabs = useSessionTabs();
 	const iconOf = useKindIcon();
-	if (group === null || tabs === undefined) return null;
+	const mine = useFirst();
+	if (group === null || tabs === undefined || !mine) return null;
 	const things = tabs.things.kind === "ready" ? tabs.things.rows : [];
+	const beside = tabs.entries.length + things.length > 0 || tabs.make !== undefined;
 	const info = tabs.entries.find((entry) => /session-info$/.test(entry.part));
 	return (
 		<>
 			{createPortal(
 				<>
-					<Side icon={<DockToRightIcon data-duo-mirrored="" />} label={t("openBeside")}>
-						{(close) => (
-							<RowList>
-								{tabs.entries
-									.filter((entry) => entry !== info)
-									.map(({ part, title, icon }) => (
-										<ChoiceRow
-											Icon={icon}
-											key={part}
-											name={title}
-											onChoose={() => {
-												close();
-												tabs.open({ kind: "part", part });
-											}}
-										/>
-									))}
-								{things.map(({ thing, name, kind }) => (
-									<ChoiceRow
-										Icon={iconOf(kind)}
-										key={thing}
-										name={name}
-										onChoose={() => {
-											close();
-											tabs.open({ kind: "thing", thing });
-										}}
-									/>
-								))}
-							</RowList>
-						)}
-					</Side>
+					{beside ? (
+						<Side icon={<DockToRightIcon data-duo-mirrored="" />} label={t("openBeside")}>
+							{(close) => (
+								<>
+									<RowList>
+										{tabs.entries
+											.filter((entry) => entry !== info)
+											.map(({ part, title, icon }) => (
+												<ChoiceRow
+													Icon={icon}
+													key={part}
+													name={title}
+													onChoose={() => {
+														close();
+														tabs.open({ kind: "part", part });
+													}}
+												/>
+											))}
+										{things.map(({ thing, name, kind }) => (
+											<ChoiceRow
+												Icon={iconOf(kind)}
+												key={thing}
+												name={name}
+												onChoose={() => {
+													close();
+													tabs.open({ kind: "thing", thing });
+												}}
+											/>
+										))}
+										{tabs.make === undefined ? null : (
+											<ChoiceRow
+												Icon={AddIcon}
+												name={t("newThing")}
+												onChoose={() => {
+													close();
+													tabs.make?.();
+												}}
+											/>
+										)}
+									</RowList>
+									{tabs.things.kind === "failed" ? (
+										<ErrorLine text={`${t("thingsFailed")} ${tabs.things.error}`} />
+									) : null}
+								</>
+							)}
+						</Side>
+					) : null}
 					<Side icon={<MoreHorizIcon />} label={t("aboutChat")}>
 						{(close) => (
 							<>
 								<div data-duo-facts="" ref={facts.fill} />
 								<RowList>
-									<ChoiceRow
-										Icon={GroupIcon}
-										name={t("share")}
-										onChoose={() => {
-											close();
-											press("[data-coding-here-share]");
-										}}
-									/>
+									{document.querySelector(SHARE) === null ? null : (
+										<ChoiceRow
+											Icon={GroupIcon}
+											name={t("share")}
+											onChoose={() => {
+												close();
+												press(SHARE);
+											}}
+										/>
+									)}
 									{info === undefined ? null : (
 										<ChoiceRow
 											Icon={InfoIcon}
@@ -171,10 +235,12 @@ function Side({
 /** The row under the message box: beside the strip its parts stand in ⋯, and the text gets the row. */
 export function Footer(props: ComposerFooterViewProps) {
 	const { t } = useMessages(messages);
-	const strip = useSyncExternalStore(followStrip, () => document.documentElement.hasAttribute("data-duo-strip"));
+	const strip = useSyncExternalStore(followStrip, () => document.documentElement.hasAttribute(STRIP));
 	const place = facts.use();
+	const inSession = useSessionTabs() !== undefined;
+	const mine = useFirstFooter();
 	const { BuiltIn, pickers, location, figures } = props;
-	if (!strip) return <BuiltIn {...props} />;
+	if (!strip || !inSession || !mine) return <BuiltIn {...props} />;
 	if (place === null) return null;
 	return createPortal(
 		<dl>
@@ -191,22 +257,29 @@ export function Footer(props: ComposerFooterViewProps) {
 
 const followStrip = (changed: () => void) => {
 	const watch = new MutationObserver(changed);
-	watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-duo-strip"] });
+	watch.observe(document.documentElement, { attributes: true, attributeFilter: [STRIP] });
 	return () => watch.disconnect();
 };
 
+type Strip = { readonly shown: boolean; readonly waiting: boolean; readonly sidebar: boolean };
+
 /** Whether the page has the strip and the coding app to serve, and whether something waits in the sidebar. */
-function useStrip(): { readonly shown: boolean; readonly waiting: boolean } {
-	const [state, setState] = useState({ shown: false, waiting: false });
+function useStrip(): Strip {
+	const [state, setState] = useState<Strip>({ shown: false, waiting: false, sidebar: false });
 	useEffect(() => {
 		let frame = 0;
 		const look = () => {
 			frame = 0;
 			const shown =
-				document.documentElement.hasAttribute("data-duo-strip") &&
-				document.querySelector("[data-coding-app]") !== null;
+				document.documentElement.hasAttribute(STRIP) && document.querySelector("[data-coding-app]") !== null;
 			const waiting = document.querySelector("[data-coding-inbox-badge]") !== null;
-			setState((was) => (was.shown === shown && was.waiting === waiting ? was : { shown, waiting }));
+			// Another plugin's title bar may leave ☰ out: then there is nothing to press.
+			const sidebar = document.querySelector(SIDEBAR.join()) !== null;
+			setState((was) =>
+				was.shown === shown && was.waiting === waiting && was.sidebar === sidebar
+					? was
+					: { shown, waiting, sidebar },
+			);
 		};
 		const soon = () => {
 			if (frame === 0) frame = requestAnimationFrame(look);
