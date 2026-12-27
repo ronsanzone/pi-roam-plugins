@@ -110,7 +110,7 @@
     },
     "plugins/wake": {
       "name": "@ronsanzone/pi-roam-plugin-wake",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "devDependencies": {
         "@earendil-works/pi-roam": "1.12.0",
       },
