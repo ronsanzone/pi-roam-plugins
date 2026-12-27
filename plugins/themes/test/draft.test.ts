@@ -86,6 +86,30 @@ it("fills, changes and empties a side, and refuses what doesn't fit", async () =
 	});
 });
 
+it("remembers whole-draft changes and goes back to before one, without losing the later", async () => {
+	k = await kindServer({ name: themesPlugin.name, root: SOURCE, server: facet }, DraftKind, context);
+	const ann = await k.person("Ann");
+	const draft = await k.thingIn(k.pi);
+	await k.role(k.pi, draft, { kind: "person", person: ann.person }, "editor");
+	await k.holding(ann, k.pi, draft, async (ref, ctx) => {
+		const edit = withTicks(ref, "edit")!;
+		const kinds = async (count: number) =>
+			(await until(edit.changes, (now) => now.length === count, within("the changes", ctx))).map(({ kind }) => kind);
+		await edit.setSide({ side: "dark", theme: themeOf("waffle-cat") }, ctx);
+		// One colour on its way to where it rests is one change; the colour it has already is none.
+		for (const value of ["#111111", "#222222", "#222222"])
+			await edit.setColor({ side: "dark", color: "accent", value }, ctx);
+		await edit.setSide({ side: "dark", theme: themeOf("merino-dark") }, ctx);
+		assert.deepEqual(await kinds(3), ["side", "color", "side"]);
+		await edit.goBack({ change: edit.changes.value[0]!.id }, ctx);
+		assert.deepEqual(await kinds(4), ["back", "side", "color", "side"]);
+		await until(edit.draft, ({ dark }) => dark?.roles.accent === "#222222", within("before the overwriting", ctx));
+		await edit.goBack({ change: edit.changes.value[0]!.id }, ctx);
+		await until(edit.draft, ({ dark }) => dark?.id === "merino-dark", within("the undo undone", ctx));
+		await assert.rejects(edit.goBack({ change: "nope" }, ctx), /remembers no such change/);
+	});
+});
+
 it("lets an agent read a comment, change the color, write a whole side and answer", async () => {
 	t = await testServer({ plugins: [ROOT, TEST_MODEL_PROVIDER] }, context);
 	const server = t;
@@ -97,7 +121,7 @@ it("lets an agent read a comment, change the color, write a whole side and answe
 		const [{ thing: draft }] = await tools.pi__things__workspace__things({ kind: "ronsanzone__themes__draft" });
 		const { draft: now, changed } = await tools[d + "read"]({ draft });
 		const [{ id, about }] = now.comments;
-		if (!changed.dark.some((c) => c.color === "accent" && c.to === "#e79a4b" && c.on === "a pressed row")) throw new Error("no reason");
+		if (!changed.dark.some((c) => c.color === "accent" && c.to === "#e79a4b" && /pressed row/.test(c.why))) throw new Error("no reason");
 		await tools[d + "set_color"]({ draft, side: about.side, color: about.color, value: "#6fb7c9" });
 		await tools[d + "set_side"]({ draft, side: "light", theme: ${JSON.stringify(light)} });
 		await tools[d + "answer"]({ draft, comment: id, text: "Teal now." });`;

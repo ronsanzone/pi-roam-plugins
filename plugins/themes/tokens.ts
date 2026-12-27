@@ -49,9 +49,20 @@ export type Correction = {
 	readonly before: number;
 	readonly after: number;
 	readonly needed: number;
-	/** The authored colour it is, and the background it missed by the most. */
+};
+
+/** One place Pi draws a colour the theme brought, on a tinted page: as it came, or in another for a reason. */
+export type Use = {
+	readonly token: string;
 	readonly source: ColorName;
-	readonly forcedBy: Surface;
+	readonly color: string;
+	/**
+	 * Why it isn't the theme's own: too little contrast on `on`, the most so; in step with supporting text, itself
+	 * changed; or a hue given to a grey status.
+	 */
+	readonly why?:
+		| { readonly kind: "contrast"; readonly on: Surface; readonly has: number; readonly needs: number }
+		| { readonly kind: "follows" | "hue" };
 };
 
 /** The page's colours as custom properties, by full name. */
@@ -62,6 +73,7 @@ export type Mapped = {
 	readonly corrections: readonly Correction[];
 	/** Every text and control colour with the backgrounds it must stand out on and by how much (the tests' list). */
 	readonly checks: readonly Check[];
+	readonly uses: readonly Use[];
 };
 
 export type Check = {
@@ -69,8 +81,6 @@ export type Check = {
 	readonly color: string;
 	readonly on: readonly string[];
 	readonly needed: number;
-	/** The authored colour it comes from, on a tinted page. */
-	readonly source: ColorName;
 };
 
 const on = (name: SurfaceName, color: string): Surface => ({ name, color });
@@ -152,12 +162,28 @@ export function mapTheme(theme: ThemeData, tint: boolean): Mapped {
 	const tokens: Record<string, string> = {};
 	const corrections: Correction[] = [];
 	const checks: Check[] = [];
+	const uses: Use[] = [];
 	const put = (name: string, color: string) => {
 		tokens[name] = color;
 		return color;
 	};
-	/** Sets `name` to `color`, corrected until it reaches `needed` on every background of `on`. */
-	const legible = (name: string, source: ColorName, color: string, surfaces: readonly Surface[], needed: number) => {
+	/** Sets `name` to the theme's own `source`. */
+	const draw = (name: string, source: ColorName, color: string) => {
+		uses.push({ token: name, source, color });
+		return put(name, color);
+	};
+	/**
+	 * Sets `name` to `color`, corrected until it reaches `needed` on every background of `surfaces`. `source` is the
+	 * authored colour it is, and `authored` that colour itself where `color` is another already.
+	 */
+	const legible = (
+		name: string,
+		source: ColorName | undefined,
+		color: string,
+		surfaces: readonly Surface[],
+		needed: number,
+		{ authored = color, other = "follows" }: { authored?: string; other?: "follows" | "hue" } = {},
+	) => {
 		const on = surfaces.map((surface) => surface.color);
 		const used = readable(color, on, needed);
 		if (used !== color)
@@ -168,18 +194,25 @@ export function mapTheme(theme: ThemeData, tint: boolean): Mapped {
 				before: worst(color, on),
 				after: worst(used, on),
 				needed,
-				source,
-				forcedBy: surfaces.reduce((least, each) =>
-					contrast(color, each.color) < contrast(color, least.color) ? each : least,
-				),
 			});
-		checks.push({ token: name, color: used, on, needed, source });
+		checks.push({ token: name, color: used, on, needed });
+		if (source !== undefined) {
+			const hardest = surfaces.reduce((least, each) =>
+				contrast(authored, each.color) < contrast(authored, least.color) ? each : least,
+			);
+			const has = contrast(authored, hardest.color);
+			const use = { token: name, source, color: used };
+			if (used === authored) uses.push(use);
+			else if (has < needed) uses.push({ ...use, why: { kind: "contrast", on: hardest, has, needs: needed } });
+			else uses.push({ ...use, why: { kind: other } });
+		}
 		return put(name, used);
 	};
 
 	// The layers.
-	put("background-canvas", canvas);
-	put("background-surface", surface);
+	draw("background-canvas", "background", canvas);
+	uses.push({ token: "sidebar", source: "sidebar", color: sidebar });
+	draw("background-surface", dark ? "raised" : "sidebar", surface);
 	const step = (share: number) => mix(canvas, foreground, share);
 	const fill = put("background-fill-secondary", tint ? step(dark ? 0.1 : 0.06) : own.fill);
 	const fillHover = put("background-fill-secondary-hover", step(dark ? 0.14 : 0.1));
@@ -246,7 +279,7 @@ export function mapTheme(theme: ThemeData, tint: boolean): Mapped {
 	);
 	legible(
 		"text-on-secondary-fill",
-		"foreground",
+		undefined,
 		mix(primary, canvas, 0.12),
 		[field, on("fieldHover", fillHover), on("fieldPressed", fillActive)],
 		TEXT,
@@ -259,10 +292,13 @@ export function mapTheme(theme: ThemeData, tint: boolean): Mapped {
 	legible("border-primary", "tertiary", tint ? roles.tertiary : own.secondary, layers, CONTROL);
 
 	// Filled controls: one text colour stands on all of them, so the fills adapt to it.
-	const onFill = put("text-on-primary-fill", roles.accentOnSolid);
+	const onFill = draw("text-on-primary-fill", "accentOnSolid", roles.accentOnSolid);
 	const onIsDark = contrast(onFill, "#ffffff") > contrast(onFill, "#000000");
-	const solid = (name: string, source: ColorName, color: string) => {
-		const base = legible(`background-fill-primary${name}`, source, color, [on("fillText", onFill)], TEXT);
+	const solid = (name: string, source: ColorName, color: string, authored = color) => {
+		const base = legible(`background-fill-primary${name}`, source, color, [on("fillText", onFill)], TEXT, {
+			authored,
+			other: "hue",
+		});
 		// Away from the text, so contrast only grows.
 		const toward = onIsDark ? 1 : -1;
 		put(`background-fill-primary${name}-hover`, lighter(base, toward * 0.035));
@@ -278,12 +314,17 @@ export function mapTheme(theme: ThemeData, tint: boolean): Mapped {
 		const containerActive = container(color, 0.1);
 		put(`background-fill-secondary-${status}-hover`, containerHover);
 		put(`background-fill-secondary-${status}-active`, containerActive);
-		solid(`-${status}`, `${role}Solid`, color);
-		legible(`text-${status}`, role, text, [...layers, field, ...rows, washed, resting], TEXT);
+		const theirs = {
+			text: { authored: roles[role], other: "hue" },
+			fill: { authored: roles[`${role}Solid`], other: "hue" },
+		} as const;
+		solid(`-${status}`, `${role}Solid`, color, theirs.fill.authored);
+		legible(`text-${status}`, role, text, [...layers, field, ...rows, washed, resting], TEXT, theirs.text);
 		const steps = [resting, on(`${status}Hover`, containerHover), on(`${status}Pressed`, containerActive)];
-		legible(`text-on-secondary-fill-${status}`, role, text, steps, TEXT);
-		legible(`border-${status}`, `${role}Solid`, color, [page, menu], CONTROL);
-		if (status !== "information") legible(`focus-ring-${status}`, `${role}Solid`, color, [...layers, field], CONTROL);
+		legible(`text-on-secondary-fill-${status}`, role, text, steps, TEXT, theirs.text);
+		legible(`border-${status}`, `${role}Solid`, color, [page, menu], CONTROL, theirs.fill);
+		if (status !== "information")
+			legible(`focus-ring-${status}`, `${role}Solid`, color, [...layers, field], CONTROL, theirs.fill);
 	}
 
 	// What is chosen: checkboxes, radios, switches, sliders.
@@ -321,7 +362,7 @@ export function mapTheme(theme: ThemeData, tint: boolean): Mapped {
 	put("focus-halo-negative", halo(tokens["focus-ring-negative"]!));
 
 	// The opposite of the page.
-	const inverse = put("background-fill-inverse", foreground);
+	const inverse = draw("background-fill-inverse", "foreground", foreground);
 	put("background-fill-inverse-hover", mix(inverse, canvas, 0.08));
 	const inverseActive = put("background-fill-inverse-active", mix(inverse, canvas, 0.16));
 	legible(
@@ -338,7 +379,9 @@ export function mapTheme(theme: ThemeData, tint: boolean): Mapped {
 	put("text-code", primary);
 	put("text-code-variable", primary);
 	legible("text-code-comment", "tertiary", tint ? roles.tertiary : own.secondary, codeOn, TEXT);
-	legible("text-code-punctuation", "secondary", secondary, codeOn, TEXT);
+	legible("text-code-punctuation", "secondary", secondary, codeOn, TEXT, {
+		authored: tint ? roles.secondary : secondary,
+	});
 	legible("text-code-keyword", "ansi5", magenta!, codeOn, TEXT);
 	legible("text-code-function", "ansi4", blue!, codeOn, TEXT);
 	legible("text-code-string", "ansi2", green!, codeOn, TEXT);
@@ -360,5 +403,6 @@ export function mapTheme(theme: ThemeData, tint: boolean): Mapped {
 		]),
 		corrections: corrections.filter(({ token }) => isKept.has(token)),
 		checks: checks.filter(({ token }) => isKept.has(token)),
+		uses,
 	};
 }

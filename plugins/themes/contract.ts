@@ -66,8 +66,10 @@ const By = obj({ name: str(), agent: bool() });
 /** What a comment is about: one colour of one side, or (`null`) the draft as a whole. */
 export const About = nullable(obj({ side: Side, color: Color }));
 export type About = Static<typeof About>;
-export const Words = str({ min: 1, max: 4_000 });
+export const WORDS_MAX = 4_000;
+export const Words = str({ min: 1, max: WORDS_MAX });
 export const CommentId = str({ min: 1, max: 60 });
+export const ChangeId = str({ min: 1, max: 60 });
 export const Comment = obj({
 	id: CommentId,
 	about: About,
@@ -90,8 +92,32 @@ export const Draft = obj({
 });
 export type Draft = Static<typeof Draft>;
 
+/** What a person looks at on a draft (`studio.tsx`): theirs alone, kept by their browser. */
+export const View = obj({
+	side: nullable(Side),
+	/** What the draft is compared with, by the choice's value (`beside.ts`); `null`: what it started from. */
+	beside: nullable(str()),
+	samples: bool(),
+	color: Color,
+});
+
 /** The most comments a draft holds, and answers a comment. */
 export const COMMENTS_MAX = 200;
+
+/** A change of the draft's colours, which a person can go back to before. */
+export const Change = obj({
+	id: ChangeId,
+	/** `color`: one colour; `side`: a side written whole; `emptied`; `back`: gone back to before another change. */
+	kind: oneOf("color", "side", "emptied", "back"),
+	side: Side,
+	color: nullable(Color),
+	by: By,
+	at: int(),
+});
+export type Change = Static<typeof Change>;
+
+/** The most changes a draft remembers. */
+export const CHANGES_MAX = 20;
 
 /** A theme the plugin ships, by its id. */
 export const Shipped = oneOf(...THEMES.map(({ id }) => id));
@@ -105,23 +131,33 @@ export const DraftInput = obj({
 export const DraftKind = themesPlugin.thing("draft", {
 	version: 1,
 	make: { atLeast: editor },
-	state: { draft: Draft },
+	state: {
+		draft: Draft,
+		/** Newest first. */
+		changes: arr(Change),
+	},
 	methods: {
 		setColor: method(obj({ side: Side, color: Color, value: Hex })),
 		/** Fills a side with a whole theme, or empties it. */
 		setSide: method(obj({ side: Side, theme: nullable(Theme) })),
+		/** Puts both sides back as they were before a change; that is a change too, so nothing is lost. */
+		goBack: method(obj({ change: ChangeId })),
 		comment: method(obj({ about: About, text: Words })),
 		answer: method(obj({ comment: CommentId, text: Words })),
 		resolve: method(obj({ comment: CommentId, resolved: bool() })),
 	},
 	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["draft"], atLeast: viewer },
+		read: { label: messages.message("tickRead"), gives: ["draft", "changes"], atLeast: viewer },
 		discuss: {
 			label: messages.message("tickComment"),
 			gives: ["read", "comment", "answer", "resolve"],
 			atLeast: participant,
 		},
-		edit: { label: messages.message("tickEdit"), gives: ["discuss", "setColor", "setSide"], atLeast: editor },
+		edit: {
+			label: messages.message("tickEdit"),
+			gives: ["discuss", "setColor", "setSide", "goBack"],
+			atLeast: editor,
+		},
 	},
 	input: DraftInput,
 });

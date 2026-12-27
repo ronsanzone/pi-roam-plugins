@@ -88,6 +88,11 @@ const EN: Names = {
 		informationWash: "a pressed information button",
 	},
 	tokens: {
+		"background-canvas": "The page",
+		sidebar: "The sidebar",
+		"background-surface": "Menus and bars",
+		"background-fill-inverse": "Inverted fills",
+		"text-on-primary-fill": "Text on buttons",
 		"text-primary": "Text",
 		"text-secondary": "Supporting text",
 		"text-on-secondary-fill": "Quiet buttons' text",
@@ -207,6 +212,11 @@ const DE: Names = {
 		informationWash: "einer gedrückten Hinweisschaltfläche",
 	},
 	tokens: {
+		"background-canvas": "Die Seite",
+		sidebar: "Die Seitenleiste",
+		"background-surface": "Menüs und Leisten",
+		"background-fill-inverse": "Umgekehrte Flächen",
+		"text-on-primary-fill": "Text auf Schaltflächen",
 		"text-primary": "Text",
 		"text-secondary": "Begleittext",
 		"text-on-secondary-fill": "Text leiser Schaltflächen",
