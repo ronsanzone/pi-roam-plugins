@@ -5,9 +5,9 @@ import type { ChildRow, SessionId, WorkspaceId } from "@earendil-works/pi-roam/v
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { useLinks, useLocate, useMessages, useWorkspace } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarItem, TitleBarTitle, type TitleBarViewProps } from "@earendil-works/pi-roam/v1/web/chrome";
-import type { CodingScreenTitleProps } from "@earendil-works/pi-roam/v1/web/coding";
+import { type CodingScreenTitleProps, RailOpenItem } from "@earendil-works/pi-roam/v1/web/coding";
 import { SessionMark } from "@earendil-works/pi-roam/v1/web/sessions";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import styles from "./bots.module.css";
 import { Bubble } from "./bubble.tsx";
 import { Face } from "./face.tsx";
@@ -128,21 +128,26 @@ function usePeek(at: string | undefined): boolean {
 	return at !== undefined && at !== first && at !== over;
 }
 
-/** The built-in bar with the bot's face before the account; everything else as it was given. */
+/** The built-in bar with the bot's face before the account, on a phone after the page's other items: only ☰ stays at its
+ * start. Everything else as it was given. */
 export function BarView(model: TitleBarViewProps) {
-	const { BuiltIn, items, account } = model;
+	const { BuiltIn, form, items, account } = model;
 	const face = items.find((item) => item.id === FACE_ITEM);
-	if (face === undefined) return <BuiltIn {...model} />;
+	const ending = items.filter((item) => item !== face && form === "phone" && item.id !== RailOpenItem);
+	if (face === undefined && ending.length === 0) return <BuiltIn {...model} />;
 	return (
 		<BuiltIn
 			{...model}
 			account={
 				<>
-					{face.node}
+					{ending.map((item, at) => (
+						<Fragment key={item.id ?? at}>{item.node}</Fragment>
+					))}
+					{face?.node}
 					{account}
 				</>
 			}
-			items={items.filter((item) => item !== face)}
+			items={items.filter((item) => item !== face && !ending.includes(item))}
 		/>
 	);
 }

@@ -1,0 +1,144 @@
+/*
+ * Pi on an iPhone Duo. iOS keeps 84 points at the glass's right edge for the clock, the battery and the camera, closed
+ * and open sideways, and gives a home screen web app the rest: 382 of 466 points closed, 867 of 951 open. What a page
+ * can do there is not waste its own part. Pi's parts are named by their data attributes; Elanor's tokens only.
+ *
+ * Closed: (width < 40rem), also sideways and in half of the open phone. Open: [data-duo-open], set by columns.ts.
+ */
+
+/*
+ * If iOS ever draws the page under the strip (it did on 27.1), nothing to read or press may lie there: the page keeps
+ * out of it by the safe area, its background runs on. 0 wherever iOS keeps the strip itself.
+ */
+@media (pointer: coarse) {
+	[data-frame] {
+		box-sizing: border-box;
+		padding-right: env(safe-area-inset-right, 0px);
+		padding-left: env(safe-area-inset-left, 0px);
+	}
+}
+
+/* Closed: what is around the text gives way to it. */
+@media (width < 40rem) {
+	/* Only Chat is open: a strip with one tab says nothing. Its "+" stands in the title bar (add-button.tsx). */
+	[data-coding-strip]:not(:has([data-coding-strip-views] > *)) {
+		display: none;
+	}
+
+	/* The strip of iOS is a margin already: the column needs little of its own on that side. */
+	[data-transcript-scroller] > [data-selectable],
+	[data-coding-session] :has(> [data-main-foot]) {
+		padding-right: var(--semantic-dimension-space-padding-x-small);
+	}
+
+	/* The message box at rest is one line: +, the words, Send. Pressed or with something in it, it is Pi's own. */
+	[data-composer][data-empty]:not(:focus-within) [data-composer-field] {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
+	}
+
+	[data-composer][data-empty]:not(:focus-within) [data-composer-field] > [role="presentation"] {
+		flex: 1;
+		min-inline-size: 0;
+	}
+
+	[data-composer][data-empty]:not(:focus-within) [data-composer-field] > :has([data-composer-attach]) {
+		display: contents;
+	}
+
+	[data-composer][data-empty]:not(:focus-within) [data-composer-attach] {
+		order: -1;
+		margin: 0;
+	}
+
+	/* The invitation stands over the text's last line; Share is in Search and in the session's menu. */
+	[data-coding-here-share] {
+		display: none;
+	}
+
+	/* One row below it. Where the session works stands in Session info, behind "+". */
+	[data-composer-footer] {
+		flex-wrap: nowrap;
+	}
+
+	[data-composer-footer] [data-sessions-location] {
+		display: none;
+	}
+}
+
+/* Open: the sidebar beside the chat, or the chat beside a view; the two meet at the fold. */
+[data-duo-open][data-duo-beside] {
+	/* What the chat layers (its fades) stays under the sidebar over it. */
+	& [data-coding-app] > main {
+		isolation: isolate;
+		z-index: 0;
+	}
+
+	/* Opened meanwhile, the sidebar lies over the chat; nothing beside it moves (--duo-rail: its narrow width). */
+	& [data-coding-app]:has(> [data-coding-sidebar]:not([data-collapsed])) {
+		position: relative;
+		padding-left: var(--duo-rail);
+	}
+
+	& [data-coding-sidebar]:not([data-collapsed]) {
+		position: absolute;
+		inset-block: 0;
+		left: 0;
+		z-index: 1;
+		inline-size: 304px;
+		max-inline-size: none;
+		box-shadow: 0 0 32px rgb(0 0 0 / 18%);
+	}
+
+	& [data-coding-splitter] {
+		display: none;
+	}
+
+	/* The session's name stands over the chat, at the fold, so both bands of tabs keep to the window's top row. */
+	& [data-top-bar="row"] [data-title-bar-slot="title"] {
+		position: absolute;
+		inset-block: 0;
+		align-items: center;
+		right: calc(100% - var(--duo-fold) + var(--semantic-dimension-space-padding-medium));
+		max-inline-size: 11rem;
+	}
+
+	/* Pi's first share for a view opened beside the chat, until the divider is dragged. */
+	& [data-direction="row"] > [data-share="0.600"]:first-child:has(+ * + [data-share]:last-child) {
+		/* biome-ignore lint/complexity/noImportantStyles: Pi writes the share as an inline style. */
+		flex: 0 0 calc(var(--duo-fold) - var(--duo-rail)) !important;
+
+		& + * + [data-share] {
+			/* biome-ignore lint/complexity/noImportantStyles: Pi writes the share as an inline style. */
+			flex-grow: 1 !important;
+		}
+	}
+}
+
+/* The strip of iOS takes the page's background, so the band of tabs that meets it ends in that too. */
+[data-duo-open]
+	[data-coding-area]
+	:is(:not([data-share]) > [data-pane-group], [data-share]:last-child > [data-pane-group])
+	> [data-pane-tabs] {
+	background: linear-gradient(
+		to right,
+		var(--semantic-color-background-surface) calc(100% - 6rem),
+		var(--semantic-color-background-canvas)
+	);
+}
+
+[data-duo-unopened] {
+	position: absolute;
+	inset-block-start: 6px;
+	inset-inline-end: 6px;
+	inline-size: 6px;
+	block-size: 6px;
+	border-radius: 50%;
+	background: var(--semantic-color-icon-primary);
+}
+
+[data-duo-add] {
+	position: relative;
+}

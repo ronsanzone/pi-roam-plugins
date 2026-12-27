@@ -1,0 +1,180 @@
+// The page on a real server, in a real browser, as the phone closes and opens: the reader's place, the columns, the
+// strip of tabs. It rests on Pi's own attributes, so a Pi update that renames one fails here. Runs only with
+// `CHROMIUM_BIN`.
+import assert from "node:assert/strict";
+import { cp, mkdir, mkdtemp, readdir, realpath, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import {
+	BACKGROUND_CONTEXT as context,
+	type SessionId,
+	until,
+	uuidv7,
+	type WorkspaceId,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
+import { Project } from "@earendil-works/pi-roam/v1/coding";
+import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
+import { AgentConversation, ROOT_MAIN, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import {
+	ids,
+	type OpenedPage,
+	openPage,
+	owner,
+	TEST_MODEL_PROVIDER,
+	testModelProvider,
+	within,
+} from "@earendil-works/pi-roam/v1/testing";
+
+const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const BROWSER = { timeout: 90_000, skip: process.env.CHROMIUM_BIN === undefined ? "no CHROMIUM_BIN" : false };
+/** What a home screen web app gets of the glass (iOS 27.2 and later). */
+const CLOSED = { width: 382, height: 678, phone: true };
+const OPEN = { width: 867, height: 669, phone: true };
+
+let folder: string;
+let page: OpenedPage;
+let address: string;
+
+const line = (part: number, n: number) =>
+	`Line ${part}.${n} ${"the boat leaves when the board says so and not before. ".repeat(3)}`;
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const see = <T>(expression: string) => page.browser.evaluate<T>(expression);
+async function when(what: string, expression: string): Promise<void> {
+	for (let n = 0; n < 100; n++) {
+		if (await see<boolean>(`Boolean(${expression})`)) return;
+		await pause(50);
+	}
+	throw new Error(`never: ${what}`);
+}
+async function pose(size: typeof CLOSED, glass: number): Promise<void> {
+	await page.browser.size(size);
+	// The glass is wider than the page: iOS keeps its strip.
+	await page.browser.call("Emulation.setDeviceMetricsOverride", {
+		width: size.width,
+		height: size.height,
+		screenWidth: glass,
+		screenHeight: size.height,
+		deviceScaleFactor: 1,
+		mobile: true,
+	});
+	await pause(600);
+}
+const close = () => pose(CLOSED, 466);
+const open = () => pose(OPEN, 951);
+const TOP = `[...document.querySelectorAll("[data-transcript-scroller] p")].find((e) => e.getBoundingClientRect().bottom > document.querySelector("[data-transcript-scroller]").getBoundingClientRect().top + 24)?.innerText.split(" ")[1]`;
+const WIDE = `document.querySelector("[data-coding-rail-collapse]")?.getAttribute("aria-expanded") === "true"`;
+
+describe("the page on an iPhone Duo", BROWSER, () => {
+	before(async () => {
+		folder = await realpath(await mkdtemp(join(tmpdir(), "duo-")));
+		const copy = join(folder, "plugin");
+		await mkdir(copy);
+		for (const name of await readdir(ROOT))
+			if (/\.(tsx?|json|css|svg|md)$/.test(name)) await cp(join(ROOT, name), join(copy, name));
+		page = await openPage(
+			{ plugins: [copy, TEST_MODEL_PROVIDER], as: owner, viewport: CLOSED, colorScheme: "light" },
+			context,
+		);
+		const by = { kind: "person", person: page.as.person } as const;
+		const made = await page.server.host.root(async (ctx) => {
+			const things = await ctx.get(Things, {});
+			const input = { folder: ids.folder(folder) };
+			const pi = await things.pi({}, ctx);
+			return {
+				pi,
+				home: (await makeWorkspace(things, Project, { workspace: pi, name: "Harbor", input, by }, ctx)).workspace,
+			};
+		}, context);
+		const script = [1, 2, 3, 4].map((part) => Array.from({ length: 9 }, (_, n) => line(part, n + 1)).join("\n\n"));
+		const provider = await testModelProvider(page.server, { workspace: made.home, by: page.as, script }, context);
+		const session = (await page.server.host.root(
+			async (ctx) =>
+				(
+					await makeWorkspace(
+						await ctx.get(Things, {}),
+						SessionWorkspace,
+						{
+							workspace: made.home as WorkspaceId,
+							name: "Notes",
+							input: { model: { provider, model: ids.model("faux-1"), thinking: "off" } },
+							by,
+						},
+						ctx,
+					)
+				).workspace,
+			context,
+		)) as unknown as SessionId;
+		const client = await page.server.client(page.as, context);
+		for (let part = 1; part <= 4; part++)
+			await client.root(async (ctx) => {
+				const conversation = await ctx.get(AgentConversation, { session, conversation: ROOT_MAIN });
+				await withTicks(conversation, "send")!.submit(
+					{ parts: [`Part ${part}`], whenBusy: "steer", requestId: uuidv7() },
+					ctx,
+				);
+				const feed = withTicks(conversation, "read")!;
+				await until(feed.view, (view) => JSON.stringify(view).includes(`Line ${part}.9`), within("an answer", ctx));
+			}, context);
+		address = `${page.origin}/w/${made.pi}/${made.home}/${session}`;
+		await page.browser.open(address);
+		await close();
+		await when("the conversation", TOP);
+	});
+	after(async () => {
+		await page?.close(context);
+		await rm(folder, { recursive: true, force: true });
+	});
+
+	it("keeps the line being read at the top as the phone opens and closes", async () => {
+		await see(
+			`(() => { const e = document.querySelector("[data-transcript-scroller]"); e.scrollTop = e.scrollHeight - e.clientHeight - 2600; })()`,
+		);
+		await pause(500);
+		const read = await see<string>(TOP);
+		assert.match(read, /^[1-3]\./);
+		for (const [name, turn] of [
+			["open", open],
+			["closed", close],
+			["open", open],
+			["closed", close],
+		] as const) {
+			await turn();
+			assert.equal(await see<string>(TOP), read, name);
+		}
+	});
+
+	it("stays at the end for a reader who was there", async () => {
+		await see(
+			`(() => { const e = document.querySelector("[data-transcript-scroller]"); e.scrollTop = e.scrollHeight; })()`,
+		);
+		await pause(300);
+		await open();
+		await when(
+			"the end",
+			`(() => { const e = document.querySelector("[data-transcript-scroller]"); return e.scrollHeight - e.clientHeight - e.scrollTop < 8; })()`,
+		);
+		await close();
+	});
+
+	it("has no strip for Chat alone, and its + in the title bar", async () => {
+		const strip = await see<boolean>(`document.querySelector("[data-coding-strip]")?.checkVisibility() ?? false`);
+		assert.equal(strip, false);
+		await when("+", `document.querySelector("[data-title-bar] [data-duo-add]")?.checkVisibility()`);
+	});
+
+	it("shows a view in the sidebar's place, meeting the chat at the fold, and gives the place back", async () => {
+		await open();
+		assert.equal(await see(WIDE), true);
+		await page.browser.open(`${address}/-/~side/pi.files.pane`);
+		await when("the sidebar away", `document.querySelector("[data-coding-rail-collapse]") && !(${WIDE})`);
+		await when(
+			"the fold",
+			`Math.abs(document.querySelector("[data-pane-divider]").getBoundingClientRect().x - 475.5) <= 1`,
+		);
+		await see(`document.querySelector('[data-pane-tabs] button[aria-label^="Close"]')?.click()`);
+		await when("the sidebar back", WIDE);
+	});
+});
