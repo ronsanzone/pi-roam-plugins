@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0]
+
+### Changed
+
+- It works on an iPhone Duo alone. Other phones, tablets and computers keep Pi as it is.
+- On iOS 27.2, where the buttons can't stand beside the clock, Pi's tabs and the row under the message box stay.
+
+### Fixed
+
+- What other plugins put in the title bar stays there, and the way to your own page too, for whoever has no gear in the sidebar.
+- **New…** is among what can open beside the chat, and Share only where you may share.
+- On iOS 27.2 chat and view meet at the fold.
+
 ## [0.2.0]
 
 ### Added

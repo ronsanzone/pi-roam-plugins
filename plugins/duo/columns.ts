@@ -3,11 +3,10 @@
 // comes back once the view is closed; opened again meanwhile, the sidebar lies over the chat instead of squeezing both
 // (duo.css). The chat and the view meet at the fold (`--duo-fold`).
 
-/** The open phone's width for the page: past Pi's phone form (48rem), short of a laptop's or an iPad's window. */
-export const OPEN = "(width >= 48rem) and (width < 60rem) and (pointer: coarse)";
+import { foldAt } from "./is-duo.ts";
 
-/** The closed phone, upright or sideways, and half of the open one (duo.css writes it out). */
-export const CLOSED = "(width < 40rem)";
+/** The open phone, held sideways: past Pi's phone form. */
+const OPEN = "(width >= 48rem)";
 
 const ROOT = "data-duo-open";
 const BESIDE = "data-duo-beside";
@@ -34,7 +33,7 @@ export function watchColumns(): () => void {
 		if (area === null && document.querySelector("[data-coding-session]") !== null) return;
 		const beside = area?.querySelector('[data-pane-layout] [data-direction="row"] > [data-share]') != null;
 		root.toggleAttribute(BESIDE, beside);
-		root.style.setProperty("--duo-fold", `${Math.round(innerWidth / 2)}px`);
+		root.style.setProperty("--duo-fold", `${foldAt()}px`);
 		const narrow = document.querySelector<HTMLElement>("[data-coding-sidebar][data-collapsed]");
 		if (narrow !== null) root.style.setProperty("--duo-rail", `${narrow.offsetWidth}px`);
 		if (beside === was) return;
