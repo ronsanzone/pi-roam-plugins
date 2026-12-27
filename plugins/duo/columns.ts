@@ -51,7 +51,8 @@ export function watchColumns(): () => void {
 	const over = () => root.hasAttribute(BESIDE) && wide();
 	const pressed = (event: Event) => {
 		if (!over() || !(event.target instanceof Element)) return;
-		if (event.target.closest("[data-coding-sidebar], [role=dialog], [role=menu]") === null) collapse()?.click();
+		if (event.target.closest("[data-coding-sidebar], [data-duo-bar], [role=dialog], [role=menu]") === null)
+			collapse()?.click();
 	};
 	const chosen = (event: Event) => {
 		if (!over() || !(event.target instanceof Element)) return;

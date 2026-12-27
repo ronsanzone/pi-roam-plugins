@@ -12,10 +12,12 @@ import { messages } from "./messages.ts";
 import { keepPlace } from "./place.ts";
 import { duoPlugin } from "./plugin.ts";
 import { watchStrip } from "./strip.ts";
+import { StripBar } from "./strip-bar.tsx";
 
 export default defineFacet((_host, self) => {
 	self.contribute(Translations, messages.translations);
 	pageHold(self, DuoHold);
+	pageHold(self, StripBar);
 	composerPart(self, { slot: "footer", part: duoPlugin.id("add"), component: AddButton });
 });
 

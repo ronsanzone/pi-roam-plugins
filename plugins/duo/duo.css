@@ -18,35 +18,72 @@
 	}
 }
 
-/* The strip has room below the clock (174 points of it closed, 124 open): the title bar's buttons stand there. */
-[data-duo-strip] [data-title-bar] [data-title-bar-slot="end"],
-[data-duo-strip] [data-top-bar="phone"] [data-title-bar-slot="items"] {
+/* The strip has room below the clock (174 points of it closed, 124 open) and above the home indicator (strip-bar.tsx). */
+[data-duo-bar] {
 	position: fixed;
+	z-index: 1;
+	top: calc(184px - var(--duo-gap, 0px));
+	bottom: env(safe-area-inset-bottom, 0px);
 	right: 0;
 	display: flex;
 	flex-direction: column;
+	justify-content: space-between;
 	align-items: center;
 	inline-size: env(safe-area-inset-right);
-	max-inline-size: none;
+	pointer-events: none;
+
+	& > div {
+		display: flex;
+		flex-direction: column;
+		gap: var(--semantic-dimension-space-gap-small);
+		pointer-events: auto;
+	}
+
+	& [data-icon-button] {
+		position: relative;
+		inline-size: 48px;
+		block-size: 48px;
+	}
+
+	& svg {
+		inline-size: 24px;
+		block-size: 24px;
+	}
 }
 
-[data-duo-strip] [data-top-bar="phone"] {
-	& [data-title-bar-slot="items"] {
-		top: calc(184px - var(--duo-gap, 0px));
+[data-duo-badge] {
+	position: absolute;
+	inset-block-start: 9px;
+	inset-inline-end: 9px;
+	inline-size: 9px;
+	block-size: 9px;
+	border-radius: 50%;
+	background: var(--semantic-color-icon-information);
+	box-shadow: 0 0 0 2px var(--semantic-color-background-canvas);
+}
+
+[data-duo-strip] {
+	/* What stands there leaves the title bar; the person's own page is behind the gear in the sidebar. */
+	& [data-title-bar] [data-account],
+	& [data-top-bar="phone"] [data-title-bar-slot="items"] {
+		display: none;
 	}
 
-	& [data-title-bar-slot="end"] {
-		top: calc(236px - var(--duo-gap, 0px));
-	}
-
-	/* The name has the bar to itself. */
-	& [data-title-bar-slot="title"] {
+	& [data-top-bar="phone"] [data-title-bar-slot="title"] {
 		padding-inline-start: var(--semantic-dimension-space-padding-small);
 	}
-}
 
-[data-duo-strip] [data-top-bar="row"] [data-title-bar-slot="end"] {
-	top: calc(134px - var(--duo-gap, 0px));
+	/* The bot stands on the lower group, so the buttons keep their places whether it is there or not. */
+	& [data-title-bar] [data-bot-bar] {
+		position: fixed;
+		right: calc((env(safe-area-inset-right) - 40px) / 2);
+		bottom: calc(env(safe-area-inset-bottom, 0px) + 116px);
+	}
+
+	/* The narrow sidebar's buttons stand in the strip: two columns, and nothing else. */
+	&[data-duo-beside] [data-coding-sidebar][data-collapsed] {
+		display: none;
+	}
 }
 
 /* The gap iOS leaves (gap.ts): the page as tall as the glass, and what is fixed over it from the glass's top. */
@@ -147,7 +184,7 @@
 	}
 
 	/* The session's name stands over the chat, at the fold, so both bands of tabs keep to the window's top row. */
-	/* biome-ignore lint/style/noDescendingSpecificity: the phone's bar above is never this one. */
+
 	& [data-top-bar="row"] [data-title-bar-slot="title"] {
 		position: absolute;
 		inset-block: 0;
