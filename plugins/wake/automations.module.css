@@ -1,0 +1,301 @@
+/* The Automations page, one automation, and a run in the transcript. Elanor's tokens only, so a theme applies. */
+
+.page {
+	display: grid;
+	grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr);
+	block-size: 100%;
+	min-block-size: 0;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+}
+.side {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: 0;
+	padding: var(--semantic-dimension-space-padding-large) var(--semantic-dimension-space-padding-medium) 0;
+	border-inline-end: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+.sideHead,
+.head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+.sideHead {
+	padding-inline-start: var(--semantic-dimension-space-padding-small);
+}
+.title {
+	margin: 0;
+	font: var(--semantic-typography-ui-primary);
+	font-weight: var(--semantic-font-weight-ui-selected);
+	overflow-wrap: anywhere;
+}
+.list {
+	flex: 1;
+	min-block-size: 0;
+	overflow-y: auto;
+	padding-block-end: var(--semantic-dimension-space-padding-large);
+}
+.group + .group {
+	margin-block-start: var(--semantic-dimension-space-gap-large);
+}
+.label {
+	margin: 0 0 var(--semantic-dimension-space-gap-x-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+.group > .label {
+	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
+}
+.count {
+	font-variant-numeric: tabular-nums;
+}
+
+.row {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	column-gap: var(--semantic-dimension-space-gap-small);
+	align-items: center;
+	inline-size: 100%;
+	padding: var(--semantic-dimension-space-padding-small);
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+.row:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+.row[aria-current] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+.icon {
+	display: grid;
+	color: var(--semantic-color-icon-secondary);
+}
+.name,
+.sub {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.sub {
+	grid-row: 2;
+	grid-column: 2;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+.dot {
+	grid-row: 1 / span 2;
+	grid-column: 3;
+	inline-size: 8px;
+	block-size: 8px;
+	border-radius: 50%;
+	background: var(--semantic-color-icon-information);
+}
+.dot[data-state="failed"] {
+	background: var(--semantic-color-icon-negative);
+}
+
+.main {
+	min-block-size: 0;
+	overflow-y: auto;
+	padding: var(--semantic-dimension-space-padding-large) var(--semantic-dimension-space-padding-x-large);
+}
+.back {
+	display: none;
+}
+.detail,
+.start {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-large);
+	max-inline-size: 48rem;
+}
+.acts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+.part {
+	min-inline-size: 0;
+}
+.facts {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+	gap: var(--semantic-dimension-space-gap-medium) var(--semantic-dimension-space-gap-large);
+	margin: 0;
+}
+.fact dt {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+.fact dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+.notice,
+.quiet,
+.prompt,
+.said,
+.instruction {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+.quiet,
+.notice {
+	color: var(--semantic-color-text-secondary);
+}
+.notice[data-tone="failed"] {
+	color: var(--semantic-color-text-negative);
+}
+.prompt,
+.said,
+.instruction {
+	white-space: pre-wrap;
+}
+.code {
+	max-block-size: 24rem;
+	overflow: auto;
+}
+.link {
+	color: inherit;
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
+}
+
+.run {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	padding-block: var(--semantic-dimension-space-padding-small);
+}
+.run + .run {
+	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+.run[data-first] {
+	gap: var(--semantic-dimension-space-gap-small);
+	padding-block: 0;
+}
+.runHead {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+.state[data-state="failed"],
+.state[data-state="unfinished"] {
+	color: var(--semantic-color-text-negative);
+}
+.said {
+	max-block-size: 4.5em;
+	overflow-y: auto;
+	color: var(--semantic-color-text-secondary);
+}
+.run[data-first] .said {
+	max-block-size: 20rem;
+	color: var(--semantic-color-text-primary);
+}
+
+.form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+}
+.fields {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: end;
+	gap: var(--semantic-dimension-space-gap-medium);
+}
+.field {
+	display: flex;
+	flex-direction: column;
+	align-items: start;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+.native {
+	block-size: var(--semantic-dimension-size-large);
+	padding-inline: var(--semantic-dimension-space-padding-small);
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-primary);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-surface);
+	color: inherit;
+	font: inherit;
+}
+.days {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.day {
+	display: inline-flex;
+	align-items: center;
+	block-size: var(--semantic-dimension-size-large);
+	padding-inline: var(--semantic-dimension-space-padding-small);
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-small);
+	color: var(--semantic-color-text-secondary);
+	cursor: pointer;
+}
+.day[data-on] {
+	border-color: var(--semantic-color-border-primary);
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+	color: var(--semantic-color-text-primary);
+}
+.day input {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+}
+.day:has(:focus-visible) {
+	outline: var(--semantic-dimension-border-width-focus-ring) solid currentColor;
+}
+
+/* A phone: the list, or what was chosen in it. */
+@media (max-width: 48rem) {
+	.page {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.side {
+		border: 0;
+	}
+	.main {
+		display: none;
+	}
+	.page[data-open] .side {
+		display: none;
+	}
+	.page[data-open] .main {
+		display: block;
+	}
+	.row[aria-current] {
+		background: none;
+	}
+	.back {
+		display: inline-flex;
+		margin-block-end: var(--semantic-dimension-space-gap-small);
+	}
+	.main,
+	.side {
+		padding-inline: var(--semantic-dimension-space-padding-medium);
+	}
+}
+
+.woken {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+.woken summary {
+	color: var(--semantic-color-text-secondary);
+	cursor: pointer;
+}

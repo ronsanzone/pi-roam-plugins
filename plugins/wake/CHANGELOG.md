@@ -6,6 +6,21 @@
 
 - Needs Pi Roam 1.12 or newer.
 
+## [0.2.0]
+
+### Added
+
+- An Automations page in the sidebar: everything that runs by itself, its next run, what each run did, and Run now, Pause, Edit, Delete and Fix in session.
+- Automations can run a command or code without a model. Code has the agent's tools, remembers things from run to run, and asks an agent only when there is something to do.
+- A prompt can go to a new agent each time, on a model you choose, so it no longer makes your conversation longer.
+- Cron expressions, intervals from 15 seconds, an end, and a time limit.
+- An automation that fails five times in a row pauses itself.
+
+### Changed
+
+- Wake is called Automations now. Your routines and their history come along.
+- A run cut off by a restart goes on where it was, and its answer is always its own, also when the session was busy with something else.
+
 ## [0.1.0]
 
 ### Added

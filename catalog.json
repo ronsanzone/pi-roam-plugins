@@ -366,9 +366,9 @@
       "slug": "wake",
       "pluginName": "ronsanzone.wake",
       "packageName": "@ronsanzone/pi-roam-plugin-wake",
-      "title": "Wake",
-      "version": "0.1.0",
-      "description": "Routines for a session: its agent is woken with an instruction at the times you ask for, once or again and again, also after a restart.",
+      "title": "Automations",
+      "version": "0.2.0",
+      "description": "Ask an agent, run a command or run code at the times you choose, once or again and again, with a page that shows every run.",
       "icon": "calendar_month",
       "iconSvg": "plugins/wake/icon.svg",
       "default": "off",
@@ -379,8 +379,10 @@
         "web"
       ],
       "requires": [
+        "pi.coding",
         "pi.harness",
-        "pi.sessions"
+        "pi.sessions",
+        "pi.subagents"
       ],
       "tags": [
         "agents",
@@ -394,7 +396,7 @@
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
         "enable": "pi-roam plugin on ronsanzone.wake"
       },
-      "updatedAt": "2026-12-25",
+      "updatedAt": "2026-12-26",
       "owner": {
         "login": "ronsanzone",
         "url": "https://github.com/ronsanzone"

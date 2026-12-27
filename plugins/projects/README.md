@@ -84,7 +84,7 @@ flowchart LR
 
 ## Limits
 
-- No project memory or adopting of existing sessions yet. For schedules, use [Wake](../wake/README.md).
+- No project memory or adopting of existing sessions yet. For schedules, use [Automations](../wake/README.md).
 - The server can't see a question a worker asks you itself: the Overview shows it at once, but the coordinator learns of
   it from the worker's own words, or at the check on quiet work.
 - Whether a notice goes to your phone is the coordinator's judgement: neither its rules nor the server ask for one. Say

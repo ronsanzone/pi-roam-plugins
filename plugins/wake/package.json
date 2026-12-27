@@ -1,7 +1,7 @@
 {
 	"name": "@ronsanzone/pi-roam-plugin-wake",
-	"version": "0.1.0",
-	"description": "Routines for a session: its agent is woken with an instruction at the times you ask for, once or again and again, also after a restart.",
+	"version": "0.2.0",
+	"description": "Ask an agent, run a command or run code at the times you choose, once or again and again, with a page that shows every run.",
 	"keywords": [
 		"pi-roam-plugin"
 	],
