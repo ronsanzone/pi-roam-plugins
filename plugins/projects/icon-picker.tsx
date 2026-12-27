@@ -6,7 +6,7 @@ import { MyMarks, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { ErrorLine, ImageIcon, RowSheet, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { CodingRailRow, CodingRailSection, RailAction } from "@earendil-works/pi-roam/v1/web/coding";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { IconMark } from "./contract.ts";
 import { Folder, Glyph, ProjectRowIcon, Swatch } from "./glyph.tsx";
 import styles from "./glyphs.module.css";
@@ -118,9 +118,15 @@ function IconPickerHost() {
 			setShown(asked);
 		});
 	}, [asked]);
-	return shown === undefined ? null : <IconPicker asked={shown} onClose={() => setShown(undefined)} />;
+	return shown === undefined ? null : (
+		<IconPicker asked={shown} key={shown.project} onClose={() => setShown(undefined)} />
+	);
 }
 
+/**
+ * The picker of one project, in a row's sheet: a small modal on a desktop, a bottom sheet on a phone, its head the
+ * project's name with the icon as chosen so far.
+ */
 function IconPicker({
 	asked: { project, name, icon: first },
 	onClose,
@@ -139,6 +145,8 @@ function IconPicker({
 	const next = useRef<{ readonly icon: ProjectIcon | undefined }>(undefined);
 	const sending = useRef(false);
 	const done = useRef<HTMLButtonElement>(null);
+	const glyphsLabel = useId();
+	const colorsLabel = useId();
 	const choose = async (chosen: ProjectIcon | undefined) => {
 		if (marks === undefined) return;
 		setIcon(chosen);
@@ -183,9 +191,11 @@ function IconPicker({
 			{({ close }) => (
 				<div aria-busy={action.pending || undefined} className={styles.picker}>
 					<div className={styles.group}>
-						<span className={styles.label}>{t("iconGlyph")}</span>
+						<span className={styles.label} id={glyphsLabel}>
+							{t("iconGlyph")}
+						</span>
 						<SegmentedControl.Root<GlyphName>
-							aria-label={t("iconGlyph")}
+							aria-labelledby={glyphsLabel}
 							className={styles.choices}
 							data-projects-glyphs=""
 							disabled={marks === undefined}
@@ -208,9 +218,11 @@ function IconPicker({
 						</SegmentedControl.Root>
 					</div>
 					<div className={styles.group}>
-						<span className={styles.label}>{t("iconColor")}</span>
+						<span className={styles.label} id={colorsLabel}>
+							{t("iconColor")}
+						</span>
 						<SegmentedControl.Root<ColorName>
-							aria-label={t("iconColor")}
+							aria-labelledby={colorsLabel}
 							className={`${styles.choices} ${styles.colors}`}
 							data-projects-colors=""
 							// A colour is a glyph's: the folder has the rail's own.

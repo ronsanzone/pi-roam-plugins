@@ -116,12 +116,6 @@ button[aria-expanded="true"] .folderClosed {
 	padding: 0;
 }
 
-/* A colour: a few squares of it, laid as a glyph's are. */
-.swatch {
-	inline-size: var(--semantic-dimension-size-icon);
-	block-size: var(--semantic-dimension-size-icon);
-}
-
 .buttons {
 	display: flex;
 	flex-wrap: wrap;

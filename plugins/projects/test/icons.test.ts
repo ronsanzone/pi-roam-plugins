@@ -378,12 +378,11 @@ describe("a project's own icon in a browser", () => {
 		assert.equal(await b.evaluate(`${q(PICKER)}.getAttribute("role")`), "dialog");
 		assert.equal(await b.text(`${PICKER} h2`), "Icon for Garden");
 		assert.equal(await b.text(CHOICE), "Folder");
-		assert.deepEqual(
-			await b.evaluate(
-				'[...document.querySelectorAll("[data-projects-icon-picker] [role=group]")].map((each) => each.getAttribute("aria-label"))',
-			),
-			["Icon", "Colour"],
+		// Two groups, each named by the words above it.
+		const groups = await b.evaluate<string[]>(
+			'[...document.querySelectorAll("[data-projects-icon-picker] [role=group]")].map((each) => document.getElementById(each.getAttribute("aria-labelledby")).textContent)',
 		);
+		assert.deepEqual(groups, ["Icon", "Colour"]);
 
 		await pressUntil("Tab", 'document.activeElement?.closest("[data-projects-glyphs]")', 3);
 		assert.equal(await focused("aria-label"), "Rocket");
