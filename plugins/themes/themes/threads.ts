@@ -1,8 +1,7 @@
-// The greys of the Threads look, as a theme for each appearance: near-black on near-white and back, with no accent
-// colour, so colour is left to say only how things stand (a failure, a success, a warning, added and removed lines). The
-// neutrals, the hairlines and the status colours are those of Amp's own pages (ampcode.com's stylesheet, read in
-// December 2026); the terminal's other colours are chosen to sit with them. Either goes with any look, and the look with
-// any theme.
+// The greys of the pair Threads: near-black on near-white and back, with no accent colour, so colour is left to say only
+// how things stand (a failure, a success, a warning, added and removed lines). Most of the colours are those of Amp's own
+// pages (ampcode.com's stylesheet, read in December 2026); the rest were chosen to sit with them. Either goes with any
+// look, and the look Threads with any theme.
 
 import type { ThemeData } from "./theme.ts";
 

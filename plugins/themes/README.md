@@ -16,8 +16,8 @@ saved with your account and follow you to every device.
     the theme colors only links, buttons, focus, status and code.
   - **Light Mode** and **Dark Mode**: the same themes, to choose apart. Those of the appearance not showing change nothing
     until it shows.
-- **Change Theme…** in the command menu (⌘K): move with the arrow keys, and the page wears the highlighted theme. The pairs
-  come first, and put on both sides. Enter keeps it; Escape, Back or a press outside gives your theme back. On a phone, tap
+- **Change Theme…** in the command menu (⌘K): move with the arrow keys, and the page wears the highlighted theme. A pair
+  puts on both sides. Enter keeps it; Escape, Back or a press outside gives your theme back. On a phone, tap
   to try and press Use to keep.
 - **Switch Appearance Mode** in the command menu goes from dark to light and back.
 - **Switch Look** in the command menu goes to the next look, the first after the last.

@@ -1,8 +1,7 @@
-// "Change Theme…" (the command menu's, or a key a person gives it): the pairs and the themes of the appearance showing.
-// The page wears the highlighted theme at once; Enter or a press keeps it, and every other way out gives
-// the page back. A window of its own, not a page of the command menu: that one tells no page what is highlighted, and
-// dims the page the theme should be judged on. On a phone it is a drawer under the page, where a tap tries a theme on and
-// a button keeps it.
+// "Change Theme…" (the command menu's, or a key a person gives it): the pairs, and a theme alone of the appearance showing.
+// The page wears the highlighted one at once; Enter or a press keeps it, and every other way out gives the page back. A
+// window of its own, not a page of the command menu: that one tells no page what is highlighted, and dims the page the
+// theme should be judged on. On a phone it is a drawer under the page, where a tap tries a theme on and a button keeps it.
 
 import { Button, Drawer, Modal } from "@earendil-works/elanor-react";
 import {
@@ -23,7 +22,7 @@ import { messages } from "./messages.ts";
 import { themesPlugin } from "./plugin.ts";
 import { nextSkin } from "./skins.ts";
 import { Dots } from "./theme-card.tsx";
-import { isPair, PAIRS, sideOf, themeOf, themesOf, type Wearable } from "./themes/catalogue.ts";
+import { DEFAULT_PAIR, isPair, sideOf, WEARABLES, type Wearable, wearableOf } from "./themes/catalogue.ts";
 import styles from "./themes.module.css";
 
 export const ChangeTheme: Command = {
@@ -123,11 +122,11 @@ function Choices(props: {
 	const id = useId();
 	// The themes offered stay those of the appearance it opened in, whatever the device does meanwhile.
 	const [appearance] = useState(look.shown);
-	const offered: readonly Wearable[] = [...PAIRS, ...themesOf[appearance]];
-	const current = themeOf(look[appearance]);
-	const [highlighted, setHighlighted] = useState<Wearable>(PAIRS.find((pair) => wears(look, pair)) ?? current);
+	const offered = WEARABLES.filter((one) => sideOf(one, appearance).appearance === appearance);
+	const current = look[appearance];
+	const [highlighted, setHighlighted] = useState(wearableOf(current) ?? DEFAULT_PAIR);
 	const tried = sideOf(highlighted, appearance);
-	useLayoutEffect(() => tryOn(tried === current ? undefined : tried), [tried, current]);
+	useLayoutEffect(() => tryOn(tried.id === current ? undefined : tried), [tried, current]);
 
 	const choose = async (theme: Wearable) => {
 		if (wears(look, theme)) return close();
