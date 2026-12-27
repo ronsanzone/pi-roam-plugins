@@ -1,64 +1,57 @@
 # Reach
 
-Reach is how your agents get to you when you aren't looking, and how you answer. It has three ways, and uses the best one you set up:
+Sends messages from agents to your phone by notification, iMessage or Hark.
 
-| Way | Good for | You can answer |
+Needs: a device that allows notifications. iMessage needs a Mac and a separate Apple Account; Hark needs the Sidetone app.
+
+| Way | Used for | Reply |
 | --- | --- | --- |
-| **Notifications** | Anything, privately: only your device can read them | In Roam, which a tap opens |
-| **iMessage** | Talking with one session, such as your assistant | By texting back |
-| **Hark** ([Sidetone](https://sidetone.page)) | Quick questions | On the lock screen: Approve or Deny, Yes or No |
+| Notifications | Everything | In Pi |
+| iMessage | Everything, for one session | By text |
+| [Hark](https://sidetone.page) | Questions only | Approve or Deny, Yes or No, on the lock screen |
 
-A question goes to Hark first, then iMessage, then notifications. Anything else goes to iMessage first, then notifications. Hark gets nothing but those questions, because its server keeps what passes through it. When one way fails, the next is tried.
+Questions go to Hark first, then iMessage, then notifications. Everything else goes to iMessage, then notifications. If one fails, the next is tried.
 
-## Allow a device
+An agent sends a message when you ask for one, such as "tell me on my phone when the build passes".
 
-1. On an iPhone or iPad, open Roam from its home screen icon. Notifications don't work in Safari itself there.
-2. Open your settings, choose **Notifications**, then **Allow notifications here**, and confirm.
+## Notifications
+
+1. On an iPhone or iPad, open Pi from its home screen icon.
+2. In your settings, choose **Notifications → Allow notifications here**.
 3. Choose **Send a test in 10 seconds** and lock the phone.
 
-Each device is allowed on its own. The list shows how the last send to each one went, and turns any of them off.
+Each device is allowed separately. Quiet hours and sent messages are in Global's settings under **Notifications**. Quiet hours start as 22:00 to 07:00; only messages marked urgent ignore them.
 
-## Get told
-
-Ask in any session: "tell me on my phone when the build passes." The agent sends one notification, and a tap on it opens that session. Everything else it writes stays in the session.
-
-Under **Notifications** in Global's settings you see what agents sent and set **Quiet hours**, 22:00 to 07:00 at first. A notification waits until they end, unless the agent marks it as urgent. One that can't be delivered is tried again for about two and a half hours.
-
-## Text a session
-
-The bot needs an Apple Account of its own, and this Mac's Messages must be signed in with it.
+## iMessage
 
 1. Install [imsg](https://github.com/openclaw/imsg): `brew install steipete/tap/imsg`.
-2. In Messages on this Mac, open **Settings**, **iMessage**, sign out, and sign in as the bot.
-3. Give Pi Roam **Full Disk Access** in the Mac's Privacy & Security settings.
-4. In the session that should get your texts, choose **⋯**, **New in…**, **Way to reach you**. Under **iMessage**, write your own number and email, as your iPhone sends from them.
-5. Text the bot. The first time it answers, the Mac asks whether Pi Roam may control Messages: allow it, on the Mac's own screen.
+2. In Messages on the Mac, sign in with the bot's Apple Account.
+3. Give Pi Roam **Full Disk Access** in Privacy & Security.
+4. In the session that should get your texts, choose **⋯ → New in… → Way to reach you**. Under **iMessage**, enter your number and email.
+5. Text the bot. At its first answer, allow Pi Roam to control Messages on the Mac's screen.
 
-When an answer takes more than a few seconds, 👀 comes back first: your text arrived and the agent is working on it. Texts you add within a minute, before the answer, get no other. It is a message of its own, not a reaction on your bubble, because Messages only lets those through while the Mac is unlocked.
+Anyone who can text from an address you list can give the session instructions. Texts from others, group chats and SMS are ignored.
 
-Your texts count as your own words in that session. Texts from anyone else, group chats and SMS never reach it, and nobody else gets an answer. Whoever can text from an address you list can speak as you, so list only what you text from: your number is enough. Attachments arrive as files the agent can open.
+## Hark
 
-## Answer on the lock screen
+1. Install [Sidetone](https://apps.apple.com/us/app/id6794121509), sign in at [sidetone.page](https://sidetone.page) and make a service.
+2. In the place whose sessions may ask, choose **⋯ → New in… → Way to reach you**. Under **Hark**, paste the service's secret address.
 
-1. Install [Sidetone for iPhone](https://apps.apple.com/us/app/id6794121509), sign in at [sidetone.page](https://sidetone.page), and make a service.
-2. In the place whose sessions may ask you, choose **⋯**, **New in…**, **Way to reach you**. Under **Hark**, paste the service's secret address.
+Questions can be answered for a day.
 
-A question can be answered for a day. Your answer goes to the session that asked, together with the question, so a yes is never taken for something else. Only a press comes back, never words, and what the agent answers to it reaches you by iMessage or a notification.
+## Privacy
 
-## Add another way
-
-A provider is one file: `send`, and `receive` if it can be answered on. See `provider.ts` for what it is given and answers, and `provider-hark.ts` for a whole one. Then add its name to `ProviderName` in `contract.ts`, itself to `providers.ts`, its place to `orderOf` in `rules.ts`, and its fields to `channel-settings.tsx`.
-
-## What leaves your Mac
-
-Your Roam encrypts each notification for that one device and hands it to the device's push service: Apple's, Google's or Mozilla's. The service carries it and can't read it. A notification arrives without Tailscale, but opening Roam from it needs the connection Roam itself needs. An iMessage goes through Apple, encrypted end to end. What goes through Hark can be read by its server and is kept there.
+- Notifications are encrypted for your device; Apple, Google or Mozilla carry them.
+- iMessage is encrypted end to end.
+- Hark's server can read and keeps what passes through it.
 
 ## Limits
 
-- Notifications go to the Pi's owner, not to other people you share it with.
-- A session sends at most 10 an hour.
-- iMessage works on the Mac that runs Roam only, while you are logged in there.
-- A device that turned notifications off, or removed Roam, leaves the list at the next send.
+- Notifications go to the Pi's owner only, at most 10 an hour per session.
+- An undelivered notification is retried for about two and a half hours.
+- iMessage works only on the Mac that runs Pi, while you are logged in.
+
+To add another way, see `provider.ts`.
 
 ## Installation
 

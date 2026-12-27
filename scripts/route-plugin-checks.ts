@@ -10,11 +10,13 @@ const siteFiles = new Set([
 	"build.ts",
 	"site-layout.test.ts",
 	"scripts/lib/catalog-theme.ts",
+	"scripts/lib/site-copy.ts",
+	"scripts/lib/site-css.ts",
 	"scripts/lib/social-cards.ts",
 ]);
 
 function siteFile(file: string): boolean {
-	return siteFiles.has(file) || file.startsWith("docs/");
+	return siteFiles.has(file) || file.startsWith("docs/") || file.startsWith("assets/screenshots/");
 }
 
 export function selectPluginsForChangedFiles(changedFiles: readonly string[], allSlugs: readonly string[]): string[] {

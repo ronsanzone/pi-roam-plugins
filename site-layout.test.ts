@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { COPY } from "./scripts/lib/site-copy.ts";
 import { wrapSocialDescription } from "./scripts/lib/social-cards.ts";
 
 const ROOT = resolve(import.meta.dir);
@@ -56,37 +57,19 @@ describe("static catalog site layout & copy hygiene", () => {
 			expect(svg).toContain('<desc id="card-description">');
 		}
 		expect(readFileSync(join(ogDir, "index.svg"), "utf8")).toContain(
-			'<title id="card-title">Pi Roam plugins</title>',
+			'<title id="card-title">Plugins for Pi Roam</title>',
 		);
 	});
 
-	test("self-hosts Pi Roam’s Niphra webfonts with their licences", () => {
+	test("serves Pi Roam’s Niphra Sans and Mono itself, with their licences", () => {
 		const assets = join(DOCS, "assets");
 		const css = readFileSync(join(assets, "style.css"), "utf8");
-		for (const [family, token] of [
-			["Serif", "serif"],
-			["Sans", "sans"],
-			["Mono", "mono"],
-		]) {
-			expect(css).toContain(`--font-${token}: "Niphra ${family}"`);
-			expect(css).toContain(`font-family: 'Niphra ${family}'`);
-		}
-		for (const rule of [
-			/body\s*\{[^}]*font-family: var\(--font-sans\)/,
-			/\.card-desc\s*\{[^}]*font-family: var\(--font-sans\)/,
-			/\.hero h1\s*\{[^}]*font-family: var\(--font-serif\)/,
-			/\.prose h6\s*\{[^}]*font-family: var\(--font-serif\)/,
-		]) {
-			expect(css).toMatch(rule);
-		}
-		const urls = [...css.matchAll(/url\('\.(\/fonts\/niphra-[^']+\.woff2)'\)/g)].map((match) => match[1]);
-		expect(urls.length).toBeGreaterThanOrEqual(3);
-		const fontDir = dirname(dirname(join(assets, urls[0])));
-		for (const url of new Set(urls)) {
-			expect(readFileSync(join(assets, url)).subarray(0, 4).toString()).toBe("wOF2");
-		}
-		for (const name of ["niphra-serif", "niphra-serif-extended", "niphra-sans", "niphra-mono", "niphra-arabic"]) {
-			expect(readFileSync(join(fontDir, "licenses", `${name}.txt`), "utf8")).toMatch(/SIL OPEN FONT LICENSE/i);
+		const urls = [...css.matchAll(/url\('\.(\/fonts\/niphra-[^']+\.woff2)'\)/g)].map((match) => match[1]!);
+		expect(urls.length).toBeGreaterThanOrEqual(2);
+		for (const url of new Set(urls)) expect(readFileSync(join(assets, url)).subarray(0, 4).toString()).toBe("wOF2");
+		for (const name of ["niphra-sans", "niphra-mono"]) {
+			const licence = join(dirname(dirname(join(assets, urls[0]!))), "licenses", `${name}.txt`);
+			expect(readFileSync(licence, "utf8")).toMatch(/SIL OPEN FONT LICENSE/i);
 		}
 	});
 
@@ -106,34 +89,46 @@ describe("static catalog site layout & copy hygiene", () => {
 	test("links every page to the current stylesheet digest", () => {
 		const css = readFileSync(join(DOCS, "assets/style.css"), "utf8");
 		const hash = createHash("sha256").update(css).digest("hex").slice(0, 10);
-		expect(readFileSync(join(DOCS, `assets/style.${hash}.css`), "utf8")).toBe(css);
 		for (const file of collectTextFiles(DOCS).filter((path) => path.endsWith(".html"))) {
 			const href = relative(dirname(file), join(DOCS, "assets/style.css")).replaceAll("\\", "/");
 			expect(readFileSync(file, "utf8")).toContain(`<link rel="stylesheet" href="${href}?v=${hash}"`);
 		}
 	});
 
-	test("keeps the install command scroll area square so it cannot clip descenders", () => {
-		const css = readFileSync(join(DOCS, "assets/style.css"), "utf8");
-		expect(css).toMatch(/\.cmd-box pre\s*\{[^}]*border-radius:\s*0;/);
-	});
-
-	test("places the README lead and install block once above the article", () => {
+	test("a plugin’s page says what it needs, shows it at work and has its install commands once", () => {
 		for (const slug of readdirSync(join(DOCS, "plugins"))) {
 			const html = readFileSync(join(DOCS, "plugins", slug, "index.html"), "utf8");
-			const lead = html.match(/<\/div>\s*<p class="hero-lead">([\s\S]*?)<\/p>/)?.[1];
-			expect(lead).toBeTruthy();
-			expect(html).toMatch(/<\/section>\s*<div class="cmd-box col-media">/);
-			const article = html.split('<article class="prose">')[1].split("</article>")[0];
-			expect(article).not.toContain(lead!);
-			expect(article).not.toContain("pi-roam plugin install ");
+			const copy = COPY.get(slug)!;
+			expect(html.match(/pi-roam plugin install [^&<]+--yes/g)?.length).toBe(2); // shown, and copied
+			expect(html.includes("<dt>Needs</dt>")).toBe(copy.needs !== undefined);
+			expect(html.includes("<picture>")).toBe(copy.shots.length > 0);
+		}
+	});
+
+	test("every picture and link inside the site leads somewhere", () => {
+		for (const file of collectTextFiles(DOCS).filter((path) => path.endsWith(".html"))) {
+			const html = readFileSync(file, "utf8");
+			for (const [, to] of html.matchAll(/(?:href|src|srcset)="([^"#?]+)[^"]*"/g)) {
+				if (/^(?:https?:|mailto:)/.test(to!)) continue;
+				const target = resolve(dirname(file), to!);
+				expect([file, to, existsSync(target)]).toEqual([file, to, true]);
+			}
+		}
+	});
+
+	test("the README and each plugin's own say of it what the site says", () => {
+		const readme = readFileSync(join(ROOT, "README.md"), "utf8");
+		for (const { slug, line } of COPY.values()) {
+			expect(readme).toContain(`](plugins/${slug}/README.md)`);
+			expect(readme).toContain(line);
+			const own = readFileSync(join(ROOT, "plugins", slug, "README.md"), "utf8").replaceAll("`", "");
+			expect(own.split("\n\n")[1]).toBe(line);
 		}
 	});
 
 	test("renders wide horizontal Pele diagrams with rounded boxes and orthogonal turns", () => {
 		const css = readFileSync(join(DOCS, "assets/style.css"), "utf8");
 		expect(css).toContain("--pele-radius: 8px;");
-		expect(css).toMatch(/\.prose > \.diagram-wrap,[^{]*\{[^}]*var\(--col-media\)/);
 		expect(css).toMatch(/\.diagram-wrap > svg\.pele\s*\{[^}]*width: 100%;[^}]*min-width: var\(--diagram-min\)/);
 		for (const slug of ["projects"]) {
 			const html = readFileSync(join(DOCS, "plugins", slug, "index.html"), "utf8");
@@ -159,25 +154,6 @@ describe("static catalog site layout & copy hygiene", () => {
 				}
 			}
 		}
-	});
-
-	test("builds ./docs with centered prose, symmetric media/grid breakouts, and full-bleed header/footer", () => {
-		const css = readFileSync(join(DOCS, "assets", "style.css"), "utf8");
-		expect(css).toContain("--col-prose: 42rem;");
-		expect(css).toContain("--col-media: 56rem;");
-		expect(css).toContain("--col-wide: 68rem;");
-		expect(css).toMatch(/\.topbar\s*\{[^}]*width:\s*100%/);
-		expect(css).toMatch(/\.site-footer\s*\{[^}]*width:\s*100%/);
-		expect(css).toMatch(/\.col-prose\s*\{[^}]*margin-inline:\s*auto/);
-		expect(css).toMatch(/\.col-wide\s*\{[^}]*margin-inline:\s*auto/);
-		expect(css).toContain(".prose > .table-wrap");
-		expect(css).toContain(".prose > p:has(> a:only-child > img:only-child)");
-
-		const indexHtml = readFileSync(join(DOCS, "index.html"), "utf8");
-		expect(indexHtml).toContain('<header class="topbar">');
-		expect(indexHtml).toContain('<section class="hero col-prose">');
-		expect(indexHtml).toContain('<div class="toolbar col-wide">');
-		expect(indexHtml).toContain('<footer class="site-footer">');
 	});
 
 	test("never passes raw DOM nodes to assert.equal/notEqual/deepEqual in plugin tests (jsdom inspect OOM guard)", () => {

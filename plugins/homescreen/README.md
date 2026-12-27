@@ -1,10 +1,11 @@
 # Home screen sign-in
 
-iOS gives a home screen web app its own storage, so Pi starts signed out there, with no address bar to open a sign-in
-link in. This adds a **Paste sign-in link** box to the signed-out page.
+Adds a field for a sign-in link to Pi's signed-out page.
 
-In a signed-in browser: **Your settings** → **Sign-ins and security** → **Sign in another device** → **Copy** (don't
-open the link: it works once). Paste it in the home screen app within 10 minutes.
+Needs: an iPhone or iPad with Pi on its home screen. iOS gives home screen apps their own storage and no address bar, so a sign-in link can't be opened there.
+
+1. In a signed-in browser, open **Your settings → Sign-ins and security → Sign in another device** and choose **Copy**. Don't open the link: it works once.
+2. Paste it in the home screen app within 10 minutes.
 
 ## Installation
 
