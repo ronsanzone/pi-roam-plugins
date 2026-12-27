@@ -4,16 +4,41 @@
 // correction is reported (`corrections`), and the palettes in `themes/` stay as they were copied.
 
 import { alpha, contrast, hued, isGrey, lighter, mix, over, readable, tinge, worst } from "./color.ts";
+import type { ColorName } from "./colors.ts";
 import type { Appearance, ThemeData } from "./themes/theme.ts";
 
-/** Contrast for text, and for what a control can't be told by without. */
+/** Contrast for text, for what a control can't be told by without, and for a hairline. */
 export const TEXT = 4.5;
 export const CONTROL = 3;
+export const HAIRLINE = 1.25;
 
 export const PREFIX = "--semantic-color-";
 
 /** The sidebar's canvas: Pi has one canvas token for both, so `themes.module.css` puts this on the sidebar alone. */
 export const SIDEBAR = "--ronsanzone-themes-sidebar";
+
+/** What a colour stands on, by a name the studio and the agents' tools have words for (`names.ts`). */
+export type Surface = { readonly name: SurfaceName; readonly color: string };
+export type SurfaceName =
+	| "page"
+	| "sidebar"
+	| "menu"
+	| "field"
+	| "fieldHover"
+	| "fieldPressed"
+	| "pageHover"
+	| "sidebarHover"
+	| "menuHover"
+	| "pagePressed"
+	| "sidebarPressed"
+	| "removedWords"
+	| "addedWords"
+	| "accentPressed"
+	| "inverse"
+	| "inversePressed"
+	| "fillText"
+	| "mark"
+	| `${Status}${"" | "Hover" | "Pressed" | "Wash"}`;
 
 /** A colour a theme brought that did not reach its contrast, and what is used instead. */
 export type Correction = {
@@ -24,6 +49,9 @@ export type Correction = {
 	readonly before: number;
 	readonly after: number;
 	readonly needed: number;
+	/** The authored colour it is, and the background it missed by the most. */
+	readonly source: ColorName;
+	readonly forcedBy: Surface;
 };
 
 /** The page's colours as custom properties, by full name. */
@@ -41,7 +69,11 @@ export type Check = {
 	readonly color: string;
 	readonly on: readonly string[];
 	readonly needed: number;
+	/** The authored colour it comes from, on a tinted page. */
+	readonly source: ColorName;
 };
+
+const on = (name: SurfaceName, color: string): Surface => ({ name, color });
 
 /** Pi's own neutrals (graphite in `/tokens.css`), what a page without "Tint with theme" stands on. */
 export const PI_NEUTRALS: Readonly<
@@ -100,6 +132,7 @@ const STATUSES = [
 	{ status: "warning", role: "warning", hue: 80 },
 	{ status: "information", role: "info", hue: 250 },
 ] as const;
+type Status = (typeof STATUSES)[number]["status"];
 
 /**
  * `theme` as tokens. With `tint`, the whole interface takes its colours; without, Pi keeps its own surfaces and text, and
@@ -124,7 +157,8 @@ export function mapTheme(theme: ThemeData, tint: boolean): Mapped {
 		return color;
 	};
 	/** Sets `name` to `color`, corrected until it reaches `needed` on every background of `on`. */
-	const legible = (name: string, color: string, on: readonly string[], needed: number) => {
+	const legible = (name: string, source: ColorName, color: string, surfaces: readonly Surface[], needed: number) => {
+		const on = surfaces.map((surface) => surface.color);
 		const used = readable(color, on, needed);
 		if (used !== color)
 			corrections.push({
@@ -134,8 +168,12 @@ export function mapTheme(theme: ThemeData, tint: boolean): Mapped {
 				before: worst(color, on),
 				after: worst(used, on),
 				needed,
+				source,
+				forcedBy: surfaces.reduce((least, each) =>
+					contrast(color, each.color) < contrast(color, least.color) ? each : least,
+				),
 			});
-		checks.push({ token: name, color: used, on, needed });
+		checks.push({ token: name, color: used, on, needed, source });
 		return put(name, used);
 	};
 
@@ -151,15 +189,24 @@ export function mapTheme(theme: ThemeData, tint: boolean): Mapped {
 	put("background-backdrop", dark ? alpha("#000000", 0.5) : alpha(foreground, 0.2));
 	const hover = put("background-fill-ghost-neutral-hover", alpha(foreground, 0.08));
 	const active = put("background-fill-ghost-neutral-active", alpha(foreground, 0.14));
-	const layers = [canvas, sidebar, surface];
-	const rows = [...layers.map((layer) => over(hover, layer)), over(active, canvas), over(active, sidebar)];
+	const page = on("page", canvas);
+	const menu = on("menu", surface);
+	const field = on("field", fill);
+	const layers = [page, on("sidebar", sidebar), menu];
+	const rows = [
+		on("pageHover", over(hover, canvas)),
+		on("sidebarHover", over(hover, sidebar)),
+		on("menuHover", over(hover, surface)),
+		on("pagePressed", over(active, canvas)),
+		on("sidebarPressed", over(active, sidebar)),
+	];
 
 	// The accent's own ghost fills, and each status's: a faint wash of its colour.
 	const wash = (name: string, color: string) => {
 		put(`background-fill-ghost${name}-hover`, alpha(color, 0.1));
 		return put(`background-fill-ghost${name}-active`, alpha(color, 0.18));
 	};
-	const accentWash = over(wash("", roles.accentSolid), canvas);
+	const accentWash = on("accentPressed", over(wash("", roles.accentSolid), canvas));
 
 	// Status fills, deep enough to tell a diff's added lines from its removed ones, and their steps.
 	const statuses = STATUSES.map(({ status, role, hue }) => {
@@ -167,74 +214,100 @@ export function mapTheme(theme: ThemeData, tint: boolean): Mapped {
 		const color = roles[`${role}Solid`];
 		// A theme all in greys has no hue to tell a failure from a success by: it gets a muted one.
 		return isGrey(roles.dangerSolid)
-			? { status, text: hued(text, hue, 0.09), color: hued(color, hue, 0.09) }
-			: { status, text, color };
+			? { status, role, text: hued(text, hue, 0.09), color: hued(color, hue, 0.09) }
+			: { status, role, text, color };
 	});
 	const container = (color: string, more: number) =>
 		tinge(canvas, color, (dark ? 0.17 : 0.09) + more, (dark ? 0.056 : 0.042) + more / 4);
-	const tinted = statuses.map(({ status, color }) => put(`background-fill-secondary-${status}`, container(color, 0)));
+	const tinted = statuses.map(({ status, color }) =>
+		on(status, put(`background-fill-secondary-${status}`, container(color, 0))),
+	);
 
 	// Text.
 	// A diff marks the words that changed in its lines with the pressed step of their fill.
-	const words = statuses.slice(0, 2).map(({ color }) => container(color, 0.1));
-	const everywhere = [...layers, fill, ...rows, ...tinted];
+	const words = [
+		on("removedWords", container(statuses[0]!.color, 0.1)),
+		on("addedWords", container(statuses[1]!.color, 0.1)),
+	];
+	const everywhere = [...layers, field, ...rows, ...tinted];
 	const primary = legible(
 		"text-primary",
+		"foreground",
 		foreground,
-		[...everywhere, ...words, fillHover, fillActive, accentWash],
+		[...everywhere, ...words, on("fieldHover", fillHover), on("fieldPressed", fillActive), accentWash],
 		TEXT,
 	);
 	const secondary = legible(
 		"text-secondary",
+		"secondary",
 		tint ? roles.secondary : own.secondary,
 		[...everywhere, accentWash],
 		TEXT,
 	);
-	legible("text-on-secondary-fill", mix(primary, canvas, 0.12), [fill, fillHover, fillActive], TEXT);
-	legible("text-link", roles.accent, [...layers, fill, ...rows, accentWash], TEXT);
+	legible(
+		"text-on-secondary-fill",
+		"foreground",
+		mix(primary, canvas, 0.12),
+		[field, on("fieldHover", fillHover), on("fieldPressed", fillActive)],
+		TEXT,
+	);
+	legible("text-link", "accent", roles.accent, [...layers, field, ...rows, accentWash], TEXT);
 
 	// Edges. A hairline only divides; `border-primary` outlines checkboxes and radios, so it must be seen.
 	put("border-edge", alpha(foreground, 0.14));
-	put("border-secondary", readable(tint ? roles.strokeSubtle : own.fill, [canvas, sidebar], 1.25));
-	legible("border-primary", tint ? roles.tertiary : own.secondary, layers, CONTROL);
+	legible("border-secondary", "strokeSubtle", tint ? roles.strokeSubtle : own.fill, layers.slice(0, 2), HAIRLINE);
+	legible("border-primary", "tertiary", tint ? roles.tertiary : own.secondary, layers, CONTROL);
 
 	// Filled controls: one text colour stands on all of them, so the fills adapt to it.
-	const on = put("text-on-primary-fill", roles.accentOnSolid);
-	const onIsDark = contrast(on, "#ffffff") > contrast(on, "#000000");
-	const solid = (name: string, color: string) => {
-		const base = legible(`background-fill-primary${name}`, color, [on], TEXT);
+	const onFill = put("text-on-primary-fill", roles.accentOnSolid);
+	const onIsDark = contrast(onFill, "#ffffff") > contrast(onFill, "#000000");
+	const solid = (name: string, source: ColorName, color: string) => {
+		const base = legible(`background-fill-primary${name}`, source, color, [on("fillText", onFill)], TEXT);
 		// Away from the text, so contrast only grows.
 		const toward = onIsDark ? 1 : -1;
 		put(`background-fill-primary${name}-hover`, lighter(base, toward * 0.035));
 		put(`background-fill-primary${name}-active`, lighter(base, toward * 0.07));
 	};
-	solid("", roles.accentSolid);
-	solid("-neutral", tint ? roles.secondary : own.secondary);
+	solid("", "accentSolid", roles.accentSolid);
+	solid("-neutral", "secondary", tint ? roles.secondary : own.secondary);
 
-	for (const [at, { status, text, color }] of statuses.entries()) {
-		const washed = over(wash(`-${status}`, color), canvas);
+	for (const [at, { status, role, text, color }] of statuses.entries()) {
+		const washed = on(`${status}Wash`, over(wash(`-${status}`, color), canvas));
 		const resting = tinted[at]!;
 		const containerHover = container(color, 0.05);
 		const containerActive = container(color, 0.1);
 		put(`background-fill-secondary-${status}-hover`, containerHover);
 		put(`background-fill-secondary-${status}-active`, containerActive);
-		solid(`-${status}`, color);
-		legible(`text-${status}`, text, [...layers, fill, ...rows, washed, resting], TEXT);
-		legible(`text-on-secondary-fill-${status}`, text, [resting, containerHover, containerActive], TEXT);
-		legible(`border-${status}`, color, [canvas, surface], CONTROL);
-		if (status !== "information") legible(`focus-ring-${status}`, color, [...layers, fill], CONTROL);
+		solid(`-${status}`, `${role}Solid`, color);
+		legible(`text-${status}`, role, text, [...layers, field, ...rows, washed, resting], TEXT);
+		const steps = [resting, on(`${status}Hover`, containerHover), on(`${status}Pressed`, containerActive)];
+		legible(`text-on-secondary-fill-${status}`, role, text, steps, TEXT);
+		legible(`border-${status}`, `${role}Solid`, color, [page, menu], CONTROL);
+		if (status !== "information") legible(`focus-ring-${status}`, `${role}Solid`, color, [...layers, field], CONTROL);
 	}
 
 	// What is chosen: checkboxes, radios, switches, sliders.
 	const mark = put("icon-on-selected-fill", dark ? canvas : "#ffffff");
 	const knob = put("background-switch-knob", mark);
-	const chosen = legible("background-fill-selected", roles.accentSolid, [canvas, surface, mark], CONTROL);
+	const chosen = legible(
+		"background-fill-selected",
+		"accentSolid",
+		roles.accentSolid,
+		[page, menu, on("mark", mark)],
+		CONTROL,
+	);
 	put("background-fill-selected-hover", lighter(chosen, dark ? 0.035 : -0.035));
 	put("background-fill-selected-active", lighter(chosen, dark ? 0.07 : -0.07));
-	legible("background-switch", tint ? roles.tertiary : own.secondary, [canvas, surface, knob], CONTROL);
+	legible(
+		"background-switch",
+		"tertiary",
+		tint ? roles.tertiary : own.secondary,
+		[page, menu, on("mark", knob)],
+		CONTROL,
+	);
 
 	// Focus: the ring, and the halo some controls show alone, so it too has to be seen.
-	const ring = legible("focus-ring", roles.accentSolid, [...layers, fill], CONTROL);
+	const ring = legible("focus-ring", "accentSolid", roles.accentSolid, [...layers, field], CONTROL);
 	const halo = (color: string) => {
 		let opacity = 0.5;
 		while (
@@ -251,26 +324,32 @@ export function mapTheme(theme: ThemeData, tint: boolean): Mapped {
 	const inverse = put("background-fill-inverse", foreground);
 	put("background-fill-inverse-hover", mix(inverse, canvas, 0.08));
 	const inverseActive = put("background-fill-inverse-active", mix(inverse, canvas, 0.16));
-	legible("text-on-inverse-fill", canvas, [inverse, inverseActive], TEXT);
+	legible(
+		"text-on-inverse-fill",
+		"background",
+		canvas,
+		[on("inverse", inverse), on("inversePressed", inverseActive)],
+		TEXT,
+	);
 
 	// Code, on the page, in a block and on a diff's lines.
-	const codeOn = [canvas, surface, fill, ...tinted, ...words];
-	const [, red, green, yellow, blue, magenta, cyan] = ansi as [string, ...string[]];
+	const codeOn = [page, menu, field, ...tinted, ...words];
+	const [, , green, yellow, blue, magenta, cyan] = ansi as [string, ...string[]];
 	put("text-code", primary);
 	put("text-code-variable", primary);
-	legible("text-code-comment", tint ? roles.tertiary : own.secondary, codeOn, TEXT);
-	legible("text-code-punctuation", secondary, codeOn, TEXT);
-	legible("text-code-keyword", magenta!, codeOn, TEXT);
-	legible("text-code-function", blue!, codeOn, TEXT);
-	legible("text-code-string", green!, codeOn, TEXT);
-	legible("text-code-number", yellow!, codeOn, TEXT);
-	legible("text-code-type", cyan!, codeOn, TEXT);
+	legible("text-code-comment", "tertiary", tint ? roles.tertiary : own.secondary, codeOn, TEXT);
+	legible("text-code-punctuation", "secondary", secondary, codeOn, TEXT);
+	legible("text-code-keyword", "ansi5", magenta!, codeOn, TEXT);
+	legible("text-code-function", "ansi4", blue!, codeOn, TEXT);
+	legible("text-code-string", "ansi2", green!, codeOn, TEXT);
+	legible("text-code-number", "ansi3", yellow!, codeOn, TEXT);
+	legible("text-code-type", "ansi6", cyan!, codeOn, TEXT);
 
 	// People in a conversation, and charts: the terminal's colours, the bright ones for more.
-	for (const [at, color] of [blue, red, green, magenta, cyan, yellow].entries())
-		legible(`text-message-sender-${at + 1}`, color!, [canvas, fill], TEXT);
-	for (const [at, color] of [4, 5, 6, 2, 3, 1, 12, 13, 14, 10].entries())
-		legible(`background-fill-data-viz-${(at + 1) * 100}`, ansi[color]!, [canvas, surface], CONTROL);
+	for (const [at, color] of ([4, 1, 2, 5, 6, 3] as const).entries())
+		legible(`text-message-sender-${at + 1}`, `ansi${color}`, ansi[color]!, [page, field], TEXT);
+	for (const [at, color] of ([4, 5, 6, 2, 3, 1, 12, 13, 14, 10] as const).entries())
+		legible(`background-fill-data-viz-${(at + 1) * 100}`, `ansi${color}`, ansi[color]!, [page, menu], CONTROL);
 
 	const kept = Object.entries(tokens).filter(([name]) => tint || !INTERFACE.includes(name));
 	const isKept = new Set(kept.map(([name]) => name));

@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { it } from "node:test";
 import { contrast, distance, over } from "../color.ts";
+import { COLOR_NAMES, colorOf, isUnused, withColor } from "../colors.ts";
 import { DEFAULT_THEME, THEMES, themeOf, themesOf } from "../themes/catalogue.ts";
 import { mapTheme, PI_NEUTRALS, PREFIX, SIDEBAR } from "../tokens.ts";
 
@@ -198,4 +199,44 @@ it("keeps statuses, a diff's lines and the page's layers apart", () => {
 		apart("text and supporting text", get("text-primary"), get("text-secondary"), 0.08);
 	}
 	assert.deepEqual(failures, []);
+});
+
+it("reads and changes each of a theme's 38 colours by its name", () => {
+	const theme = themeOf("waffle-cat");
+	assert.equal(new Set(COLOR_NAMES).size, 38);
+	for (const name of COLOR_NAMES) {
+		const changed = withColor(theme, name, "#123456");
+		assert.equal(colorOf(changed, name), "#123456", name);
+		assert.deepEqual(withColor(changed, name, colorOf(theme, name)), theme, name);
+	}
+});
+
+it("names as unused exactly the colours that change nothing on the page", () => {
+	for (const id of ["waffle-cat", "glacier-mint"]) {
+		const theme = themeOf(id);
+		const drawn = JSON.stringify(mapTheme(theme, true).tokens);
+		for (const name of COLOR_NAMES)
+			assert.equal(
+				JSON.stringify(mapTheme(withColor(theme, name, "#8040c0"), true).tokens) === drawn,
+				isUnused(name, theme),
+				`${id} ${name}`,
+			);
+	}
+});
+
+it("says of every corrected colour which one it was and the background it missed by the most", () => {
+	const theme = themeOf("waffle-cat");
+	const link = mapTheme(theme, true).corrections.find(({ token }) => token === "text-link")!;
+	assert.deepEqual(
+		[link.source, link.from, link.to, link.forcedBy.name],
+		["accent", "#c87d2a", "#e79a4b", "pagePressed"],
+	);
+	for (const each of THEMES)
+		for (const { token, from, before, forcedBy } of mapTheme(each, true).corrections)
+			assert.equal(contrast(from, forcedBy.color), before, `${each.id} ${token}`);
+	// A light theme's hairlines are too faint as they come: that is said too.
+	const hairline = mapTheme(themeOf("glacier-mint"), true).corrections.find(
+		({ token }) => token === "border-secondary",
+	);
+	assert.equal(hairline?.source, "strokeSubtle");
 });
