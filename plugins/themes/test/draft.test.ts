@@ -123,13 +123,13 @@ it("remembers whole-draft changes and goes back to before one, without losing th
 		// One colour on its way to where it rests is one change; the colour it has already is none.
 		for (const value of ["#111111", "#222222", "#222222"])
 			await edit.setColor({ side: "dark", color: "accent", value }, ctx);
-		await edit.setSide({ side: "dark", theme: themeOf("merino-dark") }, ctx);
+		await edit.setSide({ side: "dark", theme: themeOf("yuki-akari-dark") }, ctx);
 		assert.deepEqual(await kinds(3), ["side", "color", "side"]);
 		await edit.goBack({ change: edit.changes.value[0]!.id }, ctx);
 		assert.deepEqual(await kinds(4), ["back", "side", "color", "side"]);
 		await until(edit.draft, ({ dark }) => dark?.roles.accent === "#222222", within("before the overwriting", ctx));
 		await edit.goBack({ change: edit.changes.value[0]!.id }, ctx);
-		await until(edit.draft, ({ dark }) => dark?.id === "merino-dark", within("the undo undone", ctx));
+		await until(edit.draft, ({ dark }) => dark?.id === "yuki-akari-dark", within("the undo undone", ctx));
 		await assert.rejects(edit.goBack({ change: "nope" }, ctx), /remembers no such change/);
 	});
 });
@@ -140,7 +140,7 @@ it("lets an agent read a comment, change the draft and answer, each request one 
 	const owner = await machineOwner(server, context);
 	const by = { kind: "person", person: owner.person } as const;
 	const pi = await server.host.root(async (ctx) => (await ctx.get(Things, {})).pi({}, ctx), context);
-	const light = { ...themeOf("glacier-mint"), id: "waffle-cat-light", name: "Waffle Cat, light" };
+	const light = { ...themeOf("yuki-akari-light"), id: "waffle-cat-light", name: "Waffle Cat, light" };
 	const code = `const d = "ronsanzone__themes__draft__";
 		const [{ thing: draft }] = await tools.pi__things__workspace__things({ kind: "ronsanzone__themes__draft" });
 		const { draft: now, changed } = await tools[d + "read"]({ draft });

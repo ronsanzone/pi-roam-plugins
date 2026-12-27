@@ -252,7 +252,7 @@ ${plugins.map(row).join("\n")}
         </ul>
       </div>`).join("\n")}
     </section>
-${["projects", "wake", "themes"].map(show).join("\n")}
+${["projects", "wake", "themes", "duo"].map(show).join("\n")}
     <section class="wide install" id="install">
       <h2>Install</h2>
       <div class="steps">

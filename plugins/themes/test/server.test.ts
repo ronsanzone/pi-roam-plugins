@@ -1,6 +1,6 @@
 // The preferences on a real server: a person's picks are theirs alone and outlive a restart; an unknown theme is refused.
 import assert from "node:assert/strict";
-import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { after, afterEach, beforeEach, it } from "node:test";
@@ -36,9 +36,9 @@ async function darkTheme(name: string, expected: string, pick?: string): Promise
 }
 
 it("keeps each person's theme, on every page of theirs and over a restart", async () => {
-	await darkTheme("anna", "merino-dark");
+	await darkTheme("anna", "yuki-akari-dark");
 	await darkTheme("anna", "waffle-cat", "waffle-cat");
-	await darkTheme("ben", "merino-dark");
+	await darkTheme("ben", "yuki-akari-dark");
 	server = await server.restart(context);
 	await darkTheme("anna", "waffle-cat");
 	assert.deepEqual(server.errors, []);
@@ -46,11 +46,26 @@ it("keeps each person's theme, on every page of theirs and over a restart", asyn
 
 it("refuses a theme it doesn't have, and a light one as the dark one", async () => {
 	await assert.rejects(darkTheme("anna", "", "no-such-theme"));
-	await assert.rejects(darkTheme("anna", "", "glacier-mint"));
-	await darkTheme("anna", "merino-dark");
+	await assert.rejects(darkTheme("anna", "", "yuki-akari-light"));
+	await darkTheme("anna", "yuki-akari-dark");
 });
 
 it("puts the head script in every page", async () => {
 	const page = await (await fetch(`http://127.0.0.1:${server.port}/`)).text();
 	assert.match(page, /ronsanzone\.themes\.first-paint/);
+});
+
+it("lands on the default for a person whose theme is gone, with no error", async () => {
+	await darkTheme("anna", "waffle-cat", "waffle-cat");
+	const catalogue = join(ROOT, "themes/catalogue.ts");
+	const whole = readFileSync(catalogue, "utf8");
+	writeFileSync(catalogue, whole.replace("[...PAIRS, WAFFLE_CAT]", "PAIRS"));
+	try {
+		server = await server.restart(context);
+		await darkTheme("anna", "yuki-akari-dark");
+		await darkTheme("anna", "yama-budo-dark", "yama-budo-dark");
+		assert.deepEqual(server.errors, []);
+	} finally {
+		writeFileSync(catalogue, whole);
+	}
 });

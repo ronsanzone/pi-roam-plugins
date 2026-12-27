@@ -1,12 +1,18 @@
 # Roam Themes
 
-48 color themes, three layout styles and a theme editor.
+Color themes Yuki-akari, Yama-budo and Waffle Cat, layout styles and a theme editor.
+
+| Theme | Light | Dark |
+|---|---|---|
+| Yuki-akari (default) | Yes | Yes |
+| Yama-budo | Yes | Yes |
+| Waffle Cat | No | Yes |
 
 ## Use
 
 In your settings, under **Themes**:
 
-- **Your pairs:** a light and a dark theme together.
+- **Pairs:** a light and a dark theme together.
 - **Color scheme:** Auto, Light or Dark.
 - **Look:** the layout style.
 - **Tint with theme:** off, only links, buttons, focus, status and code take the theme's colors.
@@ -37,10 +43,8 @@ In a session, choose **+ → New… → Theme draft**, or ask an agent for one. 
 
 ## Sources
 
-- 41 themes: the palettes of the Rex terminal app, by Superlogical.
 - Waffle Cat, and the dark side of Yama-budo: [OldJobobo/waffle-cat](https://github.com/OldJobobo/waffle-cat) by John Stuart Brown (MIT). See `THIRD-PARTY.md`.
-- Threads Dark and Threads Light: greys after Amp's pages.
-- Yuki-akari, and the light side of Yama-budo: made here.
+- Yuki-akari, and the light side of Yama-budo: made for this plugin.
 
 How looks and color tokens work is in [NOTES.md](NOTES.md).
 

@@ -26,8 +26,6 @@ looks once.
 
 ## Where the colors come from
 
-The 41 Rex palettes are those of the Rex terminal app, by Superlogical.
-
 ### The pairs
 
 The owner chose their colors, side by side in the theme studio. They stand in `themes/pairs.ts`, the newest season first.
@@ -39,11 +37,6 @@ The owner chose their colors, side by side in the theme studio. They stand in `t
   pale paper.
 
 To rename a pair, change its `name` there. The ids stay: people's choices are kept by them.
-
-### Threads Dark and Threads Light
-
-The neutrals, hairlines and status colors follow Amp's pages: near-black on near-white and back, with no accent color. The
-terminal's other colors were chosen to sit with them.
 
 ### Waffle Cat
 
@@ -63,13 +56,13 @@ own Zed, pi and theme picker files, which differ:
 ## How a theme becomes Pi's colors
 
 `tokens.ts` maps a theme to Pi's `--semantic-color-*` tokens, which `page-colors.ts` sets on `<html>`. The page and
-terminals use the theme's own background, the sidebar and menus Rex's sidebar and raised surfaces. Hover, pressed and
+terminals use the theme's own background, the sidebar and menus its sidebar and raised colors. Hover, pressed and
 tinted fills are derived. A head script puts the last look on the page before its first paint.
 
 Text reaches 4.5:1 on every background Pi draws it on (also hovered rows and a diff's lines), and what a control is told by
 3:1. A color that misses is made lighter or darker by the least that does; the theme studio shows each, and
 `scripts/contrast-report.ts` writes them all to a file. Hairlines are held to 1.25:1.
-The two Silver Point themes are all greys, so their status colors get a muted hue to tell a failure from a success.
+In a theme all in greys, a draft say, the status colors get a muted hue to tell a failure from a success.
 
 The sidebar's own background is the one thing not done by tokens: Pi has a single token for both, so one CSS rule finds the
 sidebar by the coding app's `data-coding-sidebar` and `data-coding-drawer-kept`. If Pi renames them, the sidebar takes the

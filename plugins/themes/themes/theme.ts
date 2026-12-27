@@ -1,4 +1,4 @@
-// What a theme is: a terminal palette (as Ghostty and Rex have it) and the interface colours the token mapping starts
+// What a theme is: a terminal palette (as Ghostty has it) and the interface colours the token mapping starts
 // from. Every colour is `#rrggbb`: Pi's terminal reads no `color(display-p3 …)`.
 
 export type Appearance = "light" | "dark";
