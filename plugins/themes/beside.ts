@@ -7,7 +7,7 @@ import { useMemo } from "react";
 import { type Draft, type DraftId, DraftKind, type Side } from "./contract.ts";
 import { messages } from "./messages.ts";
 import type { PickGroup } from "./pick.tsx";
-import { DEFAULT_THEME, THEMES, themeOf, themesOf } from "./themes/catalogue.ts";
+import { DEFAULT_PAIR, isPair, sideOf, WEARABLES, type Wearable, wearableOf } from "./themes/catalogue.ts";
 import type { ThemeData } from "./themes/theme.ts";
 
 const READ = ["draft"] as const;
@@ -30,11 +30,9 @@ export type Beside = {
 	readonly of?: Commented;
 };
 
-const optionsOf = (themes: readonly ThemeData[]) => themes.map(({ id, name }) => ({ value: id, label: name }));
-
 /**
  * The choices beside `side` of `draft`, and the one `picked`; without one, what the draft started from, else the next
- * draft. Another draft shows the same side, or the one it has. `steps` go one by one: the other drafts, else the themes.
+ * draft. Another draft or a theme shows the same side, or the one it has. `steps` go one by one: the other drafts, else the themes.
  */
 export function useBeside(
 	{ workspace, thing }: { readonly workspace: WorkspaceId; readonly thing: DraftId },
@@ -73,27 +71,29 @@ export function useBeside(
 		return [{ value: id, label, theme, of: { thing: id, name, comments, discuss: hold.held.can.discuss }, at }];
 	});
 	const mine: Beside = { value: OTHER, label: t("sideOf", name, other), theme: draft[other] };
-	const themes = { light: optionsOf(themesOf.light), dark: optionsOf(themesOf.dark) };
-	const labels = { light: t("lightThemes"), dark: t("darkThemes") };
+	const shipped = (one: Wearable): Beside => {
+		const alone = !isPair(one) && one.appearance !== side;
+		return { value: one.id, label: alone ? t("sideOf", one.name, other) : one.name, theme: sideOf(one, side) };
+	};
+	const themes = WEARABLES.map(shipped);
 	const groups = [
 		{ label: t("drafts"), options: mine.theme === null ? drafts : [...drafts, mine] },
-		{ label: labels[side], options: themes[side] },
-		{ label: labels[other], options: themes[other] },
+		{ label: t("themes"), options: themes },
 	];
-	const shipped = (id: string): Beside => ({ value: id, label: themeOf(id).name, theme: themeOf(id) });
-	const found = (value: string) =>
-		[...drafts, mine].find((each) => each.value === value) ??
-		(THEMES.some(({ id }) => id === value) ? shipped(value) : undefined);
+	const found = (value: string) => {
+		const one = wearableOf(value);
+		return [...drafts, mine].find((each) => each.value === value) ?? (one && shipped(one));
+	};
+	/** What it started from, or the default pair where that is gone; not a theme of the other side alone. */
+	const from = draft.from === null ? undefined : (wearableOf(draft.from) ?? DEFAULT_PAIR);
 	const first =
-		draft.from !== null && themeOf(draft.from).appearance === side
-			? shipped(draft.from)
-			: (drafts.find(({ at }) => at > own) ??
-				drafts[0] ??
-				(mine.theme === null ? shipped(DEFAULT_THEME[side]) : mine));
+		from !== undefined && sideOf(from, side).appearance === side
+			? shipped(from)
+			: (drafts.find(({ at }) => at > own) ?? drafts[0] ?? (mine.theme === null ? shipped(DEFAULT_PAIR) : mine));
 	return {
 		groups,
 		beside: (picked === null ? undefined : found(picked)) ?? first,
-		steps: (drafts.length > 0 ? drafts : themes[side]).map(({ value }) => value),
+		steps: (drafts.length > 0 ? drafts : themes).map(({ value }) => value),
 		name,
 	};
 }

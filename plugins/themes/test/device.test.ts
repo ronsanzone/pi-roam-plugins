@@ -19,9 +19,9 @@ it("draws the default pair, the device's appearance deciding, until a person pic
 				`document.documentElement.style.getPropertyValue("--semantic-color-background-canvas") === ${JSON.stringify(themeOf(id).background)}`,
 			);
 		await page.open("/");
-		await shows("merino-dark");
+		await shows("yuki-akari-dark");
 		await browser.colorScheme("light");
-		await shows("glacier-mint");
+		await shows("yuki-akari-light");
 		assert.ok(await browser.evaluate(`document.documentElement.hasAttribute(${JSON.stringify(TINTED)})`));
 		assert.deepEqual([browser.errors, page.server.errors], [[], []]);
 	} finally {

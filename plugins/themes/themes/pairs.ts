@@ -1,4 +1,4 @@
-// The pairs the owner chose to wear for a season: a light and a dark theme put on together. Each side is a theme like any
+// The pairs: a light and a dark theme the owner chose to wear together for a season. Each side is a theme like any
 // other too. A pair's `name` is the only place its name stands; the ids are what people's choices are kept by, so they
 // stay when a name changes. The first pair is listed first: a new season goes on top.
 
@@ -24,7 +24,7 @@ function pair(about: Omit<Pair, Appearance>, light: Colors, dark: Colors): Pair 
 	};
 }
 
-const YUKI_AKARI = pair(
+export const YUKI_AKARI = pair(
 	{ id: "yuki-akari", name: "Yuki-akari", season: "winterSeason", means: "yukiAkariMeans" },
 	{
 		background: "#e8ecea",

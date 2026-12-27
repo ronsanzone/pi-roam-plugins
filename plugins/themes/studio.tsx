@@ -37,7 +37,7 @@ import styles from "./studio.module.css";
 import { Changes } from "./studio-changes.tsx";
 import { ColorDetail, ColorList } from "./studio-colors.tsx";
 import { Comments, Remark } from "./studio-comments.tsx";
-import { THEMES, themeOf, themesOf } from "./themes/catalogue.ts";
+import { DEFAULT_PAIR, themeOf, themesOf, WEARABLES } from "./themes/catalogue.ts";
 import type { ThemeData } from "./themes/theme.ts";
 import { TwinFrame } from "./twin-frame.tsx";
 
@@ -61,7 +61,8 @@ const FULL = "full";
 
 type Trying = { readonly side: Side; readonly name: ColorName; readonly value: string };
 
-const optionsOf = (themes: readonly ThemeData[]) => themes.map(({ id, name }) => ({ value: id, label: name }));
+const optionsOf = (themes: readonly { readonly id: string; readonly name: string }[]) =>
+	themes.map(({ id, name }) => ({ value: id, label: name }));
 
 export function Studio({ held, workspace, thing }: ThingViewProps<typeof DraftKind, typeof STUDIO_READ>) {
 	const { t } = useMessages(messages);
@@ -278,7 +279,7 @@ export function Studio({ held, workspace, thing }: ThingViewProps<typeof DraftKi
 									}}
 									groups={[
 										{
-											label: t(side === "light" ? "lightThemes" : "darkThemes"),
+											label: t("themes"),
 											options: optionsOf(themesOf[side]),
 										},
 									]}
@@ -424,11 +425,11 @@ function Full(props: {
 	);
 }
 
-/** The make form: the theme a draft starts from. */
+/** The make form: the pair or the theme a draft starts from. */
 export function DraftMake({ onState, prefill }: MakeProps<Static<typeof DraftInput>>) {
 	const { t } = useMessages(messages);
-	const [from, setFrom] = useState<string>(prefill?.from ?? "waffle-cat");
-	useMakeState(onState, () => ({ kind: "ready", input: from === "" ? {} : { from: themeOf(from).id } }), [from]);
+	const [from, setFrom] = useState<string>(prefill?.from ?? DEFAULT_PAIR.id);
+	useMakeState(onState, () => ({ kind: "ready", input: from === "" ? {} : { from } }), [from]);
 	return (
 		<RowList>
 			<PickRow
@@ -436,7 +437,7 @@ export function DraftMake({ onState, prefill }: MakeProps<Static<typeof DraftInp
 				description={t("startMeans")}
 				label={t("startFrom")}
 				onPick={setFrom}
-				options={[{ value: "", label: t("nothing") }, ...optionsOf(THEMES)]}
+				options={[{ value: "", label: t("nothing") }, ...optionsOf(WEARABLES)]}
 				value={from}
 			/>
 		</RowList>

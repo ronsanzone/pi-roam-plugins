@@ -109,8 +109,8 @@ beforeEach(async () => {
 			const things = await ctx.get(Things, {});
 			return (await makeThing(things, DraftKind, { workspace: session, name, input, by }, ctx)).thing;
 		});
-	one = await draft("One", { dark: dark("#101820"), light: themeOf("orchard-breeze") });
-	two = await draft("Two", { dark: dark("#201018"), light: themeOf("glacier-mint") });
+	one = await draft("One", { dark: dark("#101820"), light: themeOf("yama-budo-light") });
+	two = await draft("Two", { dark: dark("#201018"), light: themeOf("yuki-akari-light") });
 	await page.open(`/at/w/${session}?app=pi.coding.app`);
 	await page.browser.wait(`document.querySelector("[data-composer-field]") !== null`);
 	await page.browser.type("[data-composer-field] [contenteditable], [data-composer-field] textarea", "Tell me more.");
@@ -155,8 +155,7 @@ it("opens for choosing, compares with another draft, live, and keeps what a pers
 	);
 	assert.deepEqual(groups, [
 		["Drafts", "Two", "One, light"],
-		["Dark themes", "Merino Dark", "Waffle Cat"],
-		["Light themes", "Glacier Mint", themeOf("yama-budo-light").name],
+		["Themes", "Yuki-akari", "Yama-budo"],
 	]);
 	await press(option("Two"));
 	await ready();
@@ -168,7 +167,7 @@ it("opens for choosing, compares with another draft, live, and keeps what a pers
 	);
 	// The other side of both, and back.
 	await press(button("Light"));
-	const [mine, theirs] = [themeOf("orchard-breeze").background, themeOf("glacier-mint").background];
+	const [mine, theirs] = [themeOf("yama-budo-light").background, themeOf("yuki-akari-light").background];
 	assert.deepEqual(await grounds(), [mine, theirs]);
 	await press(button("Dark"));
 	await editing();

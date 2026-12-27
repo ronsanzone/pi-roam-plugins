@@ -87,8 +87,8 @@ export default defineFacet((_host, self) => {
 			defineTool({
 				name: "make",
 				description:
-					`Makes a theme draft in your session, or in a place (${WORKSPACE_FROM}): from a theme the plugin ships (` +
-					"`from`, its id, such as `waffle-cat`), from whole sides you give, or empty. Answers `{ draft }`; show it " +
+					`Makes a theme draft in your session, or in a place (${WORKSPACE_FROM}): from a pair or a theme the plugin ships (` +
+					"`from`, its id; a pair fills both sides), from whole sides you give, or empty. Answers `{ draft }`; show it " +
 					`with ${agentTool(Workspace.name, "open")}. ${MAKER_NOTE}`,
 				parameters: obj({
 					workspace: opt(WorkspaceId),

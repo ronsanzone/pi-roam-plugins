@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.7.0]
+
+### Changed
+
+- Yuki-akari is the theme you start with, by day and by night. If you wore a theme that is gone, you wear Yuki-akari now.
+- With fewer themes to choose from, your settings show them all at once, and Change Theme is a short list without a search.
+- A theme draft can start from a pair, with both sides filled. In the studio, a theme you compare with follows Light and
+  Dark.
+
+### Removed
+
+- The 41 themes of the Rex terminal app, and the greys Threads Dark and Threads Light. The look Threads stays. Your
+  own drafts keep their colors, also those that started from one.
+
 ## [0.6.0]
 
 ### Added
