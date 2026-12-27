@@ -1,11 +1,11 @@
 # Changelog
 
-## [Unreleased]
+## [0.3.1]
 
 ### Changed
 
+- The README is shorter.
 - Needs Pi Roam 1.12 or newer.
-- On a phone, what other plugins put in the title bar stands at its end, beside the bot.
 
 ## [0.3.0]
 

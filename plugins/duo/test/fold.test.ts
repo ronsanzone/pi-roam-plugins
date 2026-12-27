@@ -32,6 +32,7 @@ const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const BROWSER = { timeout: 90_000, skip: process.env.CHROMIUM_BIN === undefined ? "no CHROMIUM_BIN" : false };
 /** What a home screen web app gets of the glass (iOS 27.3), 84 points at the right its safe area. */
 const CLOSED = { width: 466, height: 678, phone: true };
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 Version/27.3 Mobile/15E148";
 const OPEN = { width: 951, height: 669, phone: true };
 
 let folder: string;
@@ -51,6 +52,15 @@ async function when(what: string, expression: string): Promise<void> {
 }
 async function pose(size: typeof CLOSED): Promise<void> {
 	await page.browser.size(size);
+	// iOS tells the closed display's size in every pose.
+	await page.browser.call("Emulation.setDeviceMetricsOverride", {
+		width: size.width,
+		height: size.height,
+		screenWidth: 466,
+		screenHeight: 678,
+		deviceScaleFactor: 1,
+		mobile: true,
+	});
 	await page.browser.call("Emulation.setSafeAreaInsetsOverride", {
 		insets: { top: 0, right: 84, bottom: 34, left: 0 },
 	});
@@ -115,8 +125,9 @@ describe("the page on an iPhone Duo", BROWSER, () => {
 				await until(feed.view, (view) => JSON.stringify(view).includes(`Line ${part}.9`), within("an answer", ctx));
 			}, context);
 		address = `${page.origin}/w/${made.pi}/${made.home}/${session}`;
-		await page.browser.open(address);
+		await page.browser.call("Emulation.setUserAgentOverride", { userAgent: IPHONE });
 		await close();
+		await page.browser.open(address);
 		await when("the conversation", TOP);
 	});
 	after(async () => {
@@ -191,5 +202,24 @@ describe("the page on an iPhone Duo", BROWSER, () => {
 		);
 		await see(`document.querySelector('[data-pane-tabs] button[aria-label^="Close"]')?.click()`);
 		await when("the sidebar back", WIDE);
+	});
+
+	it("does nothing on another iPhone", async () => {
+		await page.browser.call("Emulation.setDeviceMetricsOverride", {
+			width: 402,
+			height: 874,
+			screenWidth: 402,
+			screenHeight: 874,
+			deviceScaleFactor: 1,
+			mobile: true,
+		});
+		await page.browser.open(address);
+		await when("the conversation", TOP);
+		const marks = await see<string>(
+			`[document.documentElement, ...document.querySelectorAll("*")].flatMap((e) => e.getAttributeNames()).filter((n) => n.startsWith("data-duo")).join()`,
+		);
+		assert.equal(marks, "");
+		const footer = await see<boolean>(`document.querySelector("[data-composer-footer]").checkVisibility()`);
+		assert.equal(footer, true);
 	});
 });

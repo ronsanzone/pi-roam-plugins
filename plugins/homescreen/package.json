@@ -1,6 +1,6 @@
 {
 	"name": "@ronsanzone/pi-roam-plugin-homescreen",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "A box on the signed-out page to paste a sign-in link into, for home screen apps, which have no address bar.",
 	"keywords": [
 		"pi-roam-plugin"

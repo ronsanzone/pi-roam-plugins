@@ -94,7 +94,7 @@ export const GROUPS: readonly PluginGroup[] = [
 			{
 				slug: "duo",
 				line: "Fits Pi to the iPhone Duo's screen, closed and open.",
-				needs: "An iPhone Duo with iOS 27.3 or newer.",
+				needs: "An iPhone Duo. The buttons beside the clock need iOS 27.3 and Pi on the home screen.",
 				shots: ["wide", "phone"],
 				alt: "Pi on an open iPhone Duo: a chat on the left half, code changes on the right half",
 				caption: "Emulated screen. iOS draws the clock in the empty strip.",

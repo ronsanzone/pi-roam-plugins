@@ -7,7 +7,7 @@
       "pluginName": "ronsanzone.bots",
       "packageName": "@ronsanzone/pi-roam-plugin-bots",
       "title": "Bots",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "description": "A project becomes a bot in the sidebar: a face with a mood, a bubble that says what it is doing, and its chats folded behind it.",
       "icon": "smart_toy",
       "iconSvg": "plugins/bots/icon.svg",
@@ -35,7 +35,7 @@
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
         "enable": "pi-roam plugin on ronsanzone.bots"
       },
-      "updatedAt": "2026-12-26",
+      "updatedAt": "2026-12-27",
       "owner": {
         "login": "ronsanzone",
         "url": "https://github.com/ronsanzone"
@@ -47,8 +47,8 @@
       "pluginName": "ronsanzone.duo",
       "packageName": "@ronsanzone/pi-roam-plugin-duo",
       "title": "Duo",
-      "version": "0.2.0",
-      "description": "Fits Pi to an iPhone Duo: more room to read closed, two columns that meet at the fold open, and your place kept in between.",
+      "version": "0.3.0",
+      "description": "Fits Pi to an iPhone Duo: the chat's buttons beside the clock, two columns that meet at the fold, and your place kept as you open and close it.",
       "icon": "dock_to_right",
       "iconSvg": "plugins/duo/icon.svg",
       "default": "off",
@@ -86,7 +86,7 @@
       "pluginName": "ronsanzone.homescreen",
       "packageName": "@ronsanzone/pi-roam-plugin-homescreen",
       "title": "Home screen sign-in",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "A box on the signed-out page to paste a sign-in link into, for home screen apps, which have no address bar.",
       "icon": "key",
       "iconSvg": "plugins/homescreen/icon.svg",
@@ -108,7 +108,7 @@
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
         "enable": "pi-roam plugin on ronsanzone.homescreen"
       },
-      "updatedAt": "2026-12-25",
+      "updatedAt": "2026-12-27",
       "owner": {
         "login": "ronsanzone",
         "url": "https://github.com/ronsanzone"
@@ -120,7 +120,7 @@
       "pluginName": "ronsanzone.projects",
       "packageName": "@ronsanzone/pi-roam-plugin-projects",
       "title": "Project coordinator",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "description": "A long-lived coordinator session for a project: it starts worker sessions, and the server wakes it when one finishes, fails or is stopped.",
       "icon": "group",
       "iconSvg": "plugins/projects/icon.svg",
@@ -149,7 +149,7 @@
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
         "enable": "pi-roam plugin on ronsanzone.projects"
       },
-      "updatedAt": "2026-12-26",
+      "updatedAt": "2026-12-27",
       "owner": {
         "login": "ronsanzone",
         "url": "https://github.com/ronsanzone"
@@ -161,7 +161,7 @@
       "pluginName": "ronsanzone.reach",
       "packageName": "@ronsanzone/pi-roam-plugin-reach",
       "title": "Reach",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "description": "Your agents reach you, and you can answer: notifications, iMessage, and Hark on the lock screen, with quiet hours.",
       "icon": "bolt",
       "iconSvg": "plugins/reach/icon.svg",
@@ -190,7 +190,7 @@
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
         "enable": "pi-roam plugin on ronsanzone.reach"
       },
-      "updatedAt": "2026-12-25",
+      "updatedAt": "2026-12-27",
       "owner": {
         "login": "ronsanzone",
         "url": "https://github.com/ronsanzone"
@@ -202,7 +202,7 @@
       "pluginName": "ronsanzone.subscriptions",
       "packageName": "@ronsanzone/pi-roam-plugin-subscriptions",
       "title": "Subscriptions",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Provider subscription window, pacing, and prepaid credit meters for Pi Roam with a sidebar dock, footer gauge, and session split pane.",
       "icon": "dock_to_right",
       "iconSvg": "plugins/subscriptions/icon.svg",
@@ -236,7 +236,7 @@
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
         "enable": "pi-roam plugin on ronsanzone.subscriptions"
       },
-      "updatedAt": "2026-12-26",
+      "updatedAt": "2026-12-27",
       "owner": {
         "login": "ronsanzone",
         "url": "https://github.com/ronsanzone"
@@ -284,7 +284,7 @@
       "pluginName": "ronsanzone.tldraw",
       "packageName": "@ronsanzone/pi-roam-plugin-tldraw",
       "title": "tldraw boards",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Live tldraw office boards in Pi: open a .tldraw file in a pane beside a session, and let the session's agents read, draw on and screenshot it through the tldraw office desktop app on this Mac.",
       "icon": "draw",
       "iconSvg": "plugins/tldraw/icon.svg",
@@ -308,7 +308,7 @@
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
         "enable": "pi-roam plugin on ronsanzone.tldraw"
       },
-      "updatedAt": "2026-12-25",
+      "updatedAt": "2026-12-27",
       "owner": {
         "login": "ronsanzone",
         "url": "https://github.com/ronsanzone"
@@ -320,7 +320,7 @@
       "pluginName": "ronsanzone.usage",
       "packageName": "@ronsanzone/pi-roam-plugin-usage",
       "title": "Usage",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Local 30-day token and cost ledger, prompt-cache re-bill diagnostics, and Usage charts pane for Pi Roam.",
       "icon": "monitoring",
       "iconSvg": "plugins/usage/icon.svg",
@@ -355,7 +355,7 @@
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
         "enable": "pi-roam plugin on ronsanzone.usage"
       },
-      "updatedAt": "2026-12-26",
+      "updatedAt": "2026-12-27",
       "owner": {
         "login": "ronsanzone",
         "url": "https://github.com/ronsanzone"
@@ -367,7 +367,7 @@
       "pluginName": "ronsanzone.wake",
       "packageName": "@ronsanzone/pi-roam-plugin-wake",
       "title": "Automations",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "description": "Ask an agent, run a command or run code at the times you choose, once or again and again, with a page that shows every run.",
       "icon": "calendar_month",
       "iconSvg": "plugins/wake/icon.svg",
@@ -396,7 +396,7 @@
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
         "enable": "pi-roam plugin on ronsanzone.wake"
       },
-      "updatedAt": "2026-12-26",
+      "updatedAt": "2026-12-27",
       "owner": {
         "login": "ronsanzone",
         "url": "https://github.com/ronsanzone"

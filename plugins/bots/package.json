@@ -1,6 +1,6 @@
 {
 	"name": "@ronsanzone/pi-roam-plugin-bots",
-	"version": "0.3.0",
+	"version": "0.3.1",
 	"description": "A project becomes a bot in the sidebar: a face with a mood, a bubble that says what it is doing, and its chats folded behind it.",
 	"keywords": [
 		"pi-roam-plugin"
