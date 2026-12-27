@@ -209,7 +209,7 @@
       "pluginName": "ronsanzone.themes",
       "packageName": "@ronsanzone/pi-roam-plugin-themes",
       "title": "Roam Themes",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "description": "Themes and looks for Pi: a color theme for light and one for dark, tried on live and readable everywhere, a look that reshapes Pi whatever the theme, and a studio to make new themes in.",
       "icon": "visibility",
       "iconSvg": "plugins/themes/icon.svg",
@@ -233,7 +233,7 @@
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
         "enable": "pi-roam plugin on ronsanzone.themes"
       },
-      "updatedAt": "2026-12-25",
+      "updatedAt": "2026-12-26",
       "owner": {
         "login": "ronsanzone",
         "url": "https://github.com/ronsanzone"

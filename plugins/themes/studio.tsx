@@ -23,7 +23,7 @@ import {
 import { CommandScopeProvider, useOverlayCommandScope } from "@earendil-works/pi-roam/v1/web/kit";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AskAgent } from "./ask-agent.tsx";
-import { type Beside, useBeside } from "./beside.ts";
+import { type Beside, onSide, useBeside } from "./beside.ts";
 import { type ColorName, withColor } from "./colors.ts";
 import { type DraftInput, type DraftKind, type Side, View } from "./contract.ts";
 import { messages } from "./messages.ts";
@@ -99,7 +99,7 @@ export function Studio({ held, workspace, thing }: ThingViewProps<typeof DraftKi
 	};
 	const show = (next: Side) => {
 		settle();
-		see({ side: next });
+		see({ side: next, beside: looking.beside === null ? null : onSide(looking.beside, next, groups) });
 	};
 
 	const saved = draft[side];

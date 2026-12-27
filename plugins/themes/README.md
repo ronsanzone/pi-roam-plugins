@@ -1,6 +1,6 @@
 # Roam Themes
 
-Gives Pi 44 color themes and three looks. The themes are the 41 of the Rex terminal app, Waffle Cat and the two greys of
+Gives Pi 44 color themes and three looks. The themes are the 41 of the Rex terminal app, OldJobobo's Waffle Cat and the two greys of
 Threads; you choose one for light and one for dark. A look reshapes Pi itself and goes with every theme. Your choices are
 saved with your account and follow you to every device.
 
@@ -33,8 +33,8 @@ A theme draft is a theme in the making, with a light and a dark side. In a sessi
 - **Compare in the whole window** draws both at their true size, for judging small text. Escape goes back.
 - **The colors** are on the left, a split square where Pi draws another color than the draft's somewhere. Pick one to
   change it. **What Pi draws** names each place, the color used there, and why it differs.
-- **Changes** lists the last 20, yours and the agents'. **Undo** puts both sides back as they were before one; that can
-  be undone too.
+- **Changes** lists the last 20, yours and the agents'; what an agent changes for one request is one. **Undo** puts both
+  sides back as they were before a change. On an older one it says how many newer ones go with it. That can be undone too.
 - **Comments** go on the color picked or on the whole draft. **Ask the agent** puts the open ones into the session's chat
   as your message; the agent changes the draft and answers each, and your frames follow.
 
@@ -94,8 +94,9 @@ terminal's other colors were chosen to sit with them.
 
 ### Waffle Cat
 
-The owner's own theme. Its palette is the same in their Ghostty, Zed, theme picker and pi files; the files differ on the
-interface around it:
+The palette is [Waffle Cat](https://github.com/OldJobobo/waffle-cat) by John Stuart Brown (OldJobobo), under the MIT
+license; its text is in `THIRD-PARTY.md`. The colors of the interface around it are this plugin's choice among the owner's
+own Zed, pi and theme picker files, which differ:
 
 | Role | The files say | Used here |
 | --- | --- | --- |

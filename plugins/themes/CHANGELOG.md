@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.1]
+
+### Changed
+
+- What an agent changes in a theme draft for one request is one change to undo. Undo on an older change says how many
+  newer ones go with it.
+- Light and Dark move the draft you compare with too.
+- After **Ask the agent**, the comments stay marked as asked over a reload, with **Ask again** beside them.
+- A new comment is about the color you picked last, also after one on the whole draft.
+
+### Fixed
+
+- Waffle Cat is credited to OldJobobo, whose palette it is.
+
 ## [0.4.0]
 
 ### Added

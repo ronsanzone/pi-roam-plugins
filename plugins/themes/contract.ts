@@ -104,16 +104,18 @@ export const View = obj({
 /** The most comments a draft holds, and answers a comment. */
 export const COMMENTS_MAX = 200;
 
+const CHANGE = { id: ChangeId, side: Side, color: nullable(Color), by: By, at: int() };
 /** A change of the draft's colours, which a person can go back to before. */
 export const Change = obj({
-	id: ChangeId,
-	/** `color`: one colour; `side`: a side written whole; `emptied`; `back`: gone back to before another change. */
-	kind: oneOf("color", "side", "emptied", "back"),
-	side: Side,
-	color: nullable(Color),
-	by: By,
-	at: int(),
+	...CHANGE,
+	/**
+	 * `color`: one colour; `side`: a side written whole; `emptied`; `several`: more than one of these for one request to
+	 * an agent (`side`: the last one's); `back`: gone back to before another change.
+	 */
+	kind: oneOf("color", "side", "emptied", "several", "back"),
 });
+/** As 0.4.0 had it. */
+export const ChangeV1 = obj({ ...CHANGE, kind: oneOf("color", "side", "emptied", "back") });
 export type Change = Static<typeof Change>;
 
 /** The most changes a draft remembers. */
@@ -128,13 +130,14 @@ export const DraftInput = obj({
 	dark: opt(Theme),
 });
 
-export const DraftKind = themesPlugin.thing("draft", {
+/** The draft kind as 0.4.0 had it. */
+export const DraftKindV1 = themesPlugin.thing("draft", {
 	version: 1,
 	make: { atLeast: editor },
 	state: {
 		draft: Draft,
 		/** Newest first. */
-		changes: arr(Change),
+		changes: arr(ChangeV1),
 	},
 	methods: {
 		setColor: method(obj({ side: Side, color: Color, value: Hex })),
@@ -161,6 +164,17 @@ export const DraftKind = themesPlugin.thing("draft", {
 	},
 	input: DraftInput,
 });
+
+/** What an agent's changes share that it makes for one request: they are one to go back to before. */
+const Request = opt(str({ min: 1, max: 200 }));
+
+/** Version 2: an agent's changes for one request count as one. */
+export const DraftKind = DraftKindV1.evolve((e) =>
+	e
+		.state("changes", arr(Change))
+		.args("setColor", obj({ side: Side, color: Color, value: Hex, request: Request }))
+		.args("setSide", obj({ side: Side, theme: nullable(Theme), request: Request })),
+);
 
 export type DraftId = IdOf<typeof DraftKind>;
 export const DraftId = str<DraftId>();

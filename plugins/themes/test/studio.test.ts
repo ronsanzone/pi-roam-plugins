@@ -104,7 +104,7 @@ beforeEach(async () => {
 		session = made.workspace;
 		const draft = async (name: string, input: { light?: ThemeData; dark?: ThemeData }) =>
 			(await makeThing(things, DraftKind, { workspace: session, name, input, by }, ctx)).thing;
-		one = await draft("One", { dark: dark("#101820") });
+		one = await draft("One", { dark: dark("#101820"), light: themeOf("orchard-breeze") });
 		two = await draft("Two", { dark: dark("#201018"), light: themeOf("glacier-mint") });
 	});
 	await page.open(`/at/w/${session}?app=pi.coding.app`);
@@ -144,7 +144,7 @@ it("compares a draft with another draft, live, and keeps the choice over another
 		`[...document.querySelectorAll('[role="group"]')].filter((each) => each.querySelector('[role="option"]')).map((each) => each.innerText.split("\\n").slice(0, 3).map((line) => line.trim()))`,
 	);
 	assert.deepEqual(groups, [
-		["Drafts", "Two, light", "Two, dark"],
+		["Drafts", "This draft, light", "Two, light"],
 		["Light themes", "Glacier Mint", "Alpine Milk"],
 		["Dark themes", "Merino Dark", "Waffle Cat"],
 	]);
@@ -156,6 +156,13 @@ it("compares a draft with another draft, live, and keeps the choice over another
 	await page.browser.wait(
 		`${FRAMES}[1].contentDocument.documentElement.style.getPropertyValue("--semantic-color-background-canvas") === "#331122"`,
 	);
+	// The other side of both, and back.
+	await press(button("Light"));
+	const [mine, theirs] = [themeOf("orchard-breeze").background, themeOf("glacier-mint").background];
+	await page.browser.wait(`document.querySelector("[data-themes-pick]").innerText.includes("Two, light")`);
+	assert.deepEqual(await grounds(), [mine, theirs]);
+	await press(button("Dark"));
+	await page.browser.wait(`document.querySelector("[data-themes-pick]").innerText.includes("Two, dark")`);
 	await press(button("Samples"));
 	await page.browser.wait(
 		`${FRAMES}.every((frame) => frame.contentDocument.querySelector("[data-transcript-scroller]") === null)`,
@@ -244,6 +251,11 @@ it("undoes a side written over, and takes a short color code or says why not", a
 	};
 	await retype("#0af");
 	await page.browser.wait(`document.querySelector("[data-themes-hex]").value === "#00aaff"`);
+	await press(button("Show 2 earlier"));
+	const undos = await evaluate<string[]>(
+		`[...document.querySelectorAll("[data-themes-change] button")].map((each) => each.innerText.trim())`,
+	);
+	assert.deepEqual(undos, ["Undo", "Undo with 1 newer", "Undo with 2 newer"], "says what goes with it");
 	await retype("#12");
 	await page.browser.wait(`/A color code is/.test(document.querySelector("[data-themes-detail]").innerText)`);
 	assert.equal(await evaluate(`document.querySelector("[data-themes-hex]").value`), "#12");
@@ -262,6 +274,22 @@ it("asks the session's agent about the open comments, once, and shows its answer
 	assert.match(said, /- Dark, Accent text: Cooler links\./);
 	assert.ok(await evaluate(`document.querySelector("[data-themes-ask]") === null`));
 	assert.equal(await evaluate(`document.querySelector("[data-themes-hex]").value`), "#6fb7c9");
+	// Asked about and not answered yet: still so after a reload. The comment is on the colour picked after "Whole draft".
+	await page.browser.click("[data-themes-say]");
+	await press(button("Whole draft"));
+	await press(`document.querySelector('[data-themes-color="danger"]')`);
+	await page.browser.type("[data-themes-say]", "Redder.");
+	await press(button("Comment"));
+	await page.browser.wait(`/Dark, Failure text/.test(document.querySelector("[data-themes-comment-id]").innerText)`);
+	await press(button("Ask the agent"));
+	for (const _ of [0, 1]) {
+		await page.browser.wait(`${button("Ask again")} !== undefined`);
+		assert.ok(await evaluate(`${button("Ask the agent")} === undefined`));
+		await page.browser.reload();
+		await ready();
+	}
+	await press(button("Resolve"));
+	await page.browser.wait(`document.querySelectorAll("[data-themes-comment-id]").length === 1`);
 	// Resolved, it leaves, and the focus stays with the comments.
 	await press(button("Resolve"));
 	await page.browser.wait(`document.querySelector("[data-themes-comment-id]") === null`);

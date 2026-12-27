@@ -1,21 +1,12 @@
 // The themes on the server: the person's preferences, the head script that draws their theme from the first frame, and
 // the theme drafts the studio shows.
 
-import {
-	arr,
-	defineFacet,
-	type FacetHost,
-	invalid,
-	nullable,
-	obj,
-	type PiRoamPrincipal,
-	type Static,
-	uuidv7,
-} from "@earendil-works/pi-roam/v1";
+import { defineFacet, type FacetHost, invalid, type PiRoamPrincipal, uuidv7 } from "@earendil-works/pi-roam/v1";
 import { PageHeadScripts, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { Preferences } from "@earendil-works/pi-roam/v1/server/preferences";
 import { colorOf, withColor } from "./colors.ts";
-import { CHANGES_MAX, Change, COMMENTS_MAX, type Comment, Draft, DraftKind, type Side, Theme } from "./contract.ts";
+import { CHANGES_MAX, type Change, COMMENTS_MAX, type Comment, type Draft, DraftKind, type Side } from "./contract.ts";
+import { Family, type FamilyV1, familyFrom } from "./family.ts";
 import { HEAD_SCRIPT } from "./first-paint.ts";
 import { messages } from "./messages.ts";
 import { themesPlugin } from "./plugin.ts";
@@ -23,43 +14,48 @@ import { DarkTheme, LightTheme, Look, TintInterface } from "./preferences.ts";
 import { themeOf } from "./themes/catalogue.ts";
 import type { ThemeData } from "./themes/theme.ts";
 
-/** A draft as it is kept: with its last changes, oldest first, each with both sides as they were before it. */
-const Family = obj({
-	draft: Draft,
-	past: arr(obj({ change: Change, light: nullable(Theme), dark: nullable(Theme) })),
-});
-type Family = Static<typeof Family>;
 const EMPTY: Draft = { light: null, dark: null, from: null, comments: [] };
 const FamilyValue = themesPlugin.thingValue(DraftKind, "family", {
-	version: 1,
+	version: 2,
 	schema: Family,
 	empty: { draft: EMPTY, past: [] },
+	migrate: (old) => familyFrom(old as FamilyV1),
 });
 
 /** Within this, one person's changes of one colour are one change: a colour picker gives many on the way to one. */
 const ONE_CHANGE_MS = 60_000;
 
-type What = Pick<Change, "kind" | "side" | "color">;
+type What = Pick<Change, "kind" | "side" | "color"> & { readonly request?: string | undefined };
 
 /** `family` with `sides` in the place of its own, and what was done and by whom. */
-function changed(family: Family, sides: Partial<Pick<Draft, "light" | "dark">>, what: What, by: Change["by"]): Family {
+function changed(
+	family: Family,
+	sides: Partial<Pick<Draft, "light" | "dark">>,
+	{ request, ...what }: What,
+	principal: PiRoamPrincipal | undefined,
+): Family {
 	const { draft, past } = family;
 	const at = Date.now();
+	const by = byOf(principal);
+	const asked = principal?.kind === "worker" && request !== undefined ? `${principal.session} ${request}` : null;
 	const last = past.at(-1);
-	const same =
+	const again =
 		what.kind === "color" &&
 		last?.change.kind === "color" &&
-		last.change.side === what.side &&
 		last.change.color === what.color &&
-		last.change.by.agent === by.agent &&
-		last.change.by.name === by.name &&
-		at - last.change.at < ONE_CHANGE_MS;
-	const entry = same
-		? { ...last, change: { ...last.change, at } }
-		: { change: { ...what, id: uuidv7(), by, at }, light: draft.light, dark: draft.dark };
+		last.change.side === what.side;
+	const one = by.agent
+		? asked !== null && last?.request === asked
+		: again && !last.change.by.agent && last.change.by.name === by.name && at - last.change.at < ONE_CHANGE_MS;
+	const several = { ...what, kind: "several", color: null } as const;
+	// One with the last keeps the sides as they were before the first of them.
+	const entry =
+		last !== undefined && one
+			? { ...last, change: { ...last.change, ...(again ? {} : several), at } }
+			: { change: { ...what, id: uuidv7(), by, at }, request: asked, light: draft.light, dark: draft.dark };
 	return {
 		draft: { ...draft, ...sides },
-		past: [...(same ? past.slice(0, -1) : past), entry].slice(-CHANGES_MAX),
+		past: [...(one ? past.slice(0, -1) : past), entry].slice(-CHANGES_MAX),
 	};
 }
 
@@ -98,7 +94,7 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>, self) => {
 			return {
 				draft: () => self.derive([family.value], ([{ draft }]) => draft),
 				changes: () => self.derive([family.value], ([{ past }]) => past.map(({ change }) => change).reverse()),
-				setColor: ({ side, color, value }, ctx) =>
+				setColor: ({ side, color, value, request }, ctx) =>
 					family.update((now) => {
 						const theme = now.draft[side];
 						if (theme === null)
@@ -107,14 +103,14 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>, self) => {
 							});
 						if (colorOf(theme, color) === value) return now;
 						const sides = { [side]: withColor(theme, color, value) };
-						return changed(now, sides, { kind: "color", side, color }, byOf(ctx.principal));
+						return changed(now, sides, { kind: "color", side, color, request }, ctx.principal);
 					}, ctx),
-				setSide: ({ side, theme }, ctx) =>
+				setSide: ({ side, theme, request }, ctx) =>
 					family.update((now) => {
 						if (theme === null && now.draft[side] === null) return now;
 						const sides = { [side]: fitting(side, theme) };
 						const kind = theme === null ? "emptied" : "side";
-						return changed(now, sides, { kind, side, color: null }, byOf(ctx.principal));
+						return changed(now, sides, { kind, side, color: null, request }, ctx.principal);
 					}, ctx),
 				goBack: ({ change }, ctx) =>
 					family.update((now) => {
@@ -125,7 +121,7 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>, self) => {
 							});
 						const { light, dark } = before;
 						const what = { kind: "back", side: before.change.side, color: null } as const;
-						return changed(now, { light, dark }, what, byOf(ctx.principal));
+						return changed(now, { light, dark }, what, ctx.principal);
 					}, ctx),
 				comment: ({ about, text }, ctx) => {
 					const comment = { id: uuidv7(), about, text, by: byOf(ctx.principal), at: Date.now() };
@@ -153,6 +149,15 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>, self) => {
 						ctx,
 					),
 			};
+		},
+		// Pages and workers still on 0.4.0 while an update reaches them.
+		accepts: {
+			1: {
+				state: {
+					changes: (now) => now.map((each) => ({ ...each, kind: each.kind === "several" ? "side" : each.kind })),
+				},
+				methods: { setColor: { args: (asked) => asked }, setSide: { args: (asked) => asked } },
+			},
 		},
 		making: async ({ thing, input: { from, light, dark } }, ctx) => {
 			const start = from === undefined ? undefined : themeOf(from);

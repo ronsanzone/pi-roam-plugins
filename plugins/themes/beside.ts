@@ -23,6 +23,13 @@ export type Beside = {
 
 const optionsOf = (themes: readonly ThemeData[]) => themes.map(({ id, name }) => ({ value: id, label: name }));
 
+/** Another draft's side, `value`, on `side` instead, where that draft has it; any other choice as it is. */
+export function onSide(value: string, side: Side, groups: readonly PickGroup[]): string {
+	const [draft, own] = value.split("/");
+	const next = `${draft}/${side}`;
+	return own !== undefined && groups.some(({ options }) => options.some((each) => each.value === next)) ? next : value;
+}
+
 /** The choices beside `side` of `draft`, and the one `picked`; where that is gone, what the draft started from. */
 export function useBeside(
 	{ workspace, thing }: { readonly workspace: WorkspaceId; readonly thing: DraftId },

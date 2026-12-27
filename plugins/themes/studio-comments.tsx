@@ -60,6 +60,13 @@ function Compose({ about, discuss }: { readonly about: About; readonly discuss: 
 	const { t } = useMessages(messages);
 	const [text, setText] = useState("");
 	const [whole, setWhole] = useState(false);
+	// Another colour picked is what the next comment is about.
+	const picked = about === null ? "" : `${about.side} ${about.color}`;
+	const [last, setLast] = useState(picked);
+	if (picked !== last) {
+		setLast(picked);
+		setWhole(false);
+	}
 	// One line until it is written in, so the comments themselves stay in view.
 	const [open, setOpen] = useState(false);
 	const action = useAction(discuss);
