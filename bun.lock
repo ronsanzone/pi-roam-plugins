@@ -25,7 +25,7 @@
         "@earendil-works/pi-roam": "1.12.0",
       },
       "peerDependencies": {
-        "@earendil-works/pi-roam": "^1.11.0",
+        "@earendil-works/pi-roam": "^1.12.0",
       },
     },
     "plugins/homescreen": {
@@ -35,7 +35,7 @@
         "@earendil-works/pi-roam": "1.12.0",
       },
       "peerDependencies": {
-        "@earendil-works/pi-roam": "^1.11.0",
+        "@earendil-works/pi-roam": "^1.12.0",
       },
     },
     "plugins/projects": {
@@ -45,7 +45,7 @@
         "@earendil-works/pi-roam": "1.12.0",
       },
       "peerDependencies": {
-        "@earendil-works/pi-roam": "^1.11.0",
+        "@earendil-works/pi-roam": "^1.12.0",
       },
     },
     "plugins/reach": {
@@ -55,7 +55,7 @@
         "@earendil-works/pi-roam": "1.12.0",
       },
       "peerDependencies": {
-        "@earendil-works/pi-roam": "^1.11.0",
+        "@earendil-works/pi-roam": "^1.12.0",
       },
     },
     "plugins/subscriptions": {
@@ -65,7 +65,7 @@
         "@earendil-works/pi-roam": "1.12.0",
       },
       "peerDependencies": {
-        "@earendil-works/pi-roam": "^1.11.0",
+        "@earendil-works/pi-roam": "^1.12.0",
       },
     },
     "plugins/themes": {
@@ -75,7 +75,7 @@
         "@earendil-works/pi-roam": "1.12.0",
       },
       "peerDependencies": {
-        "@earendil-works/pi-roam": "^1.11.0",
+        "@earendil-works/pi-roam": "^1.12.0",
       },
     },
     "plugins/tldraw": {
@@ -85,7 +85,7 @@
         "@earendil-works/pi-roam": "1.12.0",
       },
       "peerDependencies": {
-        "@earendil-works/pi-roam": "^1.11.0",
+        "@earendil-works/pi-roam": "^1.12.0",
       },
     },
     "plugins/usage": {
@@ -95,7 +95,7 @@
         "@earendil-works/pi-roam": "1.12.0",
       },
       "peerDependencies": {
-        "@earendil-works/pi-roam": "^1.11.0",
+        "@earendil-works/pi-roam": "^1.12.0",
       },
     },
     "plugins/wake": {
@@ -105,7 +105,7 @@
         "@earendil-works/pi-roam": "1.12.0",
       },
       "peerDependencies": {
-        "@earendil-works/pi-roam": "^1.11.0",
+        "@earendil-works/pi-roam": "^1.12.0",
       },
     },
   },

@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- Needs Pi Roam 1.12 or newer.
+
 ## [0.5.0]
 
 ### Added

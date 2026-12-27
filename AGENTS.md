@@ -19,8 +19,8 @@ For plugin READMEs, changelogs and Mermaid diagrams, follow [the plugin docs ski
    - `CHANGELOG.md` must add a `## [<version>]` section for each release (Pi Roam renders newer entries under *What's new* on the Plugins page).
 6. **Host packages ban (`HOST_PACKAGES`):**
    - Never list `@earendil-works/pi-roam`, `react`, `react-dom`, `@base-ui/react`, `@earendil-works/elanor-*`, `@earendil-works/chord`, `@earendil-works/pi-durable`, or `@earendil-works/pi-ai` in `dependencies` or `optionalDependencies`.
-   - Declare `"peerDependencies": { "@earendil-works/pi-roam": "^1.11.0" }` in each plugin's `package.json`: what a person's Pi needs. The root's and each plugin's `devDependencies` name exactly the version the checks run against (`"1.12.0"`). The checks no longer run 1.11: raise a plugin's peer range to `^1.12.0`, and say so in its changelog, once it uses anything 1.11 lacks.
-   - List `"pi-roam-plugin"` in each plugin's `package.json` `keywords` (`pi-roam plugin check` asks for it from 1.12 on).
+   - Declare `"peerDependencies": { "@earendil-works/pi-roam": "^1.12.0" }` in each plugin's `package.json`. The root's and each plugin's `devDependencies` name exactly the version the checks run against (`"1.12.0"`).
+   - List `"pi-roam-plugin"` in each plugin's `package.json` `keywords` (`pi-roam plugin check` asks for it).
    - Never include `.npmrc` files or symlinks inside `plugins/<slug>` (Pi Roam's staging walker hard-refuses both).
    - `package.json` `exports` may expose only `./contract` (and `./contract.server`, `./contract.worker`, `./contract.web` when needed), never internal `own*.ts` modules.
 7. **Visual Identity & Dual-Scheme Icons (`DESIGN.md` — *Pi Mosaic & Wire*):**
