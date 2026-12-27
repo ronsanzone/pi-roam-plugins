@@ -261,20 +261,24 @@ async function choose(project: WorkspaceId, glyph: string, color: string, phone 
 }
 
 type Rgb = readonly [number, number, number];
+/** A colour's inks: its own, and the two shades scattered through a glyph. */
+type Inks = { readonly main: Rgb; readonly light: Rgb; readonly deep: Rgb };
 /**
- * The colours the page draws: each glyph colour's main ink (from the open picker's swatches) and what the rail's rows
- * stand on, as sRGB.
+ * The colours the page draws, as sRGB: each glyph colour's inks (from the open picker's swatches), what the rail's
+ * rows stand on, and what the shown project's row stands on (every fill behind each, laid one over the other).
  */
 const inks = () =>
-	page.browser.evaluate<{ colors: Record<string, Rgb>; rail: Rgb }>(
+	page.browser.evaluate<{ colors: Record<string, Inks>; rail: Rgb; selected: Rgb }>(
 		`(() => { const canvas = document.createElement("canvas"); canvas.width = canvas.height = 1;
 			const pen = canvas.getContext("2d", { willReadFrequently: true });
-			const rgba = (css) => { pen.clearRect(0, 0, 1, 1); pen.fillStyle = css; pen.fillRect(0, 0, 1, 1); return [...pen.getImageData(0, 0, 1, 1).data]; };
-			const colors = Object.fromEntries([...document.querySelectorAll("[data-projects-colors] svg")].map((swatch) =>
-				[swatch.dataset.color, rgba(getComputedStyle(swatch.querySelector("rect:not([data-shade])")).fill).slice(0, 3)]));
-			let under = ${q(row(garden))};
-			while (under !== null && rgba(getComputedStyle(under).backgroundColor)[3] !== 255) under = under.parentElement;
-			return { colors, rail: rgba(getComputedStyle(under ?? document.body).backgroundColor).slice(0, 3) }; })()`,
+			const laid = (...colors) => { pen.clearRect(0, 0, 1, 1); for (const css of colors) { pen.fillStyle = css; pen.fillRect(0, 0, 1, 1); } return [...pen.getImageData(0, 0, 1, 1).data]; };
+			const fill = (swatch, squares) => laid(getComputedStyle(swatch.querySelector(squares)).fill).slice(0, 3);
+			const colors = Object.fromEntries([...document.querySelectorAll("[data-projects-colors] svg")].map((swatch) => [swatch.dataset.color,
+				{ main: fill(swatch, "rect:not([data-shade])"), light: fill(swatch, 'rect[data-shade="light"]'), deep: fill(swatch, 'rect[data-shade="deep"]') }]));
+			const on = (link) => { const fills = [];
+				for (let at = link; at !== null; at = at.parentElement) { const fill = getComputedStyle(at).backgroundColor; fills.unshift(fill); if (laid(fill)[3] === 255) break; }
+				return laid(...fills).slice(0, 3); };
+			return { colors, rail: on(${q(row(garden))}), selected: on(document.querySelector('[data-coding-row][aria-current="page"]')) }; })()`,
 	);
 
 /** WCAG 2 contrast of two colours. */
@@ -290,13 +294,24 @@ function contrast(one: Rgb, other: Rgb): number {
 	return (high + 0.05) / (low + 0.05);
 }
 
-/** Every colour's contrast on the rail, with the picker open; each must hold as a picture does (3 to 1). */
+/**
+ * Every colour's contrast, with the picker open: on the rail and on the shown project's row, which is darker on a
+ * light page and lighter on a dark one. Its own ink must hold on both as a picture does (3 to 1). Answers the
+ * numbers: on the rail, on the shown row, and the weaker of its two shades there.
+ */
 async function holds(where: string): Promise<string> {
-	const { colors, rail } = await inks();
+	const { colors, rail, selected } = await inks();
 	assert.deepEqual(Object.keys(colors), [...COLORS]);
-	const each = COLORS.map((color) => [color, contrast(colors[color]!, rail)] as const);
-	for (const [color, ratio] of each) assert.ok(ratio >= 3, `${color} in ${where}: ${ratio.toFixed(2)} to 1`);
-	return `${where}: ${each.map(([color, ratio]) => `${color} ${ratio.toFixed(2)}`).join(", ")}`;
+	assert.notDeepEqual(selected, rail, "the shown row has a fill of its own");
+	const told = COLORS.map((color) => {
+		const { main, light, deep } = colors[color]!;
+		const on = { rail: contrast(main, rail), row: contrast(main, selected) };
+		const shade = Math.min(contrast(light, selected), contrast(deep, selected));
+		assert.ok(on.rail >= 3, `${color} on the rail in ${where}: ${on.rail.toFixed(2)} to 1`);
+		assert.ok(on.row >= 3, `${color} on the shown row in ${where}: ${on.row.toFixed(2)} to 1`);
+		return `${color} ${on.rail.toFixed(2)} / ${on.row.toFixed(2)} / ${shade.toFixed(2)}`;
+	});
+	return `${where} (rail / shown row / weakest shade on it): ${told.join(", ")}`;
 }
 
 /** A glyph as the contact sheet drew it once: its colour's name, the ink of its squares and its box's sides. */

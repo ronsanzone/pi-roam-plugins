@@ -12,14 +12,24 @@
 }
 
 /* The colours, each the theme's own, so they change with it. A part of the text's colour is mixed in, which deepens a
- * colour on a light page and lightens it on a dark one: a glyph this small must hold against the sidebar (the coral
- * most, which the logo shows large). */
+ * colour on a light page and lightens it on a dark one: a glyph this small must hold against the sidebar, and against
+ * the fill of the shown project's row, which stands closer to it (3 to 1 on both, in Pi's own colours and in every
+ * theme of this catalog). Two need a share of their own by the page's scheme (`light-dark`, which follows Pi's Theme):
+ * the accent is a fill's colour, too deep for a dark page, and the coral is the logo's, too light for a light one. */
 .glyph[data-color="accent"] {
-	--tone: color-mix(in oklab, var(--semantic-color-background-fill-primary) 75%, var(--semantic-color-text-primary));
+	--tone: light-dark(
+		color-mix(in oklab, var(--semantic-color-background-fill-primary) 75%, var(--semantic-color-text-primary)),
+		color-mix(in oklab, var(--semantic-color-background-fill-primary) 70%, var(--semantic-color-text-primary))
+	);
 }
 
+/* On a light page deepened with black, not with the text's colour: a theme's text can be too soft to deepen it enough,
+ * and then no share that holds there would leave it coral in Pi's own light. */
 .glyph[data-color="coral"] {
-	--tone: color-mix(in oklab, var(--semantic-color-logo-symbol-2) 65%, var(--semantic-color-text-primary));
+	--tone: light-dark(
+		color-mix(in oklab, var(--semantic-color-logo-symbol-2) 74%, black),
+		color-mix(in oklab, var(--semantic-color-logo-symbol-2) 65%, var(--semantic-color-text-primary))
+	);
 }
 
 .glyph[data-color="green"] {
