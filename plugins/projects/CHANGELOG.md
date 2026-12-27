@@ -1,9 +1,17 @@
 # Changelog
 
-## [Unreleased]
+## [0.6.0]
 
 ### Changed
 
+- The coordinator's rules are half as long and ask for more: for something open, it asks a worker for the version you
+  would be delighted by and leaves the way there open. A small fix stays a small fix, without a goal.
+- What is made to be looked at, the worker improves once itself. A second worker reviews only what is hard to undo, or
+  what you want reviewed.
+- A worker that misses something only you can give finishes the rest first, then says what it needs.
+- The rules no longer say when to send a notice to your phone. If you count on them, say so in the coordinator's
+  instructions.
+- Coordinators that still have the rules as shipped get the new ones; rules you edited stay yours.
 - Needs Pi Roam 1.12 or newer.
 
 ## [0.5.0]

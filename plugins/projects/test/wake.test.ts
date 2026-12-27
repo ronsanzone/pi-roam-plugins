@@ -630,7 +630,7 @@ it("takes over a coordinator of version 0.1.0 with its workers, and gives it tod
 	await go("go");
 	await batches(lead, 1);
 	await boardWhen(({ goals }) => goals.length === 1);
-	assert.ok((await entriesWith(lead, "you keep choosing the next move")).length > 0, "today's rules");
+	assert.ok((await entriesWith(lead, "and you stay free to talk")).length > 0, "today's rules");
 });
 
 it("brings every answer of a worker told something while it worked, the first while it works on", async () => {
@@ -808,7 +808,7 @@ it("makes the coordinator a new session when a person deleted its own, which tak
 		await heard(next, "Took over.");
 		const [news] = await entriesWith(next, NEWS);
 		assert.match(news!, /You are a new coordinator session: the one before was deleted.*- finished · .*Built it\./);
-		assert.ok((await entriesWith(next, "you keep choosing the next move")).length > 0, "it has the rules");
+		assert.ok((await entriesWith(next, "and you stay free to talk")).length > 0, "it has the rules");
 		assert.ok((await entriesWith(next, "The project as the server has it now")).length > 0, "and the state");
 		assert.equal((await board()).goals[0]?.state, "done", "the tools are the new session's");
 		await batches(next, 1);

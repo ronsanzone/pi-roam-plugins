@@ -13,8 +13,8 @@ a worker asks you itself shows under **Needs you** too, with its worker and goal
 
 You can write to a worker yourself. Its answer to you reaches the coordinator marked as that, and the coordinator is told
 not to undo what you decided there. A worker you archive or delete is let go: it frees its place, and the Overview shows it
-as archived or deleted. With [Reach](../reach/README.md) on, the coordinator sends one notice to your phone when something
-needs you and you didn't just write to it.
+as archived or deleted. With [Reach](../reach/README.md) on, the coordinator can send a notice to your phone when
+something needs you.
 
 The coordinator itself is configuration: it shows in the project's Settings, not among its sessions. Removing it keeps its
 sessions, but nothing wakes the coordinator any more.
@@ -87,7 +87,8 @@ flowchart LR
 - No project memory or adopting of existing sessions yet. For schedules, use [Wake](../wake/README.md).
 - The server can't see a question a worker asks you itself: the Overview shows it at once, but the coordinator learns of
   it from the worker's own words, or at the check on quiet work.
-- The notice to your phone is a rule the coordinator follows, not something the server sends.
+- Whether a notice goes to your phone is the coordinator's judgement: neither its rules nor the server ask for one. Say
+  so in its instructions if you want them.
 - A coordinator session made anew after you deleted its own has the rules as shipped: your edits went with the old one.
   A message to a worker that was sent just before a crash can arrive twice if the coordinator session was deleted in
   between.
