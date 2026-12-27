@@ -162,3 +162,30 @@ button[aria-expanded="true"] .folderClosed {
 		min-block-size: var(--semantic-dimension-size-x-large);
 	}
 }
+
+/* A person's own colours forced on the page (a contrast theme of the system's): the theme's colours are not theirs, and
+ * an SVG keeps what its stylesheet says. Every square takes the colour the system gives the text where the glyph
+ * stands, the second ink the same at half its strength; the six colours then differ by their names alone. A chosen
+ * glyph or colour is told by a fill in Elanor's control, which says nothing there: it gets a line around it, heavier
+ * and outside while it also has the keyboard's focus. */
+@media (forced-colors: active) {
+	.glyph rect,
+	.glyph rect[data-shade],
+	.glyph rect[data-ink] {
+		fill: currentColor;
+	}
+
+	.glyph rect[data-ink="second"] {
+		fill-opacity: 0.5;
+	}
+
+	.choice.choice[data-pressed] {
+		outline: var(--semantic-dimension-border-width-focus-ring) solid Highlight;
+		outline-offset: calc(-1 * var(--semantic-dimension-border-width-focus-ring));
+	}
+
+	.choice.choice[data-pressed]:focus-visible {
+		outline-width: var(--semantic-dimension-border-width-focus-halo);
+		outline-offset: 0;
+	}
+}

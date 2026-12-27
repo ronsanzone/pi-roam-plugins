@@ -679,6 +679,63 @@ describe("a project's own icon in a browser", () => {
 		assert.deepEqual(b.errors, []);
 	});
 
+	it(
+		"draws in the system's own colours where a person has forced them, and outlines the chosen ones",
+		BROWSER,
+		async () => {
+			const b = page.browser;
+			await mark(garden, IconMark.name, writeIcon({ glyph: "flask", color: "coral" }));
+			await at(DESKTOP, "light");
+			/** The inks of the squares in what `selector` matches, each with its opacity, and the colour of the text there. */
+			const squares = (selector: string) =>
+				b.evaluate<{ text: string; inks: string[] }>(
+					`(() => { const glyph = ${q(selector)}; return { text: getComputedStyle(glyph).color,` +
+						' inks: [...new Set([...glyph.querySelectorAll("rect")].map((each) => getComputedStyle(each).fill + " " + getComputedStyle(each).fillOpacity + (each.dataset.ink ?? "")))].sort() }; })()',
+				);
+			/** Whether what `selector` matches has a line drawn around it. */
+			const lined = (selector: string) => b.evaluate<string>(`getComputedStyle(${q(selector)}).outlineStyle`);
+			const inRail = glyphIn(fold(garden), "flask", "coral");
+			const chosen = '[data-projects-glyphs] button[aria-pressed="true"]';
+			await b.wait(shown(inRail));
+			// As Pi draws it: the coral and its shades, none of them the text's colour; the chosen glyph told by its fill.
+			const usual = await squares(inRail);
+			assert.ok(
+				usual.inks.length >= 3 && !usual.inks.some((ink) => ink.startsWith(usual.text)),
+				usual.inks.join(" | "),
+			);
+			await openPicker(garden, false);
+			assert.equal(await lined(chosen), "none");
+			await b.click("[data-sheet-close]");
+			await b.wait(`${q(PICKER)} === null`);
+
+			await b.call("Emulation.setEmulatedMedia", {
+				features: [
+					{ name: "prefers-color-scheme", value: "light" },
+					{ name: "forced-colors", value: "active" },
+				],
+			});
+			await b.wait('matchMedia("(forced-colors: active)").matches');
+			// Every square in the colour the system gives the text there; the second ink the same, half as strong.
+			const forced = await squares(inRail);
+			assert.deepEqual(forced.inks, [`${forced.text} 0.5second`, `${forced.text} 1`]);
+			await hover(row(garden));
+			await b.click(more(garden));
+			await b.click(`[data-coding-action="${CHANGE}"]`);
+			await b.wait(shown(`[data-projects-icon-picker="${garden}"]`));
+			await rested(PICKER);
+			// A background says nothing there: what is chosen has a line around it, in each group.
+			assert.equal(await lined(chosen), "solid");
+			assert.equal(await lined('[data-projects-colors] button[aria-pressed="true"]'), "solid");
+			assert.equal(await lined('[data-projects-glyphs] button[aria-pressed="false"]'), "none");
+			await shot("icons-forced-colours");
+			await b.click("[data-sheet-close]");
+			await b.wait(`${q(PICKER)} === null`);
+			await b.colorScheme("light");
+			await mark(garden, IconMark.name, "");
+			assert.deepEqual(b.errors, []);
+		},
+	);
+
 	// Last: a page that was a phone's keeps a phone's pointer, and is no desktop again.
 	it("is chosen from the row's sheet on a phone, which shows it at its head", BROWSER, async () => {
 		const b = page.browser;
