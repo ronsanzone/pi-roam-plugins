@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- Needs Pi Roam 1.12 or newer.
+
 ## [0.1.0] - 2026-12-26
 
 - Forked from Rui Carmo’s `rcarmo.subscriptions` 0.1.12.

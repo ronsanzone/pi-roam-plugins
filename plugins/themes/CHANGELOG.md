@@ -11,6 +11,10 @@
 - The last 20 changes of a draft, each with Undo.
 - The contrast report also lists hairlines, which were always corrected and never said.
 
+### Changed
+
+- Needs Pi Roam 1.12 or newer.
+
 ## [0.3.0]
 
 ### Added

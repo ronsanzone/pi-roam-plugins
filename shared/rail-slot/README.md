@@ -22,7 +22,7 @@ The hook loads the shared dock CSS. It leaves the panel, data, polling, Popovers
 
 ## Host dependency and cleanup
 
-Pi Roam 1.11.0 exposes header and body positions through `CodingRailSections`. The adapter uses the existing `[data-coding-rail-foot]` marker and its immediate parent to locate each footer, including the phone drawer. Desktop collapse is read from the enclosing `[data-coding-sidebar]`. This dependency can be removed when the host exposes a footer slot; the adapter leaves `RailFootView` in place.
+Pi Roam 1.12 exposes header and body positions through `CodingRailSections`. The adapter uses the existing `[data-coding-rail-foot]` marker and its immediate parent to locate each footer, including the phone drawer. Desktop collapse is read from the enclosing `[data-coding-sidebar]`. This dependency can be removed when the host exposes a footer slot; the adapter leaves `RailFootView` in place.
 
 A replacement footer in the same parent retains the dock and slot nodes. If a footer disappears, the hook releases its own slot; it recreates the slot when a footer appears. Independent bundles find the same dock through its DOM marker. Use one controller per name: if two overlap during remount, only one owns and renders into the slot at a time. Cleanup removes the dock only after its last slot goes away.
 

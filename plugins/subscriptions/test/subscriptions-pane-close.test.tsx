@@ -1,25 +1,10 @@
+// An agent's call of the plugin's close tool, seen by the page: real sessions, their model's answers the test's.
+// roam-test: plugins shared node_modules/@earendil-works/pi-roam/src/api/v1/testing/faux-model-provider
 import { it } from "node:test";
-import { allow, constant } from "@earendil-works/pi-roam/v1";
 import { assertCloseReporters } from "../../../shared/pane-close/test/close-request.tsx";
 import { SubscriptionsPaneClose } from "../contract.ts";
 import { SubscriptionsPane } from "../contract.web.ts";
-import web from "../web.tsx";
 
 it("closes only closable Subscriptions tabs in each area of the requesting session", async () => {
-	await assertCloseReporters<Record<string, never>>({
-		contract: SubscriptionsPaneClose,
-		facet: web,
-		part: SubscriptionsPane.part,
-		request: {},
-		serve: (host, setEmit) =>
-			host.serve(
-				SubscriptionsPaneClose,
-				(_params, _principal, _admitted, self) => {
-					const event = self.events<Record<string, never>>();
-					setEmit((value) => event.emit(value));
-					return { requested: () => event };
-				},
-				{ admit: () => constant(allow({ granted: ["read"] })) },
-			),
-	});
+	await assertCloseReporters(SubscriptionsPaneClose, SubscriptionsPane.part, "ronsanzone__subscriptions__pane__close");
 });

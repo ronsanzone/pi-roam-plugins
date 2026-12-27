@@ -31,6 +31,6 @@ export function closableThingPaneId(
 	views: readonly Pick<SessionTab, "pane" | "kind" | "closable">[],
 	thing: ThingId,
 ): PaneId | undefined {
-	// Pi Roam 1.10 and 1.11 coding/area-grid.ts use this exact ID for a Thing (not a route prefix).
+	// Pi Roam 1.12 coding/area-grid.ts uses this exact ID for a Thing (not a route prefix).
 	return views.find((view) => view.kind === "thing" && view.closable && view.pane === `thing:${thing}`)?.pane;
 }

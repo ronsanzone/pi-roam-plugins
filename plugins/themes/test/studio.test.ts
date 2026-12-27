@@ -11,7 +11,6 @@ import { BACKGROUND_CONTEXT as context, type WorkspaceId } from "@earendil-works
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
-	BROWSER_SKIP,
 	callAnswer,
 	ids,
 	type OpenedPage,
@@ -76,7 +75,6 @@ const option = (name: string) =>
 	`[...document.querySelectorAll('[role="option"], [role="menuitem"]')].find((each) => each.innerText.trim() === ${JSON.stringify(name)})`;
 
 beforeEach(async () => {
-	if (BROWSER_SKIP) return;
 	page = await openPage(
 		{
 			plugins: [ROOT, TEST_MODEL_PROVIDER],
@@ -116,7 +114,6 @@ beforeEach(async () => {
 	await page.browser.wait(`document.querySelector("[data-transcript-answer-foot]") !== null`);
 });
 afterEach(async () => {
-	if (BROWSER_SKIP) return;
 	const errors = [page.browser.errors, page.server.errors];
 	await page.close(context);
 	assert.deepEqual(errors, [[], []]);
@@ -139,109 +136,96 @@ const change = (thing: DraftId, value: string) =>
 		}, ctx);
 	}, context);
 
-it(
-	"compares a draft with another draft, live, and keeps the choice over another tab and a reload",
-	{ skip: BROWSER_SKIP },
-	async () => {
-		await open("One");
-		await press(`document.querySelector("[data-themes-pick]")`);
-		await page.browser.wait(`document.querySelector('[role="option"]') !== null`);
-		assert.deepEqual(
-			await evaluate(
-				`[...document.querySelectorAll('[role="group"]')].filter((each) => each.querySelector('[role="option"]')).map((each) => each.innerText.split("\\n").slice(0, 3).map((line) => line.trim()))`,
-			),
-			[
-				["Drafts", "Two, light", "Two, dark"],
-				["Light themes", "Glacier Mint", "Alpine Milk"],
-				["Dark themes", "Merino Dark", "Waffle Cat"],
-			],
-		);
-		await press(option("Two, dark"));
+it("compares a draft with another draft, live, and keeps the choice over another tab and a reload", async () => {
+	await open("One");
+	await press(`document.querySelector("[data-themes-pick]")`);
+	await page.browser.wait(`document.querySelector('[role="option"]') !== null`);
+	const groups = await evaluate(
+		`[...document.querySelectorAll('[role="group"]')].filter((each) => each.querySelector('[role="option"]')).map((each) => each.innerText.split("\\n").slice(0, 3).map((line) => line.trim()))`,
+	);
+	assert.deepEqual(groups, [
+		["Drafts", "Two, light", "Two, dark"],
+		["Light themes", "Glacier Mint", "Alpine Milk"],
+		["Dark themes", "Merino Dark", "Waffle Cat"],
+	]);
+	await press(option("Two, dark"));
+	await ready();
+	assert.deepEqual(await grounds(), ["#101820", "#201018"]);
+	assert.match(await evaluate(`document.querySelector("[data-themes-pick]").innerText`), /Compare with\s*Two, dark/);
+	await change(two, "#331122");
+	await page.browser.wait(
+		`${FRAMES}[1].contentDocument.documentElement.style.getPropertyValue("--semantic-color-background-canvas") === "#331122"`,
+	);
+	await press(button("Samples"));
+	await page.browser.wait(
+		`${FRAMES}.every((frame) => frame.contentDocument.querySelector("[data-transcript-scroller]") === null)`,
+	);
+	// Another tab in the studio's place, and back.
+	await open("Two");
+	await press(`[...document.querySelectorAll('[role="tab"]')].find((each) => each.innerText.trim() === "One")`);
+	await ready();
+	for (const _ of [0, 1]) {
+		assert.deepEqual(await grounds(), ["#101820", "#331122"]);
+		assert.equal(await evaluate(`${button("Samples")}.getAttribute("aria-pressed")`), "true");
+		await page.browser.reload();
 		await ready();
-		assert.deepEqual(await grounds(), ["#101820", "#201018"]);
-		assert.match(
-			await evaluate(`document.querySelector("[data-themes-pick]").innerText`),
-			/Compare with\s*Two, dark/,
-		);
-		await change(two, "#331122");
-		await page.browser.wait(
-			`${FRAMES}[1].contentDocument.documentElement.style.getPropertyValue("--semantic-color-background-canvas") === "#331122"`,
-		);
-		await press(button("Samples"));
-		await page.browser.wait(
-			`${FRAMES}.every((frame) => frame.contentDocument.querySelector("[data-transcript-scroller]") === null)`,
-		);
-		// Another tab in the studio's place, and back.
-		await open("Two");
-		await press(`[...document.querySelectorAll('[role="tab"]')].find((each) => each.innerText.trim() === "One")`);
-		await ready();
-		for (const _ of [0, 1]) {
-			assert.deepEqual(await grounds(), ["#101820", "#331122"]);
-			assert.equal(await evaluate(`${button("Samples")}.getAttribute("aria-pressed")`), "true");
-			await page.browser.reload();
-			await ready();
-		}
-	},
-);
+	}
+});
 
-it(
-	"shows the place the person reads, scrolls the frames together, and is never smaller with more room",
-	{ skip: BROWSER_SKIP },
-	async () => {
-		await open("One");
-		// Pi puts a chat back to its start as a pane opens beside it, so the person scrolls to where they were.
-		const read = (top: number) => evaluate(`document.querySelector("[data-transcript-scroller]").scrollTop = ${top}`);
-		const stand = (at: string) =>
-			page.browser.wait(`${FRAMES}.every((frame) => ${TOP}(frame.contentDocument) === ${JSON.stringify(at)})`);
-		await read(900);
-		const early = await evaluate<string>(`${TOP}(document)`);
-		assert.match(early, /^Paragraph [12]\d/);
-		await stand(early);
-		await read(700);
-		const at = await evaluate<string>(`${TOP}(document)`);
-		assert.notEqual(at, early);
-		await stand(at);
-		// A copy taken anew stands there too.
-		await press(`document.querySelector("[data-themes-copy]")`);
-		await ready();
-		await stand(at);
-		// One frame scrolled, both move, and the page itself doesn't.
-		await evaluate(`${FRAMES}[0].contentDocument.querySelector("[data-transcript-scroller]").scrollTop -= 500`);
-		await page.browser.wait(
-			`(() => { const [a, b] = ${FRAMES}.map((frame) => ${TOP}(frame.contentDocument)); return a === b && a !== ${JSON.stringify(at)}; })()`,
+it("shows the place the person reads, scrolls the frames together, and is never smaller with more room", async () => {
+	await open("One");
+	// Pi puts a chat back to its start as a pane opens beside it, so the person scrolls to where they were.
+	const read = (top: number) => evaluate(`document.querySelector("[data-transcript-scroller]").scrollTop = ${top}`);
+	const stand = (at: string) =>
+		page.browser.wait(`${FRAMES}.every((frame) => ${TOP}(frame.contentDocument) === ${JSON.stringify(at)})`);
+	await read(900);
+	const early = await evaluate<string>(`${TOP}(document)`);
+	assert.match(early, /^Paragraph [12]\d/);
+	await stand(early);
+	await read(700);
+	const at = await evaluate<string>(`${TOP}(document)`);
+	assert.notEqual(at, early);
+	await stand(at);
+	// A copy taken anew stands there too.
+	await press(`document.querySelector("[data-themes-copy]")`);
+	await ready();
+	await stand(at);
+	// One frame scrolled, both move, and the page itself doesn't.
+	await evaluate(`${FRAMES}[0].contentDocument.querySelector("[data-transcript-scroller]").scrollTop -= 500`);
+	await page.browser.wait(
+		`(() => { const [a, b] = ${FRAMES}.map((frame) => ${TOP}(frame.contentDocument)); return a === b && a !== ${JSON.stringify(at)}; })()`,
+	);
+	assert.equal(await evaluate(`${TOP}(document)`), at);
+	const scales: number[] = [];
+	for (const width of [1100, 1500, 1800, 2200, 2600, 3400, 4200]) {
+		await page.browser.size({ width, height: 1000, phone: false });
+		await page.browser.wait(`innerWidth === ${width}`);
+		await evaluate(`new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))`);
+		scales.push(
+			...(await evaluate<number[]>(
+				`${FRAMES}.slice(0, 1).map((frame) => frame.getBoundingClientRect().width / frame.offsetWidth)`,
+			)),
 		);
-		assert.equal(await evaluate(`${TOP}(document)`), at);
-		const scales: number[] = [];
-		for (const width of [1100, 1500, 1800, 2200, 2600, 3400, 4200]) {
-			await page.browser.size({ width, height: 1000, phone: false });
-			await page.browser.wait(`innerWidth === ${width}`);
-			await evaluate(`new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))`);
-			scales.push(
-				...(await evaluate<number[]>(
-					`${FRAMES}.slice(0, 1).map((frame) => frame.getBoundingClientRect().width / frame.offsetWidth)`,
-				)),
-			);
-		}
-		assert.deepEqual(
-			scales,
-			scales.toSorted((a, b) => a - b),
-			"no smaller with more room",
-		);
-		assert.ok(scales[0]! > 0.4 && scales.at(-1)! > 0.99, String(scales));
-		await page.browser.size({ width: 1500, height: 950, phone: false });
-		const moved = await inFrames<string>(`${TOP}(page)`);
-		await press(`document.querySelector("[data-themes-full]")`);
-		await page.browser.wait(`document.querySelector("[data-themes-whole]") !== null`);
-		await ready();
-		assert.deepEqual(await inFrames(`frame.getBoundingClientRect().width / frame.offsetWidth`), [1, 1], "true size");
-		assert.ok(Math.min(...(await inFrames<number>(`frame.getBoundingClientRect().height`))) > 750);
-		assert.deepEqual(await inFrames(`${TOP}(page)`), moved);
-		await page.browser.escape();
-		await page.browser.wait(`document.querySelector("[data-themes-whole]") === null`);
-	},
-);
+	}
+	assert.deepEqual(
+		scales,
+		scales.toSorted((a, b) => a - b),
+		"no smaller with more room",
+	);
+	assert.ok(scales[0]! > 0.4 && scales.at(-1)! > 0.99, String(scales));
+	await page.browser.size({ width: 1500, height: 950, phone: false });
+	const moved = await inFrames<string>(`${TOP}(page)`);
+	await press(`document.querySelector("[data-themes-full]")`);
+	await page.browser.wait(`document.querySelector("[data-themes-whole]") !== null`);
+	await ready();
+	assert.deepEqual(await inFrames(`frame.getBoundingClientRect().width / frame.offsetWidth`), [1, 1], "true size");
+	assert.ok(Math.min(...(await inFrames<number>(`frame.getBoundingClientRect().height`))) > 750);
+	assert.deepEqual(await inFrames(`${TOP}(page)`), moved);
+	await page.browser.escape();
+	await page.browser.wait(`document.querySelector("[data-themes-whole]") === null`);
+});
 
-it("undoes a side written over, and takes a short color code or says why not", { skip: BROWSER_SKIP }, async () => {
+it("undoes a side written over, and takes a short color code or says why not", async () => {
 	await open("One");
 	await change(one, "#203040");
 	await page.browser.wait(
@@ -265,7 +249,7 @@ it("undoes a side written over, and takes a short color code or says why not", {
 	assert.equal(await evaluate(`document.querySelector("[data-themes-hex]").value`), "#12");
 });
 
-it("asks the session's agent about the open comments, once, and shows its answer", { skip: BROWSER_SKIP }, async () => {
+it("asks the session's agent about the open comments, once, and shows its answer", async () => {
 	await open("One");
 	await page.browser.type("[data-themes-say]", "Cooler links.");
 	await press(button("Comment"));

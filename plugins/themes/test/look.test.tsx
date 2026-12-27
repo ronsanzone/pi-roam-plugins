@@ -1,46 +1,48 @@
-// The themes on page stand-ins: what draws the page follows the preferences, a theme tried on leaves nothing behind, and
-// the plugin's end gives Pi's own look back. The colours read are those set on `<html>`; what they look like is a
-// browser's to show.
+// The themes in a page of a real browser on a real server: what draws the page follows the preferences, a theme tried on
+// leaves nothing behind, and the plugin's end gives Pi's own look back. The colours read are those set on `<html>`. What
+// follows the device's appearance live is `device.test.ts`'s.
 import assert from "node:assert/strict";
-import { afterEach, it } from "node:test";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
-import { ids, PHONE } from "@earendil-works/pi-roam/v1/testing";
-import { type PageStandIns, type PageStandInsOptions, pageStandIns } from "@earendil-works/pi-roam/v1/testing/page";
+import { it } from "node:test";
+import { PHONE } from "@earendil-works/pi-roam/v1/testing";
+import {
+	type ComponentPage,
+	type ComponentPageOptions,
+	closePage,
+	componentPage,
+} from "@earendil-works/pi-roam/v1/testing/component";
 import { Theme } from "@earendil-works/pi-roam/v1/web/chrome";
-import { fireEvent, waitFor } from "@testing-library/dom";
+import { waitFor } from "@testing-library/dom";
+import { setPreference } from "../../../shared/page-tests/preferences.ts";
 import { HEAD_SCRIPT, TINTED } from "../first-paint.ts";
 import { DarkTheme, LightTheme, Look, TintInterface } from "../preferences.ts";
 import { SKIN } from "../skins.ts";
 import { matching } from "../theme-switcher.tsx";
 import { themeOf, themesOf } from "../themes/catalogue.ts";
 import { ThemesSection } from "../themes-section.tsx";
-import web from "../web.tsx";
 
-let page: PageStandIns;
-afterEach(() => page.close(context));
+let page: ComponentPage;
 
-async function opened(options: Partial<PageStandInsOptions> = {}): Promise<void> {
-	page = await pageStandIns(
-		{
-			tree: { workspace: ids.workspace("pi"), kind: ids.kind("pi.things.pi"), name: "Root" },
-			builtIns: ["things", "transcript", "mentions", "preferences", "commands"],
-			facets: [{ name: "ronsanzone.themes", facet: web }],
-			colorScheme: "dark",
-			...options,
-		},
-		context,
-	);
+async function opened(options: ComponentPageOptions = {}): Promise<void> {
+	page = await componentPage({
+		builtIns: ["things", "transcript", "mentions", "preferences", "commands"],
+		colorScheme: "dark",
+		...options,
+	});
 }
 
 const root = () => document.documentElement;
 const canvas = () => root().style.getPropertyValue("--semantic-color-background-canvas");
 const shows = (id: string) => waitFor(() => assert.equal(canvas(), themeOf(id).background));
-const sets = () => page.log.calls.filter(({ method }) => method === "set").map(({ args }) => args);
+const calls = () => page.calls.log.filter(({ method }) => method === "set");
+const sets = () => calls().map(({ args }) => args[0]);
 const option = (id: string) => document.querySelector<HTMLElement>(`[role="option"][data-theme="${id}"]`)!;
+
+/** The command menu's keys, as the machine the browser runs on has them. */
+const COMMAND_MENU = /^Mac/.test(navigator.platform) ? "{Meta>}k{/Meta}" : "{Control>}k{/Control}";
 
 /** Opens the switcher as a person does: the command menu, the command's name, Enter. */
 async function openSwitcher(phone = false): Promise<void> {
-	await page.user.keyboard("{Control>}k{/Control}");
+	await page.user.keyboard(COMMAND_MENU);
 	await waitFor(() => assert.ok(document.querySelector("[data-command-menu] input") !== null));
 	await page.user.type(document.querySelector("[data-command-menu] input")!, "change th");
 	await page.user.click(await page.screen.findByRole("option", { name: "Change Theme…" }));
@@ -50,35 +52,26 @@ async function openSwitcher(phone = false): Promise<void> {
 		await waitFor(() => assert.equal(document.activeElement?.getAttribute("role"), "combobox", "the field focused"));
 }
 
-it("draws the default pair, the device's appearance deciding, until a person picks", async () => {
-	await opened();
-	page.render(<p />);
-	await shows("merino-dark");
-	page.behavior.setViewport({ width: 1280, height: 900, phone: false }, "light");
-	await shows("glacier-mint");
-	assert.ok(root().hasAttribute(TINTED));
-	assert.deepEqual(page.errors, []);
-});
-
 it("follows Pi's own Theme preference and each appearance's theme, live", async () => {
-	await opened({ preferences: [[Theme, "light"]] });
+	await opened();
+	await setPreference(page, Theme, "light");
 	page.render(<p />);
 	await shows("glacier-mint");
-	page.behavior.setPreference(DarkTheme, "waffle-cat");
-	page.behavior.setPreference(LightTheme, "orchard-breeze");
+	await setPreference(page, DarkTheme, "waffle-cat");
+	await setPreference(page, LightTheme, "orchard-breeze");
 	await shows("orchard-breeze");
-	page.behavior.setPreference(Theme, "dark");
+	await setPreference(page, Theme, "dark");
 	await shows("waffle-cat");
-	assert.deepEqual(page.errors, []);
 });
 
 it("leaves Pi's own surfaces without the tint, and still colours links and code", async () => {
-	await opened({ preferences: [[TintInterface, false]] });
+	await opened();
+	await setPreference(page, TintInterface, false);
 	page.render(<p />);
 	await waitFor(() => assert.notEqual(root().style.getPropertyValue("--semantic-color-text-code-keyword"), ""));
 	assert.equal(canvas(), "");
 	assert.ok(!root().hasAttribute(TINTED));
-	page.behavior.setPreference(TintInterface, true);
+	await setPreference(page, TintInterface, true);
 	await shows("merino-dark");
 });
 
@@ -86,30 +79,28 @@ it("gives Pi's own look back when the plugin goes", async () => {
 	await opened();
 	page.render(<p />);
 	await shows("merino-dark");
-	await page.close(context);
+	await closePage();
 	assert.equal(root().getAttribute("style") ?? "", "");
 	assert.ok(!root().hasAttribute(TINTED));
 	assert.ok(document.querySelector('meta[name="theme-color"]') === null);
-	await opened();
 });
 
 it("wears the look a person chose, live, kept for the next page, and takes it off when the plugin goes", async () => {
-	await opened({ preferences: [[Look, "ledger"]] });
+	await opened();
+	await setPreference(page, Look, "ledger");
 	page.render(<p />);
 	await waitFor(() => assert.equal(root().getAttribute(SKIN), "ledger"));
-	page.behavior.setPreference(Look, "threads");
+	await setPreference(page, Look, "threads");
 	await waitFor(() => assert.equal(root().getAttribute(SKIN), "threads"));
-	const kept = { ...localStorage };
-	page.behavior.setPreference(Look, "original");
+	await setPreference(page, Look, "original");
 	await waitFor(() => assert.ok(!root().hasAttribute(SKIN), "Pi's own look is no attribute"));
-	page.behavior.setPreference(Look, "threads");
+	await setPreference(page, Look, "threads");
 	await waitFor(() => assert.equal(root().getAttribute(SKIN), "threads"));
-	await page.close(context);
+	await closePage();
 	assert.ok(!root().hasAttribute(SKIN));
-	await opened({ storage: kept });
+	// The next page's head, over what this browser kept.
 	new Function(HEAD_SCRIPT)();
 	assert.equal(root().getAttribute(SKIN), "threads");
-	assert.deepEqual(page.errors, []);
 });
 
 it("offers the looks in the settings, and goes through them with Switch Look", async () => {
@@ -118,16 +109,16 @@ it("offers the looks in the settings, and goes through them with Switch Look", a
 	await shows("merino-dark");
 	const radio = (skin: string) => document.querySelector<HTMLInputElement>(`[data-themes-skin="${skin}"]`)!;
 	assert.ok(radio("original").checked);
-	await page.user.click(radio("ledger"));
+	await page.user.click(radio("ledger").closest("label")!);
 	await waitFor(() => assert.deepEqual(sets(), [{ version: 1, value: "ledger" }]));
 	await waitFor(() => assert.equal(root().getAttribute(SKIN), "ledger"));
-	await page.user.keyboard("{Control>}k{/Control}");
+	await page.user.keyboard(COMMAND_MENU);
 	await waitFor(() => assert.ok(document.querySelector("[data-command-menu] input") !== null));
 	await page.user.type(document.querySelector("[data-command-menu] input")!, "switch look");
 	await page.user.click(await page.screen.findByRole("option", { name: "Switch Look" }));
 	await waitFor(() => assert.deepEqual(sets().at(-1), { version: 1, value: "threads" }));
 	await waitFor(() => assert.equal(root().getAttribute(SKIN), "threads"));
-	assert.deepEqual(page.errors, []);
+	await page.loaded();
 });
 
 it("tells terminals of a new theme by the attribute they watch, leaving it as it was", async () => {
@@ -135,26 +126,27 @@ it("tells terminals of a new theme by the attribute they watch, leaving it as it
 	page.render(<p />);
 	await shows("merino-dark");
 	let told = 0;
-	const observer = new window.MutationObserver(() => told++);
+	const observer = new MutationObserver(() => told++);
 	observer.observe(root(), { attributeFilter: ["data-color-scheme"] });
-	page.behavior.setPreference(DarkTheme, "waffle-cat");
+	await setPreference(page, DarkTheme, "waffle-cat");
 	await shows("waffle-cat");
 	await waitFor(() => assert.ok(told > 0));
 	observer.disconnect();
 	assert.equal(root().dataset.colorScheme, undefined);
 });
 
-it("draws the kept look before anything loads, in the appearance of the moment", async () => {
-	await opened({ preferences: [[DarkTheme, "waffle-cat"]] });
+it("draws the kept look before anything loads, in the appearance of the moment", async (t) => {
+	await opened();
+	await setPreference(page, DarkTheme, "waffle-cat");
 	page.render(<p />);
 	await shows("waffle-cat");
-	const kept = { ...localStorage };
-	await page.close(context);
-	await opened({ storage: kept, colorScheme: "light" });
+	await closePage();
+	assert.equal(canvas(), "", "nothing of the plugin is left on the page");
+	const device = t.mock.method(window, "matchMedia", () => ({ matches: false }));
 	new Function(HEAD_SCRIPT)();
 	assert.equal(canvas(), themeOf("glacier-mint").background);
 	assert.equal(document.querySelector('meta[name="theme-color"]')?.getAttribute("content"), canvas());
-	page.behavior.setViewport({ width: 1280, height: 900, phone: false }, "dark");
+	device.mock.restore();
 	new Function(HEAD_SCRIPT)();
 	assert.equal(canvas(), themeOf("waffle-cat").background);
 	// Whatever else lies in the storage breaks no page.
@@ -183,7 +175,6 @@ it("tries a card on with the arrow keys, keeps it on Enter, and gives the page b
 	assert.deepEqual(sets(), [{ version: 1, value: "waffle-cat" }]);
 	option("waffle-cat").blur();
 	await shows("waffle-cat");
-	assert.deepEqual(page.errors, []);
 });
 
 it("keeps the page as it is while the other appearance's theme is picked", async () => {
@@ -199,10 +190,10 @@ it("changes Pi's own Theme preference, never a mode of its own", async () => {
 	await opened();
 	page.render(<ThemesSection />);
 	await shows("merino-dark");
-	await page.user.click(page.screen.getByRole("radio", { name: "Light" }));
+	await page.user.click(page.screen.getByRole("radio", { name: "Light" }).closest("label")!);
 	await shows("glacier-mint");
 	assert.deepEqual(
-		page.log.calls.filter(({ method }) => method === "set").map(({ params }) => params),
+		calls().map(({ params }) => params),
 		[{ key: "pi.chrome.theme" }],
 	);
 });
@@ -225,7 +216,6 @@ it("switches from the command menu: highlighted is worn, Escape gives it back, E
 	await waitFor(() => assert.ok(document.querySelector("[data-themes-switcher]") === null));
 	assert.deepEqual(sets(), [{ version: 1, value: "waffle-cat" }]);
 	await shows("waffle-cat");
-	assert.deepEqual(page.errors, []);
 });
 
 it("gives the page back when the switcher is left with the browser's Back", async () => {
@@ -235,7 +225,7 @@ it("gives the page back when the switcher is left with the browser's Back", asyn
 	await openSwitcher();
 	await page.user.keyboard("{ArrowDown}");
 	await shows("waffle-cat");
-	page.back();
+	history.back();
 	await shows("merino-dark");
 });
 
@@ -244,10 +234,10 @@ it("tries on by a tap on a phone, and keeps by its button", async () => {
 	page.render(<p />);
 	await shows("merino-dark");
 	await openSwitcher(true);
-	fireEvent.click(option("waffle-cat"));
+	await page.user.click(option("waffle-cat"));
 	await shows("waffle-cat");
 	assert.deepEqual(sets(), []);
-	fireEvent.click(page.screen.getByRole("button", { name: "Use Waffle Cat" }));
+	await page.user.click(page.screen.getByRole("button", { name: "Use Waffle Cat" }));
 	await waitFor(() => assert.deepEqual(sets(), [{ version: 1, value: "waffle-cat" }]));
 });
 

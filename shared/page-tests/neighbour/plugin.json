@@ -1,0 +1,7 @@
+{
+	"name": "ronsanzone.neighbour",
+	"version": "0.0.0",
+	"title": "Neighbour, for tests",
+	"description": "Lets a plugin loaded alone by a component test import shared/, as it may when the whole catalog is installed.",
+	"default": "off"
+}
