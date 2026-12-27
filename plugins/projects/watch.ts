@@ -49,6 +49,8 @@ const FORMER_RULES = new Set([
 	"1114991e8cfbe59615eada519445b7c192fe1304dc9f9001c786e50134c590d0",
 	// 0.3.1's.
 	"5a3eeb919bae7fa910af3c5ce185fc7fee0b5643d63d9bb4c5057c27559b3d97",
+	// 0.5.0's.
+	"7fdec7ea56fc3d2c87a7570828b117a649dcc557d043007b061cd4f971ab2153",
 ]);
 
 /** Gives `session` today's rules where it has a former version's word for word; a person's own edits stay. */
