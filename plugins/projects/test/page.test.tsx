@@ -148,7 +148,10 @@ it("says what moves in the coordinator's session alone", async () => {
 			<StatusLine session={other} />
 		</>
 	));
-	assert.equal((await page.screen.findAllByRole("button", { name: "1 working" })).length, 1);
+	await page.screen.findByRole("button", { name: "1 working" });
+	// Once the other session's line has all it asks for too.
+	await page.loaded();
+	assert.equal(page.screen.getAllByRole("button", { name: "1 working" }).length, 1);
 });
 
 it("shows goals over their workers, and starts and dismisses what is offered", async () => {

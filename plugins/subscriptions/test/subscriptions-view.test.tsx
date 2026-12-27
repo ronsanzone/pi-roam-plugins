@@ -120,11 +120,12 @@ async function startPage(...options: Parameters<typeof openedPage>): Promise<Com
 }
 
 it("hides the sidebar dock, footer gauge, and pacing legend when no supported provider is connected", async () => {
-	await startPage([]);
+	const activePage = await startPage([]);
 	await waitFor(() => {
 		assert.ok(document.querySelector("[data-subscriptions-settings]") !== null);
 		assert.equal(listCalls, 1);
 	});
+	await activePage.loaded();
 
 	assert.ok(document.querySelector("[data-subscriptions-rail]") === null, "no empty sidebar pane when 0 accounts");
 	assert.ok(document.querySelector("[data-subscriptions-legend]") === null, "no legend when 0 accounts");
