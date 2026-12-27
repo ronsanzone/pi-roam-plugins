@@ -185,8 +185,7 @@
 	flex: none;
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-tertiary, var(--semantic-typography-ui-secondary));
-	font-size: 11.5px;
-	font-weight: var(--semantic-font-weight-ui-default, 400);
+	font-weight: var(--primitive-font-weight-400);
 }
 
 .subscriptions-pop-headline {
@@ -220,7 +219,7 @@
 	flex-direction: column;
 	gap: 3px;
 	margin: 0;
-	font-size: 12px;
+	font-size: var(--semantic-typography-ui-tertiary-font-size);
 	line-height: 1.35;
 }
 
@@ -334,7 +333,7 @@
 	margin: 0;
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
-	font-weight: var(--semantic-font-weight-ui-default, 400);
+	font-weight: var(--primitive-font-weight-400);
 }
 
 .subscriptions-actions {
@@ -351,7 +350,7 @@
 .subscriptions-status {
 	margin-inline-end: var(--semantic-dimension-space-gap-x-small);
 	color: var(--semantic-color-text-secondary);
-	font-size: 11.5px;
+	font-size: var(--semantic-typography-ui-tertiary-font-size);
 }
 
 .subscriptions-stack {
@@ -462,7 +461,7 @@
 
 .subscription-name small {
 	color: var(--semantic-color-text-secondary);
-	font-weight: var(--semantic-font-weight-ui-default, 400);
+	font-weight: var(--primitive-font-weight-400);
 }
 
 .subscription-indicators {
@@ -518,13 +517,13 @@
 	display: block;
 	margin-block-end: 2px;
 	color: var(--semantic-color-text-secondary);
-	font-size: 11.5px;
+	font-size: var(--semantic-typography-ui-tertiary-font-size);
 }
 
 .subscription-error {
 	margin: var(--semantic-dimension-space-padding-xx-small) 0;
 	color: var(--semantic-color-text-negative);
-	font-size: 12px;
+	font-size: var(--semantic-typography-ui-tertiary-font-size);
 }
 
 .subscription-window-title {
@@ -532,7 +531,7 @@
 	flex-wrap: wrap;
 	justify-content: space-between;
 	gap: var(--semantic-dimension-space-gap-x-small);
-	font-size: 12.5px;
+	font-size: var(--semantic-typography-ui-tertiary-font-size);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -571,7 +570,7 @@
 	grid-template-columns: minmax(0, 1fr) auto;
 	gap: 2px var(--semantic-dimension-space-gap-small);
 	color: var(--semantic-color-text-secondary);
-	font-size: 11.5px;
+	font-size: var(--semantic-typography-ui-tertiary-font-size);
 	line-height: 1.35;
 	font-variant-numeric: tabular-nums;
 }
@@ -610,7 +609,7 @@
 	padding-inline-end: calc(var(--sub-inset-inline) + var(--sub-row-end));
 	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
 	color: var(--semantic-color-text-secondary);
-	font-size: 11.5px;
+	font-size: var(--semantic-typography-ui-tertiary-font-size);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
