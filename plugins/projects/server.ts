@@ -15,7 +15,14 @@ import {
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
-import { makeWorkspace, ServerRuntime, Things, thingServer, WorkspaceKindOf } from "@earendil-works/pi-roam/v1/server";
+import {
+	makeWorkspace,
+	ServerRuntime,
+	serveMarks,
+	Things,
+	thingServer,
+	WorkspaceKindOf,
+} from "@earendil-works/pi-roam/v1/server";
 import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
 import { SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { workerBrief } from "./brief.ts";
@@ -23,6 +30,7 @@ import {
 	CoordinatorKind,
 	DEFAULT_LIMIT,
 	EMPTY,
+	IconMark,
 	type Offer,
 	type Pressed,
 	PressedEntry,
@@ -40,6 +48,7 @@ type StartArgs = Static<typeof StartSchema>;
 export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 	serveStore(host);
 	serveWatch(host);
+	serveMarks(host, [IconMark]);
 	/** Starts run one after another, so two at once can't both take the last place. */
 	let starting: Promise<unknown> = Promise.resolve();
 	thingServer(host, CoordinatorKind, {

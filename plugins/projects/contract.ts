@@ -165,5 +165,11 @@ export const CoordinatorKind = CoordinatorKindV2.evolve((e) =>
 	e.state("plan", Plan).args("report", obj({ session: SessionId, last: opt(int({ min: 1, max: REPORT_MAX })) })),
 );
 
+/**
+ * A person's own icon for a project, in their sidebar alone, as `glyphs.ts` writes it (`rocket:coral`). The fallback,
+ * the empty text, is stored as no mark: the folder.
+ */
+export const IconMark = projectsPlugin.mark("icon", str({ max: 64 }), "");
+
 export type CoordinatorId = IdOf<typeof CoordinatorKind>;
 export const CoordinatorId = str<CoordinatorId>();

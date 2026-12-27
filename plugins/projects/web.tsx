@@ -1,9 +1,10 @@
 // The coordinator on the page: the status line under its message box, the Overview and a worker's chat
 // beside it, and its calls and wake-ups in the chat. The thing itself is configuration without a view, so a project lists
-// only the coordinator's session.
+// only the coordinator's session. Besides, a project's own icon in the sidebar (`icon-picker.tsx`).
 import { agentTool, defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { ForumIcon, Recommended, thingPage, ViewAgendaIcon } from "@earendil-works/pi-roam/v1/web";
+import { CodingRailRows, CodingRailSections } from "@earendil-works/pi-roam/v1/web/coding";
 import {
 	composerPart,
 	entryRenderer,
@@ -14,6 +15,7 @@ import {
 import { BriefBody, CARDS, PressedBody, WakeBody } from "./cards.tsx";
 import { BriefEntry, CoordinatorKind, PressedEntry, WakeEntry } from "./contract.ts";
 import { ProjectsIcon } from "./icon.tsx";
+import { ICON_PICKER, PROJECT_ROW } from "./icon-picker.tsx";
 import { messages } from "./messages.ts";
 import { OverviewPaneView } from "./overview.tsx";
 import { OverviewPane, WorkerPane, workerRoute } from "./parts.ts";
@@ -55,5 +57,8 @@ export default defineFacet((_host, self) => {
 	entryRenderer(self, WakeEntry, WakeBody);
 	entryRenderer(self, PressedEntry, PressedBody);
 	for (const [verb, card] of Object.entries(CARDS)) toolCard(self, agentTool(CoordinatorKind.name, verb), card);
+	// A project's own icon in the sidebar, whether or not it has a coordinator.
+	self.contribute(CodingRailRows, [PROJECT_ROW]);
+	self.contribute(CodingRailSections, [ICON_PICKER]);
 	self.contribute(Translations, messages.translations);
 });
