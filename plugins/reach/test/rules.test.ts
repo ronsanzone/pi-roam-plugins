@@ -7,7 +7,7 @@ import type { Line } from "../lines-store.ts";
 import { answerOf, isHook } from "../provider-hark.ts";
 import { outcomeOf } from "../provider-push.ts";
 import { isTheirs, type Texted } from "../provider-texts.ts";
-import { awakeAt, dueAt, orderOf, triedAt, worstOf } from "../rules.ts";
+import { awakeAt, dueAt, isOnItDue, onItAfter, orderOf, triedAt, worstOf } from "../rules.ts";
 import { WORKER_SCRIPT } from "../worker-script.ts";
 
 const LA = "America/Los_Angeles";
@@ -34,6 +34,24 @@ describe("the quiet hours", () => {
 		const night = la("2026-12-26T03:00");
 		assert.equal(dueAt("now", night, NIGHT), night);
 		assert.equal(dueAt("normal", night, NIGHT), la("2026-12-26T07:00"));
+	});
+});
+
+describe("the word that an answer is coming", () => {
+	const first = onItAfter(undefined, 10_000, 3_000);
+	it("goes once it is due, once for texts close together", () => {
+		assert.deepEqual(
+			[12_999, 13_000].map((now) => isOnItDue(first, now)),
+			[false, true],
+		);
+		const sent = { ...first, sent: true };
+		assert.equal(onItAfter(first, 12_000, 3_000), first);
+		assert.equal(isOnItDue(onItAfter(sent, 60_000, 3_000), 63_000), false);
+		assert.deepEqual(onItAfter(sent, 80_000, 3_000), { due: 83_000, sent: false });
+	});
+	it("never goes late for an old text, and a new one after it gets its own", () => {
+		assert.equal(isOnItDue(first, 13_000 + 3_600_000), false);
+		assert.deepEqual(onItAfter(first, 3_600_000, 3_000), { due: 3_603_000, sent: false });
 	});
 });
 

@@ -37,6 +37,18 @@ export const orderOf = (ask: Ask): readonly (ProviderName | "push")[] =>
 export const worstOf = (outcomes: readonly Outcome[]): Outcome =>
 	(["again", "refused"] as const).find((each) => outcomes.includes(each)) ?? "nowhere";
 
+/** The word that an answer is coming: when it is due, and whether it went. */
+export type OnIt = { readonly due: number; readonly sent: boolean };
+/** Texts this close together get one; and one that couldn't go by then never does. */
+const ON_IT_FOR = MINUTE;
+
+/** The word owed once a text came at `last`: what there was, for one that came with others. */
+export const onItAfter = (before: OnIt | undefined, last: number, wait: number): OnIt =>
+	before === undefined || last - before.due > ON_IT_FOR ? { due: last + wait, sent: false } : before;
+
+/** Whether it goes out at `now`: once, and not for an old text when its session starts on something else. */
+export const isOnItDue = ({ due, sent }: OnIt, now: number): boolean => !sent && due <= now && now - due <= ON_IT_FOR;
+
 /** `notice` after a try at `now`; a refusal that won't change is not tried again. */
 export function triedAt(notice: Notice, outcome: Outcome, now: number): Notice {
 	if (outcome === "nowhere") return { ...notice, state: "nowhere" };

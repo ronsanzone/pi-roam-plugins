@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.0]
+
+### Added
+
+- When a text takes more than a few seconds to answer, 👀 comes back first, so you know it arrived and is being worked on.
+
 ## [0.3.0]
 
 ### Changed
