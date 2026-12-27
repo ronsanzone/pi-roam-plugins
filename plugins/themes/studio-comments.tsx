@@ -2,8 +2,11 @@
 // with its answers. Agents answer through their tools; resolving one takes it out of the way.
 
 import { Button, SegmentedControl, TextArea } from "@earendil-works/elanor-react";
-import { type Access, ErrorLine, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
+import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { type Access, ChatBubbleIcon, ErrorLine, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { AskAgent } from "./ask-agent.tsx";
+import type { Commented } from "./beside.ts";
 import { type About, type Comment, type DraftKind, WORDS_MAX } from "./contract.ts";
 import { messages } from "./messages.ts";
 import styles from "./studio.module.css";
@@ -56,25 +59,83 @@ export function Comments(props: {
 	);
 }
 
-function Compose({ about, discuss }: { readonly about: About; readonly discuss: NonNullable<Discuss> }) {
+/** A comment on a whole draft, written over its frame: a button, and the box it opens. */
+export function Remark({ of, workspace }: { readonly of: Commented; readonly workspace: WorkspaceId }) {
+	const { thing, name, comments, discuss } = of;
+	const { t } = useMessages(messages);
+	const [open, setOpen] = useState(false);
+	const button = useRef<HTMLButtonElement>(null);
+	const count = comments.filter(({ about, resolved }) => about === null && !resolved).length;
+	if (discuss === undefined) return null;
+	return (
+		<>
+			<Button
+				aria-expanded={open}
+				data-themes-remark=""
+				hierarchy="tertiary"
+				iconStart={<ChatBubbleIcon />}
+				onClick={() => setOpen(!open)}
+				ref={button}
+			>
+				{count === 0 ? t("addComment") : t("commented", String(count))}
+			</Button>
+			{open ? (
+				// biome-ignore lint/a11y/noStaticElementInteractions: Escape pressed in the box inside.
+				<div
+					className={styles.remark}
+					data-themes-remark-box=""
+					onKeyDown={(event) => {
+						if (event.key !== "Escape") return;
+						event.stopPropagation();
+						setOpen(false);
+						button.current?.focus();
+					}}
+				>
+					<Compose about={null} discuss={discuss} now />
+					<AskAgent comments={comments} draft={{ workspace, thing }} name={name} />
+				</div>
+			) : null}
+		</>
+	);
+}
+
+function Compose(props: {
+	/** `null`: the whole draft, with no other choice. */
+	readonly about: About;
+	readonly discuss: NonNullable<Discuss>;
+	/** Opened to write in at once. */
+	readonly now?: boolean;
+}) {
+	const { about, discuss, now = false } = props;
 	const { t } = useMessages(messages);
 	const [text, setText] = useState("");
 	const [whole, setWhole] = useState(false);
+	// Another colour picked is what the next comment is about.
+	const picked = about === null ? "" : `${about.side} ${about.color}`;
+	const [last, setLast] = useState(picked);
+	if (picked !== last) {
+		setLast(picked);
+		setWhole(false);
+	}
 	// One line until it is written in, so the comments themselves stay in view.
-	const [open, setOpen] = useState(false);
+	const [open, setOpen] = useState(now);
+	const box = useRef<HTMLTextAreaElement>(null);
 	const action = useAction(discuss);
 	const send = async () => {
 		if (text.trim() === "" || tooLong(text)) return;
 		const sent = await action.run((ctx) => discuss.comment({ about: whole ? null : about, text: text.trim() }, ctx));
 		if (sent.kind === "done") {
 			setText("");
-			setOpen(false);
+			setOpen(now);
+			if (now) box.current?.focus();
 		}
 	};
 	return (
 		<div className={styles.compose}>
 			<TextArea
 				aria-label={t("say")}
+				autoFocus={now}
+				ref={box}
 				data-themes-say=""
 				onFocus={() => setOpen(true)}
 				onKeyDown={(event) => {
@@ -90,19 +151,19 @@ function Compose({ about, discuss }: { readonly about: About; readonly discuss: 
 			/>
 			{open ? (
 				<div className={styles.composeEnd}>
-					<SegmentedControl.Root
-						aria-label={t("about")}
-						density="compact"
-						onValueChange={([next]) => {
-							if (next !== undefined) setWhole(next === "whole");
-						}}
-						value={[whole || about === null ? "whole" : "color"]}
-					>
-						<SegmentedControl.Item disabled={about === null} value="color">
-							{about === null ? t("colors") : t("colorName", about.color)}
-						</SegmentedControl.Item>
-						<SegmentedControl.Item value="whole">{t("wholeDraft")}</SegmentedControl.Item>
-					</SegmentedControl.Root>
+					{about === null ? null : (
+						<SegmentedControl.Root
+							aria-label={t("about")}
+							density="compact"
+							onValueChange={([next]) => {
+								if (next !== undefined) setWhole(next === "whole");
+							}}
+							value={[whole ? "whole" : "color"]}
+						>
+							<SegmentedControl.Item value="color">{t("colorName", about.color)}</SegmentedControl.Item>
+							<SegmentedControl.Item value="whole">{t("wholeDraft")}</SegmentedControl.Item>
+						</SegmentedControl.Root>
+					)}
 					<Button
 						data-themes-comment=""
 						disabled={text.trim() === "" || tooLong(text)}

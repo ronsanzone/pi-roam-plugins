@@ -1,4 +1,4 @@
-// Themes in the person's settings, as Rex lays them out: the colour scheme (Pi's own Theme preference), the look, whether
+// Themes in the person's settings, as Rex lays them out under the pairs: the colour scheme (Pi's own Theme preference), the look, whether
 // the theme tints the interface, and a strip of cards for each appearance. A card pointed at or reached with the arrow keys is
 // tried on while its appearance shows; a press or Enter keeps it, leaving gives the page back as it was.
 
@@ -15,12 +15,12 @@ import {
 	useState,
 } from "react";
 import type { Mode } from "./first-paint.ts";
-import { type Look, tryOn, useLook } from "./look.tsx";
+import { type Look, tryOn, useLook, wears } from "./look.tsx";
 import { messages } from "./messages.ts";
 import { tokensOf } from "./page-colors.ts";
 import { SKINS, type Skin } from "./skins.ts";
 import { ThemeCard } from "./theme-card.tsx";
-import { type Appearance, groupOf, type ThemeData, themeOf, themesOf } from "./themes/catalogue.ts";
+import { type Appearance, groupOf, PAIRS, type ThemeData, themeOf, themesOf } from "./themes/catalogue.ts";
 import styles from "./themes.module.css";
 import { PI_NEUTRALS, PREFIX, SIDEBAR } from "./tokens.ts";
 
@@ -31,6 +31,7 @@ export function ThemesSection() {
 	useEffect(() => () => tryOn(undefined), []);
 	return (
 		<div className={styles.section} data-themes="">
+			<Pairs look={look} />
 			<ModePicker look={look} />
 			<SkinPicker look={look} />
 			<div>
@@ -156,6 +157,71 @@ function Window(props: {
 /** How long the pointer rests on a card before the page tries it on: crossing the strip changes nothing. */
 const REST_MS = 140;
 
+/** Tries themes on: at once, or once the pointer rests. */
+function useTrying() {
+	const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
+	useEffect(() => () => clearTimeout(rest.current), []);
+	const settle = () => clearTimeout(rest.current);
+	const now = (theme: ThemeData | undefined) => {
+		settle();
+		tryOn(theme);
+	};
+	const pointAt = (theme: ThemeData) => (event: PointerEvent) => {
+		if (event.pointerType !== "mouse") return;
+		settle();
+		rest.current = setTimeout(() => tryOn(theme), REST_MS);
+	};
+	return { now, pointAt, settle };
+}
+
+/** The owner's pairs, each both its sides in one card: a press puts on the two. */
+function Pairs({ look }: { readonly look: Look }) {
+	const { t } = useMessages(messages);
+	const action = useAction();
+	const heading = useId();
+	const trying = useTrying();
+	return (
+		<section aria-labelledby={heading}>
+			<div id={heading}>
+				<RowHeading>{t("pairs")}</RowHeading>
+			</div>
+			<p className={styles.means}>{t("pairsMean")}</p>
+			<div className={styles.pairs}>
+				{PAIRS.map((pair) => (
+					<button
+						aria-pressed={wears(look, pair)}
+						className={styles.pair}
+						data-themes-pair={pair.id}
+						key={pair.id}
+						onBlur={() => trying.now(undefined)}
+						onClick={() => {
+							trying.settle();
+							void action.overlap((ctx) => look.choose(pair, ctx));
+						}}
+						onFocus={(event) => {
+							if (event.currentTarget.matches(":focus-visible")) trying.now(pair[look.shown]);
+						}}
+						onPointerEnter={trying.pointAt(pair[look.shown])}
+						onPointerLeave={() => trying.now(undefined)}
+						type="button"
+					>
+						<span className={styles.sides}>
+							<ThemeCard theme={pair.light} />
+							<ThemeCard theme={pair.dark} />
+						</span>
+						<span className={styles.pairName}>
+							{pair.name}
+							<small>{t(pair.season)}</small>
+						</span>
+						<span>{t(pair.means)}</span>
+					</button>
+				))}
+			</div>
+			<ErrorLine text={action.error} />
+		</section>
+	);
+}
+
 /** One appearance's themes, in a row that scrolls sideways: a listbox, one stop of the Tab key. */
 function ThemeStrip({ appearance, look }: { readonly appearance: Appearance; readonly look: Look }) {
 	const { t } = useMessages(messages);
@@ -166,27 +232,23 @@ function ThemeStrip({ appearance, look }: { readonly appearance: Appearance; rea
 	const active = look.shown === appearance;
 	const [focused, setFocused] = useState<ThemeData | undefined>(undefined);
 	const list = useRef<HTMLDivElement>(null);
-	const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
+	const trying = useTrying();
 
-	// The chosen card is in view as the strip opens, without moving the page around it.
+	// The chosen card is in view, without moving the page around it: as the strip opens, and after a pair was put on.
 	useLayoutEffect(() => {
 		const strip = list.current;
 		const card = strip?.querySelector<HTMLElement>('[aria-selected="true"]');
-		if (strip && card) strip.scrollLeft = card.offsetLeft - (strip.clientWidth - card.clientWidth) / 2;
-	}, []);
-	useEffect(() => () => clearTimeout(rest.current), []);
+		if (!strip || !card) return;
+		const start = card.offsetLeft - strip.scrollLeft;
+		if (current.id !== card.dataset.theme || (start >= 0 && start + card.clientWidth <= strip.clientWidth)) return;
+		strip.scrollLeft = card.offsetLeft - (strip.clientWidth - card.clientWidth) / 2;
+	}, [current]);
 
 	const tryHere = (theme: ThemeData | undefined) => {
-		clearTimeout(rest.current);
-		if (active) tryOn(theme);
-	};
-	const pointAt = (theme: ThemeData) => (event: PointerEvent) => {
-		if (event.pointerType !== "mouse") return;
-		clearTimeout(rest.current);
-		rest.current = setTimeout(() => tryHere(theme), REST_MS);
+		if (active) trying.now(theme);
 	};
 	const choose = (theme: ThemeData) => {
-		clearTimeout(rest.current);
+		trying.settle();
 		void action.overlap((ctx) => look.choose(theme, ctx));
 	};
 	const onKeyDown = (event: KeyboardEvent) => {
@@ -237,7 +299,7 @@ function ThemeStrip({ appearance, look }: { readonly appearance: Appearance; rea
 									// A press focuses too, and chooses at once: only the keyboard's focus tries on.
 									if (event.currentTarget.matches(":focus-visible")) tryHere(theme);
 								}}
-								onPointerEnter={pointAt(theme)}
+								onPointerEnter={active ? trying.pointAt(theme) : undefined}
 								role="option"
 								tabIndex={theme === (focused ?? current) ? 0 : -1}
 							>

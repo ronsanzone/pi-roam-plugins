@@ -1,12 +1,14 @@
 # Roam Themes
 
-Gives Pi 44 color themes and three looks. The themes are the 41 of the Rex terminal app, Waffle Cat and the two greys of
-Threads; you choose one for light and one for dark. A look reshapes Pi itself and goes with every theme. Your choices are
+Gives Pi 48 color themes and three looks. The themes are the 41 of the Rex terminal app, OldJobobo's Waffle Cat, the two
+greys of Threads, and two pairs for a season; you choose one for light and one for dark, or a pair for both. A look reshapes Pi itself and goes with every theme. Your choices are
 saved with your account and follow you to every device.
 
 ## Use it
 
 - **Your settings, Themes** (your name in the title bar, then Themes):
+  - **Your pairs**: a light and a dark theme that go together, for a season. Press one to put on both. Rest the pointer on
+    it to see the page in it first. Light and dark can still be chosen apart, below.
   - **Color scheme**: Auto, Light or Dark. This is Pi's own Theme preference, the same one as under Preferences.
   - **Look**: Original, Ledger or Threads; see [Looks](#looks).
   - **Tint with theme**: on, the whole interface takes the theme's colors. Off, Pi keeps its own backgrounds and text, and
@@ -15,7 +17,7 @@ saved with your account and follow you to every device.
     see the page in that theme; press it, or Enter, to keep it. The strip of the appearance not showing changes nothing
     until that appearance shows.
 - **Change Theme…** in the command menu (⌘K): type part of a name and move with the arrow keys; the page wears the
-  highlighted theme. Enter keeps it; Escape, Back or a press outside gives your theme back. On a phone, tap to try and press
+  highlighted theme. The pairs come first, and put on both sides. Enter keeps it; Escape, Back or a press outside gives your theme back. On a phone, tap to try and press
   Use to keep.
 - **Switch Appearance Mode** in the command menu goes from dark to light and back.
 - **Switch Look** in the command menu goes to the next look, the first after the last.
@@ -27,20 +29,27 @@ Each command takes a key of your own under Keyboard shortcuts.
 A theme draft is a theme in the making, with a light and a dark side. In a session, press **+**, then **New…** and
 **Theme draft**, and choose the theme it starts from; or ask your agent for one. Open it beside a chat.
 
-- **The two frames** show your own page twice: in the draft, and in what you pick under **Compare with**: the draft's
-  other side, any other draft of the session or of the places above it, or a theme here. They scroll together, and follow
-  the chat beside them. **Samples** shows what a chat seldom does: buttons, statuses, pressed rows, a diff, charts.
-- **Compare in the whole window** draws both at their true size, for judging small text. Escape goes back.
+It opens for choosing: two large previews of your own page.
+
+- The first is the draft, the second what you pick under **Compare with**: another draft of the session or of the places
+  above it, the draft's own other side, or a theme here. The arrows beside it go through the other drafts one by one.
+  **Light** and **Dark** switch both. They scroll together, and follow the chat beside them.
+- **Full window** draws both at their true size, for judging small text. The Left and Right keys go through the drafts,
+  and **Comment** over a preview says something about that draft as a whole. Escape goes back.
+
+**Edit** opens the rest, and stays open on that draft until you press **Done**:
+
 - **The colors** are on the left, a split square where Pi draws another color than the draft's somewhere. Pick one to
   change it. **What Pi draws** names each place, the color used there, and why it differs.
-- **Changes** lists the last 20, yours and the agents'. **Undo** puts both sides back as they were before one; that can
-  be undone too.
+- **Samples** shows what a chat seldom does in the previews: buttons, statuses, pressed rows, a code change, charts.
+- **Changes** lists the last 20, yours and the agents'; what an agent changes for one request is one. **Undo** puts both
+  sides back as they were before a change. On an older one it says how many newer ones go with it. That can be undone too.
 - **Comments** go on the color picked or on the whole draft. **Ask the agent** puts the open ones into the session's chat
-  as your message; the agent changes the draft and answers each, and your frames follow.
+  as your message; the agent changes the draft and answers each, and your previews follow.
 
-The frames hold a still copy of the page. **Copy the page again** takes a new one, also after you change the look. The
+The previews hold a still copy of the page. **Copy the page again** takes a new one, also after you change the look. The
 copy stays in that browser window's memory: it isn't saved, sent or shown to anyone else who opens the draft. Terminals
-and widgets are blank in it. On a phone, or with no chat beside the studio, the frames show the samples.
+and widgets are blank in it. On a phone, or with no chat beside the studio, the previews show the samples.
 
 A draft doesn't change your own theme, and isn't in the list of themes. Editors of its place change it, Participants
 comment, Viewers look.
@@ -87,6 +96,18 @@ looks once.
 
 The 41 Rex palettes are those of the Rex terminal app, by Superlogical.
 
+### The pairs
+
+The owner chose their colors, side by side in the theme studio. They stand in `themes/pairs.ts`, the newest season first.
+
+- **Yuki-akari**, for January and February: the light that snow gives off at night. Its inks are charcoal, peacock and a
+  blue-purple.
+- **Yama-budo**, for fall: wild mountain grape, and Pilot's plum-purple Iroshizuku ink of that name. Gold for what you
+  press, plum for links. The dark side is OldJobobo's Waffle Cat with plum links and selection, the light side plum ink on
+  pale paper.
+
+To rename a pair, change its `name` there. The ids stay: people's choices are kept by them.
+
 ### Threads Dark and Threads Light
 
 The neutrals, hairlines and status colors follow Amp's pages: near-black on near-white and back, with no accent color. The
@@ -94,8 +115,9 @@ terminal's other colors were chosen to sit with them.
 
 ### Waffle Cat
 
-The owner's own theme. Its palette is the same in their Ghostty, Zed, theme picker and pi files; the files differ on the
-interface around it:
+The palette is [Waffle Cat](https://github.com/OldJobobo/waffle-cat) by John Stuart Brown (OldJobobo), under the MIT
+license; its text is in `THIRD-PARTY.md`. The colors of the interface around it are this plugin's choice among the owner's
+own Zed, pi and theme picker files, which differ:
 
 | Role | The files say | Used here |
 | --- | --- | --- |

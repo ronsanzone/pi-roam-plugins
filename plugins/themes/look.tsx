@@ -12,7 +12,7 @@ import { paint, tokensOf, unpaint } from "./page-colors.ts";
 import { DarkTheme, LightTheme, Look as LookPreference, TintInterface } from "./preferences.ts";
 import { DEFAULT_SKIN, isSkin, type Skin, wear } from "./skins.ts";
 import "./skins.module.css";
-import { type Appearance, type ThemeData, themeOf, themesOf } from "./themes/catalogue.ts";
+import { type Appearance, isPair, type ThemeData, themeOf, themesOf, type Wearable } from "./themes/catalogue.ts";
 
 /**
  * Themes shown ahead of the preferences, one per appearance at most: `tried` until it is let go, `chosen` from the pick
@@ -128,9 +128,13 @@ export type Look = Choice & {
 	readonly setMode: (mode: Choice["mode"], ctx: Context) => Promise<void>;
 	readonly setTint: (tint: boolean, ctx: Context) => Promise<void>;
 	readonly setSkin: (skin: Skin, ctx: Context) => Promise<void>;
-	/** Makes `theme` the one of its appearance. */
-	readonly choose: (theme: ThemeData, ctx: Context) => Promise<void>;
+	/** Makes a theme the one of its appearance, or a pair's two sides those of both. */
+	readonly choose: (one: Wearable, ctx: Context) => Promise<void>;
 };
+
+/** Whether `one` is what the person has on: a pair, when both its sides are. */
+export const wears = (look: Choice, one: Wearable): boolean =>
+	isPair(one) ? look.light === one.light.id && look.dark === one.dark.id : look[one.appearance] === one.id;
 
 export function useLook(): Look {
 	const [mode, setMode] = usePreference(Theme);
@@ -140,14 +144,19 @@ export function useLook(): Look {
 	const [skin, setSkin] = usePreference(LookPreference);
 	const { chosen } = useAhead();
 	const choose = useCallback(
-		async (theme: ThemeData, ctx: Context) => {
-			choosing(theme.appearance, theme.id);
-			try {
-				await (theme.appearance === "light" ? setLight : setDark)(theme.id, ctx);
-			} catch (error) {
-				choosing(theme.appearance, undefined);
-				throw error;
-			}
+		async (one: Wearable, ctx: Context) => {
+			const themes = isPair(one) ? [one.light, one.dark] : [one];
+			await Promise.all(
+				themes.map(async ({ appearance, id }) => {
+					choosing(appearance, id);
+					try {
+						await (appearance === "light" ? setLight : setDark)(id, ctx);
+					} catch (error) {
+						choosing(appearance, undefined);
+						throw error;
+					}
+				}),
+			);
 		},
 		[setLight, setDark],
 	);

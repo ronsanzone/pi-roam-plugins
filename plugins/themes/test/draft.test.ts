@@ -6,7 +6,14 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { after, afterEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, sessionOf, until, uuidv7, withTicks } from "@earendil-works/pi-roam/v1";
+import {
+	checkValue,
+	BACKGROUND_CONTEXT as context,
+	sessionOf,
+	until,
+	uuidv7,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { AgentConversation, ROOT_MAIN, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
@@ -22,6 +29,7 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { type Draft, DraftKind } from "../contract.ts";
+import { Family, familyFrom } from "../family.ts";
 import { themesPlugin } from "../plugin.ts";
 import facet from "../server.ts";
 import { themeOf } from "../themes/catalogue.ts";
@@ -86,6 +94,22 @@ it("fills, changes and empties a side, and refuses what doesn't fit", async () =
 	});
 });
 
+it("reads a draft 0.4.0 kept, its changes still to go back to", () => {
+	const theme = themeOf("waffle-cat");
+	const draft = { light: null, dark: theme, from: "waffle-cat", comments: [] };
+	const change = {
+		id: "a",
+		kind: "side",
+		side: "dark",
+		color: null,
+		by: { name: "Ann", agent: false },
+		at: 1,
+	} as const;
+	const kept = familyFrom({ draft, past: [{ change, light: null, dark: theme }] });
+	assert.deepEqual(kept, { draft, past: [{ change, request: null, light: null, dark: theme }] });
+	assert.equal(checkValue(Family, kept), undefined);
+});
+
 it("remembers whole-draft changes and goes back to before one, without losing the later", async () => {
 	k = await kindServer({ name: themesPlugin.name, root: SOURCE, server: facet }, DraftKind, context);
 	const ann = await k.person("Ann");
@@ -110,7 +134,7 @@ it("remembers whole-draft changes and goes back to before one, without losing th
 	});
 });
 
-it("lets an agent read a comment, change the color, write a whole side and answer", async () => {
+it("lets an agent read a comment, change the draft and answer, each request one change to go back to before", async () => {
 	t = await testServer({ plugins: [ROOT, TEST_MODEL_PROVIDER] }, context);
 	const server = t;
 	const owner = await machineOwner(server, context);
@@ -125,9 +149,23 @@ it("lets an agent read a comment, change the color, write a whole side and answe
 		await tools[d + "set_color"]({ draft, side: about.side, color: about.color, value: "#6fb7c9" });
 		await tools[d + "set_side"]({ draft, side: "light", theme: ${JSON.stringify(light)} });
 		await tools[d + "answer"]({ draft, comment: id, text: "Teal now." });`;
+	const more = `const [{ thing: draft }] = await tools.pi__things__workspace__things({ kind: "ronsanzone__themes__draft" });
+		const d = "ronsanzone__themes__draft__"; const { draft: now } = await tools[d + "read"]({ draft });
+		await tools[d + "set_color"]({ draft, side: "dark", color: "danger", value: now.dark.roles.danger === "#aa0000" ? "#bb0000" : "#aa0000" });
+		await tools[d + "answer"]({ draft, comment: now.comments[0].id, text: "And redder." });`;
 	const provider = await testModelProvider(
 		server,
-		{ workspace: pi, by: owner, script: [callAnswer("codemode", { code }), "Done."] },
+		{
+			workspace: pi,
+			by: owner,
+			script: [
+				callAnswer("codemode", { code }),
+				callAnswer("codemode", { code: more }),
+				"Done.",
+				callAnswer("codemode", { code: more }),
+				"Done.",
+			],
+		},
 		context,
 	);
 	const model = { provider, model: ids.model("faux-1"), thinking: "off" } as const;
@@ -151,23 +189,39 @@ it("lets an agent read a comment, change the color, write a whole side and answe
 			await draft.comment({ about: { side: "dark", color: "accent" }, text: "Cooler links." }, mine);
 			const session = sessionOf(workspace);
 			const main = await mine.get(AgentConversation, { session, conversation: ROOT_MAIN });
-			await withTicks(main, "send")!.submit(
-				{ parts: ["Look at my comment."], whenBusy: "steer", requestId: uuidv7() },
-				mine,
-			);
+			const ask = (text: string) =>
+				withTicks(main, "send")!.submit({ parts: [text], whenBusy: "followUp", requestId: uuidv7() }, mine);
+			await ask("Look at my comment.");
 			const {
 				dark,
 				light: filled,
 				comments,
 			} = await until(
 				draft.draft,
-				(now) => now.comments[0]?.answers.length === 1,
+				(now) => now.comments[0]?.answers.length === 2,
 				within("the agent's answer", mine),
 			);
 			assert.equal(dark?.roles.accent, "#6fb7c9");
 			assert.deepEqual(filled, light);
 			const [answer] = comments[0]!.answers;
 			assert.deepEqual([answer!.by.agent, answer!.text], [true, "Teal now."]);
+			// Three changes by two calls, for one request; the next request is a change of its own.
+			assert.deepEqual(
+				draft.changes.value.map(({ kind, color }) => [kind, color]),
+				[["several", null]],
+			);
+			await ask("Redder still.");
+			await until(draft.draft, (now) => now.comments[0]?.answers.length === 3, within("the second answer", mine));
+			const [second, first] = await until(draft.changes, (now) => now.length === 2, within("its change", mine));
+			assert.deepEqual([second!.kind, second!.color], ["color", "danger"]);
+			await draft.goBack({ change: second!.id }, mine);
+			await until(draft.draft, (now) => now.dark?.roles.danger === "#aa0000", within("the first request's", mine));
+			await draft.goBack({ change: first!.id }, mine);
+			await until(
+				draft.draft,
+				(now) => now.light === null && now.dark?.roles.accent === "#c87d2a",
+				within("before any request", mine),
+			);
 		}, context);
 	}, context);
 });

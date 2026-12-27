@@ -210,7 +210,7 @@ it("switches from the command menu: highlighted is worn, Escape gives it back, E
 	await waitFor(() => assert.ok(document.querySelector("[data-themes-switcher]") === null));
 	assert.deepEqual(sets(), []);
 	await openSwitcher();
-	await page.user.keyboard("wfl");
+	await page.user.keyboard("waffle cat");
 	await shows("waffle-cat");
 	await page.user.keyboard("{Enter}");
 	await waitFor(() => assert.ok(document.querySelector("[data-themes-switcher]") === null));
@@ -252,5 +252,46 @@ it("finds a theme by its words, their starts or letters in order", () => {
 	);
 	assert.equal(first("hze"), "heliotrope-haze");
 	assert.equal(first("zzz"), undefined);
-	assert.equal(matching(themesOf.dark, " ").length, 29);
+	assert.equal(matching(themesOf.dark, " ").length, 31);
+});
+
+it("puts both sides of a pair on in one press, and still takes one side alone", async () => {
+	await opened();
+	page.render(<ThemesSection />);
+	await shows("merino-dark");
+	const pair = document.querySelector<HTMLElement>('[data-themes-pair="yuki-akari"]')!;
+	const pressed = () => pair.getAttribute("aria-pressed");
+	const values = () => sets().map((set) => (set as { value: string }).value);
+	assert.equal(pressed(), "false");
+	await page.user.click(pair);
+	await waitFor(() => assert.deepEqual(values().sort(), ["yuki-akari-dark", "yuki-akari-light"]));
+	await waitFor(() => assert.equal(pressed(), "true"));
+	pair.blur();
+	await page.user.hover(document.querySelector("[data-themes-tint]")!);
+	await shows("yuki-akari-dark");
+	await setPreference(page, Theme, "light");
+	await shows("yuki-akari-light");
+	await page.user.click(option("glacier-mint"));
+	await shows("glacier-mint");
+	await waitFor(() => assert.equal(pressed(), "false", "one side alone is not the pair"));
+	assert.equal(option("yuki-akari-dark").getAttribute("aria-selected"), "true");
+});
+
+it("puts a pair on from the command menu, and gives the page back on Escape", async () => {
+	await opened();
+	page.render(<p />);
+	await shows("merino-dark");
+	await openSwitcher();
+	await page.user.keyboard("yuki");
+	await shows("yuki-akari-dark");
+	await page.user.keyboard("{Escape}");
+	await shows("merino-dark");
+	assert.deepEqual(sets(), []);
+	await openSwitcher();
+	await page.user.keyboard("yuki{Enter}");
+	await waitFor(() => assert.ok(document.querySelector("[data-themes-switcher]") === null));
+	assert.equal(sets().length, 2);
+	await shows("yuki-akari-dark");
+	await setPreference(page, Theme, "light");
+	await shows("yuki-akari-light");
 });

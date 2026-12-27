@@ -218,11 +218,10 @@
 }
 
 .name {
-	overflow: hidden;
 	max-inline-size: 100%;
 	font-size: 0.8125rem;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	text-align: center;
+	text-wrap: balance;
 }
 
 .option[aria-selected="true"] .name {
@@ -310,6 +309,73 @@
 	margin-inline-end: -0.2rem;
 	border: 1.5px solid var(--behind);
 	border-radius: 50%;
+}
+
+/* The pairs. */
+
+.pairs {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+	gap: var(--semantic-dimension-space-gap-medium);
+	padding-block: var(--semantic-dimension-space-gap-small);
+}
+
+.pair {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	min-inline-size: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+	outline: none;
+	cursor: pointer;
+}
+
+.sides {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	overflow: hidden;
+	margin-block-end: 0.25rem;
+	border-radius: 0.75rem;
+	box-shadow: 0 0 0 1px var(--semantic-color-border-edge);
+}
+
+.sides .card {
+	border: 0;
+	border-radius: 0;
+}
+
+.pair:hover .sides {
+	outline: 2px solid var(--semantic-color-border-primary);
+	outline-offset: 2px;
+}
+
+.pair[aria-pressed="true"] .sides {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: 2px;
+}
+
+.pair:focus-visible .sides {
+	outline: 3px solid var(--semantic-color-focus-ring);
+	outline-offset: 3px;
+}
+
+.pairName {
+	display: flex;
+	gap: var(--semantic-dimension-space-gap-small);
+	align-items: baseline;
+	justify-content: space-between;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+}
+
+.pairName small {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
 }
 
 /* The switcher. */

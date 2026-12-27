@@ -1,5 +1,5 @@
-// "Change Theme…" (the command menu's, or a key a person gives it): a field and the themes of the appearance showing, as
-// Rex's switcher. The page wears the highlighted theme at once; Enter or a press keeps it, and every other way out gives
+// "Change Theme…" (the command menu's, or a key a person gives it): a field, the pairs and the themes of the appearance
+// showing, as Rex's switcher. The page wears the highlighted theme at once; Enter or a press keeps it, and every other way out gives
 // the page back. A window of its own, not a page of the command menu: that one tells no page what is highlighted, and
 // dims the page the theme should be judged on. On a phone it is a drawer under the page, where a tap tries a theme on and
 // a button keeps it.
@@ -19,12 +19,12 @@ import {
 import { CommandScopeProvider, useOverlayCommandScope } from "@earendil-works/pi-roam/v1/web/kit";
 import { type KeyboardEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ThemesIcon } from "./icon.tsx";
-import { type Look, tryOn, useLook } from "./look.tsx";
+import { type Look, tryOn, useLook, wears } from "./look.tsx";
 import { messages } from "./messages.ts";
 import { themesPlugin } from "./plugin.ts";
 import { nextSkin } from "./skins.ts";
 import { Dots } from "./theme-card.tsx";
-import { type ThemeData, themeOf, themesOf } from "./themes/catalogue.ts";
+import { isPair, PAIRS, sideOf, themeOf, themesOf, type Wearable } from "./themes/catalogue.ts";
 import styles from "./themes.module.css";
 
 export const ChangeTheme: Command = {
@@ -70,7 +70,7 @@ export function SwitcherHold() {
 }
 
 /** `themes` that match `query`, the best first; all of them, in their order, for an empty one. */
-export function matching(themes: readonly ThemeData[], query: string): readonly ThemeData[] {
+export function matching<T extends Wearable>(themes: readonly T[], query: string): readonly T[] {
 	return themes
 		.map((theme) => ({ theme, score: rankLabel(query, theme.name) }))
 		.filter(({ score }) => score > 0)
@@ -138,22 +138,24 @@ function Choices(props: {
 	const list = useRef<HTMLDivElement>(null);
 	// The themes offered stay those of the appearance it opened in, whatever the device does meanwhile.
 	const [appearance] = useState(look.shown);
+	const offered = useMemo<readonly Wearable[]>(() => [...PAIRS, ...themesOf[appearance]], [appearance]);
 	const current = themeOf(look[appearance]);
 	const [query, setQuery] = useState("");
-	const [picked, setPicked] = useState(current);
-	const found = useMemo(() => matching(themesOf[appearance], query), [appearance, query]);
+	const [picked, setPicked] = useState<Wearable>(PAIRS.find((pair) => wears(look, pair)) ?? current);
+	const found = useMemo(() => matching(offered, query), [offered, query]);
 	const highlighted = found.includes(picked) ? picked : found[0];
 
-	useLayoutEffect(() => tryOn(highlighted === current ? undefined : highlighted), [highlighted, current]);
+	const tried = highlighted === undefined ? undefined : sideOf(highlighted, appearance);
+	useLayoutEffect(() => tryOn(tried === current ? undefined : tried), [tried, current]);
 	const shown = highlighted?.id;
 	useLayoutEffect(() => {
 		if (shown !== undefined)
 			list.current?.querySelector(`[data-theme="${shown}"]`)?.scrollIntoView({ block: "nearest" });
 	}, [shown]);
 
-	const choose = async (theme: ThemeData | undefined) => {
+	const choose = async (theme: Wearable | undefined) => {
 		if (theme === undefined) return;
-		if (theme === current) return close();
+		if (wears(look, theme)) return close();
 		const saved = await action.run((ctx) => look.choose(theme, ctx));
 		if (saved.kind === "done") close();
 	};
@@ -184,7 +186,7 @@ function Choices(props: {
 				onChange={(event) => {
 					setQuery(event.target.value);
 					// Typing starts from the best match again; an emptied field, from the theme in use.
-					const best = matching(themesOf[appearance], event.target.value)[0];
+					const best = matching(offered, event.target.value)[0];
 					setPicked(event.target.value.trim() === "" || best === undefined ? current : best);
 				}}
 				onKeyDown={onKeyDown}
@@ -211,9 +213,10 @@ function Choices(props: {
 						role="option"
 						tabIndex={-1}
 					>
-						<Dots theme={theme} />
+						<Dots theme={sideOf(theme, appearance)} />
 						<span className={styles.rowName}>{theme.name}</span>
-						{theme === current ? <CheckIcon /> : null}
+						{isPair(theme) ? <small>{t("bothSides")}</small> : null}
+						{wears(look, theme) ? <CheckIcon /> : null}
 					</div>
 				))}
 				{found.length === 0 ? <p className={styles.none}>{t("noMatch")}</p> : null}

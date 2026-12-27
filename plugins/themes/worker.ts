@@ -4,6 +4,7 @@ import {
 	agentTool,
 	arr,
 	bool,
+	type Context,
 	defineFacet,
 	nullable,
 	obj,
@@ -13,7 +14,7 @@ import {
 	Workspace,
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
-import { chord } from "@earendil-works/pi-roam/v1/worker";
+import { chord, LiveDoc, type ToolExecutionApi } from "@earendil-works/pi-roam/v1/worker";
 import {
 	answered,
 	defineTool,
@@ -58,6 +59,12 @@ const changedIn = (theme: ThemeData | null) =>
 							},
 						],
 			);
+
+/** The request the agent is at work on, by the entry its run began with. */
+async function requestOf(api: Pick<ToolExecutionApi, "commit" | "conversationId">, context: Context) {
+	const first = await api.commit(async (tx) => (await tx.doc(LiveDoc, api.conversationId)).run?.first, context);
+	return first === undefined ? {} : { request: `${api.conversationId} ${first}` };
+}
 
 async function whole(draft: DraftId, ctx: Scope) {
 	const ref = await getThingWith(DraftKind, draft, "read", ctx);
@@ -112,13 +119,15 @@ export default defineFacet((_host, self) => {
 				description: `Changes one color of a side of a theme draft (${DRAFT_FROM}); people see it at once. ${CHANGED}`,
 				parameters: obj({ draft: DraftId, side: Side, color: Color, value: Hex }),
 				structuredOutputSchema: obj({ changed: Changed }),
-				execute: async ({ draft, ...change }, _api, context) =>
-					answered({
+				execute: async ({ draft, ...change }, api, context) => {
+					const request = await requestOf(api, context);
+					return answered({
 						changed: await chord(async (ctx) => {
-							await (await getThingWith(DraftKind, draft, "edit", ctx)).setColor(change, ctx);
+							await (await getThingWith(DraftKind, draft, "edit", ctx)).setColor({ ...change, ...request }, ctx);
 							return changedIn((await whole(draft, ctx))[change.side]);
 						}, context),
-					}),
+					});
+				},
 			}),
 			defineTool({
 				name: "set-side",
@@ -127,13 +136,15 @@ export default defineFacet((_host, self) => {
 					`it. The theme's \`appearance\` must be the side. ${CHANGED}`,
 				parameters: obj({ draft: DraftId, side: Side, theme: nullable(Theme) }),
 				structuredOutputSchema: obj({ changed: Changed }),
-				execute: async ({ draft, ...change }, _api, context) =>
-					answered({
+				execute: async ({ draft, ...change }, api, context) => {
+					const request = await requestOf(api, context);
+					return answered({
 						changed: await chord(async (ctx) => {
-							await (await getThingWith(DraftKind, draft, "edit", ctx)).setSide(change, ctx);
+							await (await getThingWith(DraftKind, draft, "edit", ctx)).setSide({ ...change, ...request }, ctx);
 							return changedIn(change.theme);
 						}, context),
-					}),
+					});
+				},
 			}),
 			defineTool({
 				name: "answer",

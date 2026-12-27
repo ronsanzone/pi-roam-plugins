@@ -19,7 +19,7 @@ export function Changes({ changes, edit }: { readonly changes: readonly Change[]
 		<section aria-label={t("changes")} className={styles.changes}>
 			<h3>{t("changes")}</h3>
 			<ul>
-				{(all ? changes : changes.slice(0, 1)).map(({ id, kind, side, color, by, at }) => (
+				{(all ? changes : changes.slice(0, 1)).map(({ id, kind, side, color, by, at }, newer) => (
 					<li data-themes-change={kind} key={id}>
 						<span>
 							{t(
@@ -36,7 +36,7 @@ export function Changes({ changes, edit }: { readonly changes: readonly Change[]
 							hierarchy="tertiary"
 							onClick={() => void action.run((ctx) => edit.goBack({ change: id }, ctx))}
 						>
-							{t("undo")}
+							{newer === 0 ? t("undo") : t("undoWith", String(newer))}
 						</Button>
 					</li>
 				))}

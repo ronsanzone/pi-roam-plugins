@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.5.0]
+
+### Added
+
+- Your pairs: a light and a dark theme put on in one press, in your settings under Themes and in Change Theme. You can
+  still choose light and dark apart.
+- The pair Yuki-akari, for January and February: the light that snow gives off at night.
+- The pair Yama-budo, for fall: wild mountain grape, with gold for what you press and plum for links. Its dark side is
+  Waffle Cat with plum links, its light side plum ink on pale paper.
+
+### Changed
+
+- The studio opens for choosing: two large previews, and arrows to go through your drafts. **Edit** opens the colors,
+  changes and comments.
+- In the full window the Left and Right keys go through the drafts, and **Comment** says something about one there.
+- Plainer names for the colors and where Pi draws them.
+- What an agent changes in a theme draft for one request is one change to undo. Undo on an older change says how many
+  newer ones go with it.
+- Light and Dark move the draft you compare with too.
+- After **Ask the agent**, the comments stay marked as asked over a reload, with **Ask again** beside them.
+- A new comment is about the color you picked last, also after one on the whole draft.
+
+### Fixed
+
+- Waffle Cat is credited to OldJobobo, whose palette it is.
+
 ## [0.4.0]
 
 ### Added

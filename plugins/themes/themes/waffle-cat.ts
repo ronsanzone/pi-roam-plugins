@@ -1,4 +1,4 @@
-// The owner's own theme. The palette is their Ghostty theme's; the interface colours are their Zed theme's where it has
+// Waffle Cat by John Stuart Brown (OldJobobo), MIT (THIRD-PARTY.md). The palette is his; the interface colours are the owner's Zed theme's where it has
 // one. What the files disagree on or leave out, and what was chosen, is in README.md, "Waffle Cat".
 
 import type { ThemeData } from "./theme.ts";
