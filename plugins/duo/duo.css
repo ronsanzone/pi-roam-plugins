@@ -32,11 +32,11 @@
 
 [data-duo-strip] [data-top-bar="phone"] {
 	& [data-title-bar-slot="items"] {
-		top: 184px;
+		top: calc(184px - var(--duo-gap, 0px));
 	}
 
 	& [data-title-bar-slot="end"] {
-		top: 236px;
+		top: calc(236px - var(--duo-gap, 0px));
 	}
 
 	/* The name has the bar to itself. */
@@ -46,7 +46,21 @@
 }
 
 [data-duo-strip] [data-top-bar="row"] [data-title-bar-slot="end"] {
-	top: 134px;
+	top: calc(134px - var(--duo-gap, 0px));
+}
+
+/* The gap iOS leaves (gap.ts): the page as tall as the glass, and what is fixed over it from the glass's top. */
+[data-duo-gap] {
+	&,
+	& body,
+	& #root,
+	& [data-frame] {
+		block-size: 100lvh;
+	}
+
+	& [data-frame] {
+		--frame-block-size: 100lvh;
+	}
 }
 
 /* A sheet runs under the clock; what it holds doesn't. */
