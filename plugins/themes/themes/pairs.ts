@@ -1,17 +1,16 @@
-// The pairs: a light and a dark theme put on together, most of them the owner's for a season. Each side is a theme like any
+// The pairs: a light and a dark theme the owner chose to wear together for a season. Each side is a theme like any
 // other too. A pair's `name` is the only place its name stands; the ids are what people's choices are kept by, so they
 // stay when a name changes. The first pair is listed first: a new season goes on top.
 
 import type { Appearance, ThemeData } from "./theme.ts";
-import { THREADS_DARK, THREADS_LIGHT } from "./threads.ts";
 import { WAFFLE_CAT } from "./waffle-cat.ts";
 
 export type Pair = {
 	readonly id: string;
 	readonly name: string;
 	/** What the plugin's texts say of it (`messages.ts`): when it is worn, and what it comes from. */
-	readonly season?: "winterSeason" | "fallSeason";
-	readonly means: "yukiAkariMeans" | "yamaBudoMeans" | "threadsMeans";
+	readonly season: "winterSeason" | "fallSeason";
+	readonly means: "yukiAkariMeans" | "yamaBudoMeans";
 } & Readonly<Record<Appearance, ThemeData>>;
 
 type Colors = Omit<ThemeData, "id" | "name" | "appearance">;
@@ -116,12 +115,4 @@ const YAMA_BUDO = pair(
 	{ ...WAFFLE_CAT, selection: "#5a4163", roles: { ...WAFFLE_CAT.roles, accent: "#d6a9de" } },
 );
 
-const THREADS: Pair = {
-	id: "threads",
-	name: "Threads",
-	means: "threadsMeans",
-	light: THREADS_LIGHT,
-	dark: THREADS_DARK,
-};
-
-export const PAIRS: readonly Pair[] = [YUKI_AKARI, YAMA_BUDO, THREADS];
+export const PAIRS: readonly Pair[] = [YUKI_AKARI, YAMA_BUDO];

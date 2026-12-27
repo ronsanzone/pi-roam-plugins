@@ -21,7 +21,6 @@ export const messages = themesPlugin.messages({
 		bothSides: "Light and dark",
 		winterSeason: "January and February",
 		fallSeason: "Fall",
-		threadsMeans: "Greys, with no accent color.",
 		yukiAkariMeans: "The light that snow gives off at night. Charcoal, peacock and blue-purple inks.",
 		yamaBudoMeans:
 			"Wild mountain grape, and the plum-purple ink named after it. Gold for what you press, plum for links.",
@@ -155,7 +154,6 @@ export const messages = themesPlugin.messages({
 		bothSides: "Hell und dunkel",
 		winterSeason: "Januar und Februar",
 		fallSeason: "Herbst",
-		threadsMeans: "Grautöne, ohne Akzentfarbe.",
 		yukiAkariMeans: "Das Licht, das Schnee nachts abgibt. Tinten in Holzkohle, Pfauenblau und Blauviolett.",
 		yamaBudoMeans:
 			"Wilde Bergtraube, und die pflaumenviolette Tinte, die nach ihr heißt. Gold für alles zum Drücken, Pflaume für Links.",

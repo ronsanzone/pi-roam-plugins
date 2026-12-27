@@ -1,9 +1,8 @@
 # Roam Themes
 
-Gives Pi a few color themes, chosen or made for it, and looks. Yuki-akari, Yama-budo and Threads are pairs of a light and
-a dark theme; Waffle Cat, by OldJobobo, is dark. Put on a pair for both, or choose one for light and one for dark.
-A look reshapes Pi itself and goes with every theme. Your choices are
-saved with your account and follow you to every device.
+Gives Pi a few color themes, chosen or made for it, and looks. Yuki-akari and Yama-budo are pairs of a light and a dark
+theme; Waffle Cat, by OldJobobo, is dark. Put on a pair for both, or choose one for light and one for dark. A look
+reshapes Pi itself and goes with every theme. Your choices are saved with your account and follow you to every device.
 
 ## Use it
 
@@ -64,7 +63,7 @@ A look changes how Pi is shaped and leaves its colors to the theme, so any theme
   summary of a run, tab names and the composer's footer are in the code font.
 - **Threads**: the sidebar lies on the window and the session is a card raised from it, 4px in. Tabs are pills. Your own
   messages are a faint box the width of the column. Corners are rounder everywhere. With Tint with theme on, the window
-  takes the theme's sidebar color; off, the page's own, a step darker. The themes Threads Dark and Threads Light are its greys, with no accent color; the look doesn't need them.
+  takes the theme's sidebar color; off, the page's own, a step darker.
 
 What a look reshapes so far: the sidebar, the tabs, your messages, the summary of a run, and the composer. It adds
 nothing Pi doesn't draw: no marks for a session's state, no figures on a sidebar row. On a phone a look keeps Pi's own
@@ -105,11 +104,6 @@ The owner chose their colors, side by side in the theme studio. They stand in `t
   pale paper.
 
 To rename a pair, change its `name` there. The ids stay: people's choices are kept by them.
-
-### Threads Dark and Threads Light
-
-Near-black on near-white and back, with no accent color. Most of the colors are those of Amp's pages (ampcode.com), read in
-December 2026; the rest were chosen to sit with them.
 
 ### Waffle Cat
 

@@ -23,16 +23,29 @@ const declared = new Map<string, string>();
 for (const [, name, value] of css.matchAll(/--semantic-color-([\w-]+):\s*([^;]+);/g))
 	if (!declared.has(name!)) declared.set(name!, value!);
 
-const both = THEMES.flatMap((theme) => [true, false].map((tint) => ({ theme, tint, ...mapTheme(theme, tint) })));
+/** A draft a person could make: all in greys, its hairlines too faint. */
+const GREY = COLOR_NAMES.reduce(
+	(theme, name) =>
+		/^(danger|success|warning|info|accent$)/.test(name)
+			? withColor(theme, name, "#404040")
+			: name === "strokeSubtle"
+				? withColor(theme, name, "#dedede")
+				: theme,
+	{ ...themeOf("yuki-akari-light"), id: "grey" },
+);
 
-it("ships three pairs and Waffle Cat, Yuki-akari the default", () => {
+const both = [...THEMES, GREY].flatMap((theme) =>
+	[true, false].map((tint) => ({ theme, tint, ...mapTheme(theme, tint) })),
+);
+
+it("ships two pairs and Waffle Cat, Yuki-akari the default", () => {
 	assert.deepEqual(
 		WEARABLES.map(({ id }) => id),
-		["yuki-akari", "yama-budo", "threads", "waffle-cat"],
+		["yuki-akari", "yama-budo", "waffle-cat"],
 	);
-	assert.equal(new Set([...WEARABLES, ...THEMES].map(({ id }) => id)).size, 10);
+	assert.equal(new Set([...WEARABLES, ...THEMES].map(({ id }) => id)).size, 7);
 	assert.equal(DEFAULT_PAIR.id, "yuki-akari");
-	assert.equal(wearableOf("threads-dark")?.id, "threads");
+	assert.equal(wearableOf("yama-budo-dark")?.id, "yama-budo");
 	assert.equal(wearableOf("no-such-theme"), undefined);
 	for (const theme of THEMES) {
 		assert.equal(theme.ansi.split(" ").length, 16, theme.id);
@@ -227,15 +240,16 @@ it("names as unused exactly the colours that change nothing on the page", () => 
 
 it("says where each colour is drawn, and why in another than the theme's", () => {
 	const usesOf = (id: string, source: ColorName) =>
-		mapTheme(themeOf(id), true)
+		mapTheme(id === "grey" ? GREY : themeOf(id), true)
 			.uses.filter((use) => use.source === source)
 			.map(({ token, color, why }) => [token, color, why?.kind === "contrast" ? why.on.name : why?.kind]);
 	assert.deepEqual(usesOf("waffle-cat", "accent"), [["text-link", "#e79a4b", "pagePressed"]]);
 	assert.deepEqual(usesOf("waffle-cat", "background")[0], ["background-canvas", "#292025", undefined]);
 	assert.deepEqual(usesOf("waffle-cat", "sidebar"), [["sidebar", "#1f181c", undefined]]);
 	// Hairlines too faint as they come: that is said too.
-	assert.deepEqual(usesOf("threads-light", "strokeSubtle"), [["border-secondary", "#d5d5d5", "sidebar"]]);
-	for (const theme of THEMES)
+	assert.deepEqual(usesOf("grey", "strokeSubtle"), [["border-secondary", "#c8c8c8", "sidebar"]]);
+	assert.equal(usesOf("grey", "danger")[0]?.[2], "hue");
+	for (const theme of [...THEMES, GREY])
 		for (const { token, source, color, why } of mapTheme(theme, true).uses) {
 			assert.equal(color !== colorOf(theme, source), why !== undefined, `${theme.id} ${token}`);
 			if (why?.kind !== "contrast") continue;

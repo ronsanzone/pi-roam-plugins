@@ -167,7 +167,7 @@ function Pairs({ look }: { readonly look: Look }) {
 						</span>
 						<span className={styles.pairName}>
 							{pair.name}
-							{pair.season === undefined ? null : <small>{t(pair.season)}</small>}
+							<small>{t(pair.season)}</small>
 						</span>
 						<span>{t(pair.means)}</span>
 					</Card>

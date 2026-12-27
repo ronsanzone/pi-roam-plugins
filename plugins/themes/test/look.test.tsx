@@ -157,14 +157,14 @@ it("tries a card on from the keyboard, keeps it on Enter, and gives the page bac
 	await opened();
 	page.render(<ThemesSection />);
 	await shows("yuki-akari-dark");
-	option("threads-dark").focus();
+	option("yama-budo-dark").focus();
 	await page.user.tab();
 	assert.equal(document.activeElement?.getAttribute("data-theme"), "waffle-cat");
 	await shows("waffle-cat");
 	assert.deepEqual(sets(), [], "trying on saves nothing");
 	option("waffle-cat").blur();
 	await shows("yuki-akari-dark");
-	option("threads-dark").focus();
+	option("yama-budo-dark").focus();
 	await page.user.tab();
 	await page.user.keyboard("{Enter}");
 	await waitFor(() => assert.equal(option("waffle-cat").getAttribute("aria-pressed"), "true"));
@@ -247,8 +247,8 @@ it("puts both sides of a pair on in one press, and still takes one side alone", 
 	await shows("yama-budo-dark");
 	await setPreference(page, Theme, "light");
 	await shows("yama-budo-light");
-	await page.user.click(option("threads-light"));
-	await shows("threads-light");
+	await page.user.click(option("yuki-akari-light"));
+	await shows("yuki-akari-light");
 	await waitFor(() => assert.equal(pressed("yama-budo"), "false", "one side alone is not the pair"));
 	assert.equal(pressed("yama-budo-dark"), "true");
 });
