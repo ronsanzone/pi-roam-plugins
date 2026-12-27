@@ -1,4 +1,4 @@
-// The open phone, held sideways: 867 points of width for the page, the fold in the middle of the glass. It holds two
+// The open phone, held sideways: 951 points, 84 of them iOS's strip, the fold in the middle of the glass. It holds two
 // columns, not three. So a view opened beside the chat takes the sidebar's place, which folds to its narrow form and
 // comes back once the view is closed; opened again meanwhile, the sidebar lies over the chat instead of squeezing both
 // (duo.css). The chat and the view meet at the fold (`--duo-fold`).
@@ -13,13 +13,6 @@ const ROOT = "data-duo-open";
 const BESIDE = "data-duo-beside";
 /** Whether the sidebar was folded here (kept over a reload): only then does it come back by itself. */
 const FOLDED = "ronsanzone.duo.folded";
-
-/** Where the fold crosses the page: the middle of the glass, of which iOS keeps a strip at the right for itself. */
-function foldAt(): number {
-	const glass = Math.max(screen.width, screen.height);
-	const strip = glass - innerWidth;
-	return Math.round((strip > 0 && strip < 120 ? glass : innerWidth) / 2);
-}
 
 /** Follows the panes and the width until the answer is called. */
 export function watchColumns(): () => void {
@@ -41,7 +34,7 @@ export function watchColumns(): () => void {
 		if (area === null && document.querySelector("[data-coding-session]") !== null) return;
 		const beside = area?.querySelector('[data-pane-layout] [data-direction="row"] > [data-share]') != null;
 		root.toggleAttribute(BESIDE, beside);
-		root.style.setProperty("--duo-fold", `${foldAt()}px`);
+		root.style.setProperty("--duo-fold", `${Math.round(innerWidth / 2)}px`);
 		const narrow = document.querySelector<HTMLElement>("[data-coding-sidebar][data-collapsed]");
 		if (narrow !== null) root.style.setProperty("--duo-rail", `${narrow.offsetWidth}px`);
 		if (beside === was) return;

@@ -30,9 +30,9 @@ import {
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const BROWSER = { timeout: 90_000, skip: process.env.CHROMIUM_BIN === undefined ? "no CHROMIUM_BIN" : false };
-/** What a home screen web app gets of the glass (iOS 27.2 and later). */
-const CLOSED = { width: 382, height: 678, phone: true };
-const OPEN = { width: 867, height: 669, phone: true };
+/** What a home screen web app gets of the glass (iOS 27.3), 84 points at the right its safe area. */
+const CLOSED = { width: 466, height: 678, phone: true };
+const OPEN = { width: 951, height: 669, phone: true };
 
 let folder: string;
 let page: OpenedPage;
@@ -49,21 +49,15 @@ async function when(what: string, expression: string): Promise<void> {
 	}
 	throw new Error(`never: ${what}`);
 }
-async function pose(size: typeof CLOSED, glass: number): Promise<void> {
+async function pose(size: typeof CLOSED): Promise<void> {
 	await page.browser.size(size);
-	// The glass is wider than the page: iOS keeps its strip.
-	await page.browser.call("Emulation.setDeviceMetricsOverride", {
-		width: size.width,
-		height: size.height,
-		screenWidth: glass,
-		screenHeight: size.height,
-		deviceScaleFactor: 1,
-		mobile: true,
+	await page.browser.call("Emulation.setSafeAreaInsetsOverride", {
+		insets: { top: 0, right: 84, bottom: 34, left: 0 },
 	});
 	await pause(600);
 }
-const close = () => pose(CLOSED, 466);
-const open = () => pose(OPEN, 951);
+const close = () => pose(CLOSED);
+const open = () => pose(OPEN);
 const TOP = `[...document.querySelectorAll("[data-transcript-scroller] p")].find((e) => e.getBoundingClientRect().bottom > document.querySelector("[data-transcript-scroller]").getBoundingClientRect().top + 24)?.innerText.split(" ")[1]`;
 const WIDE = `document.querySelector("[data-coding-rail-collapse]")?.getAttribute("aria-expanded") === "true"`;
 
@@ -163,6 +157,22 @@ describe("the page on an iPhone Duo", BROWSER, () => {
 		const strip = await see<boolean>(`document.querySelector("[data-coding-strip]")?.checkVisibility() ?? false`);
 		assert.equal(strip, false);
 		await when("+", `document.querySelector("[data-title-bar] [data-duo-add]")?.checkVisibility()`);
+	});
+
+	it("keeps clear of the clock, and has the title bar's buttons below it", async () => {
+		const under = `[...document.querySelectorAll("a, button, p, h1, [role=textbox]")].filter((e) => { const r = e.getBoundingClientRect(); return e.checkVisibility() && r.width > 1 && r.right > innerWidth - 84 + 1 && r.top < CLOCK; }).length`;
+		assert.equal(await see<number>(under.replace("CLOCK", "174")), 0);
+		await when(
+			"☰ in the strip",
+			`document.querySelector("[data-coding-rail-open]")?.getBoundingClientRect().left >= innerWidth - 84`,
+		);
+		await open();
+		await when(
+			"the name in the strip",
+			`document.querySelector("[data-account]")?.getBoundingClientRect().left >= innerWidth - 84`,
+		);
+		assert.equal(await see<number>(under.replace("CLOCK", "124")), 0);
+		await close();
 	});
 
 	it("shows a view in the sidebar's place, meeting the chat at the fold, and gives the place back", async () => {

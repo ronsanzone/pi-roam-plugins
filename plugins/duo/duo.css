@@ -1,21 +1,57 @@
 /*
  * Pi on an iPhone Duo. iOS keeps 84 points at the glass's right edge for the clock, the battery and the camera, closed
- * and open sideways, and gives a home screen web app the rest: 382 of 466 points closed, 867 of 951 open. What a page
- * can do there is not waste its own part. Pi's parts are named by their data attributes; Elanor's tokens only.
+ * and open sideways, and draws a home screen app under it from 27.3 on: 466 points closed, 951 open, 84 of them the strip. Pi's parts are named by their data attributes; Elanor's tokens only.
  *
  * Closed: (width < 40rem), also sideways and in half of the open phone. Open: [data-duo-open], set by columns.ts.
  */
 
-/*
- * If iOS ever draws the page under the strip (it did on 27.1), nothing to read or press may lie there: the page keeps
- * out of it by the safe area, its background runs on. 0 wherever iOS keeps the strip itself.
- */
+/* Nothing to read or press lies under the clock; the page's background runs on to the edge. */
 @media (pointer: coarse) {
 	[data-frame] {
 		box-sizing: border-box;
-		padding-right: env(safe-area-inset-right, 0px);
-		padding-left: env(safe-area-inset-left, 0px);
+		padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
 	}
+
+	/* The bar over an open phone's tabs is placed against the window, not in the frame's padding. */
+	[data-frame] > [data-top-bar="row"] {
+		width: calc(100% - env(safe-area-inset-right, 0px));
+	}
+}
+
+/* The strip has room below the clock (174 points of it closed, 124 open): the title bar's buttons stand there. */
+[data-duo-strip] [data-title-bar] [data-title-bar-slot="end"],
+[data-duo-strip] [data-top-bar="phone"] [data-title-bar-slot="items"] {
+	position: fixed;
+	right: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	inline-size: env(safe-area-inset-right);
+	max-inline-size: none;
+}
+
+[data-duo-strip] [data-top-bar="phone"] {
+	& [data-title-bar-slot="items"] {
+		top: 184px;
+	}
+
+	& [data-title-bar-slot="end"] {
+		top: 236px;
+	}
+
+	/* The name has the bar to itself. */
+	& [data-title-bar-slot="title"] {
+		padding-inline-start: var(--semantic-dimension-space-padding-small);
+	}
+}
+
+[data-duo-strip] [data-top-bar="row"] [data-title-bar-slot="end"] {
+	top: 134px;
+}
+
+/* A sheet runs under the clock; what it holds doesn't. */
+[data-duo-strip] [role="dialog"]:not([data-coding-drawer-kept]) {
+	padding-right: env(safe-area-inset-right);
 }
 
 /* Closed: what is around the text gives way to it. */
@@ -97,6 +133,7 @@
 	}
 
 	/* The session's name stands over the chat, at the fold, so both bands of tabs keep to the window's top row. */
+	/* biome-ignore lint/style/noDescendingSpecificity: the phone's bar above is never this one. */
 	& [data-top-bar="row"] [data-title-bar-slot="title"] {
 		position: absolute;
 		inset-block: 0;

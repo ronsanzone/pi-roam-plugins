@@ -1,5 +1,5 @@
 // Pi on an iPhone Duo: the rules for each pose (duo.css), the columns of the open phone (columns.ts), the reader's
-// place while it opens and closes (place.ts), and "+" in the title bar while the tabs' strip is away (add-button.tsx).
+// place while it opens and closes (place.ts), the strip beside the clock (strip.ts), and "+" in the title bar while the tabs' strip is away (add-button.tsx).
 import "./duo.css";
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { pageHold } from "@earendil-works/pi-roam/v1/web";
@@ -10,6 +10,7 @@ import { watchColumns } from "./columns.ts";
 import { messages } from "./messages.ts";
 import { keepPlace } from "./place.ts";
 import { duoPlugin } from "./plugin.ts";
+import { watchStrip } from "./strip.ts";
 
 export default defineFacet((_host, self) => {
 	self.contribute(Translations, messages.translations);
@@ -19,7 +20,7 @@ export default defineFacet((_host, self) => {
 
 function DuoHold() {
 	useEffect(() => {
-		const stops = [watchColumns(), keepPlace()];
+		const stops = [watchStrip(), watchColumns(), keepPlace()];
 		return () => {
 			for (const stop of stops) stop();
 		};
