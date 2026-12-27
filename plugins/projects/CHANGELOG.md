@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0]
+
+### Added
+
+- A project can have its own icon in the sidebar, in place of the folder: open the project's **⋯**, choose
+  **Change icon…**, and pick one of 32 small pictures and one of six colours of your theme. The choice is kept at once and
+  is yours alone; **Use the folder** takes it away again. A project shown as a bot keeps its figure.
+
 ## [0.4.0]
 
 ### Added

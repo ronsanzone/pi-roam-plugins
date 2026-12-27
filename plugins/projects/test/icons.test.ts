@@ -110,6 +110,9 @@ async function press(key: keyof typeof KEYS, modifiers = 0): Promise<void> {
 		...(text === undefined ? {} : { text }),
 	});
 	await page.browser.call("Input.dispatchKeyEvent", { ...event, type: "keyUp" });
+	// A person's next key comes frames later. A sheet turns the focus back at its end on the next frame: a Tab sent
+	// before that would leave the sheet for the page behind it.
+	await page.browser.evaluate("new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))");
 }
 
 /** Presses `key` until `reached` holds in the page, a few times at most. */
@@ -118,7 +121,13 @@ async function pressUntil(key: keyof typeof KEYS, reached: string, most: number)
 		if (await page.browser.evaluate<boolean>(`Boolean(${reached})`)) return;
 		await press(key);
 	}
-	assert.ok(await page.browser.evaluate<boolean>(`Boolean(${reached})`), `${key} never reached: ${reached}`);
+	const at = await page.browser.evaluate<string>(
+		'((e) => e === null ? "nothing" : e.tagName + " " + (e.getAttribute("aria-label") ?? e.textContent))(document.activeElement)',
+	);
+	assert.ok(
+		await page.browser.evaluate<boolean>(`Boolean(${reached})`),
+		`${key} never reached: ${reached}, but ${at}`,
+	);
 }
 
 const q = (selector: string) => `document.querySelector(${JSON.stringify(selector)})`;
@@ -407,8 +416,9 @@ describe("a project's own icon in a browser", () => {
 			(await lead(garden)).map(({ kind, box }) => [kind, box]),
 			[["closed", before.icon]],
 		);
-		// The folder's button is still where the keyboard is, though there is nothing more for it to do.
-		assert.equal(await focused("data-projects-icon-folder"), "");
+		// The folder's button has nothing more to do and is off; the keyboard is on Done, not lost with it.
+		assert.equal(await b.evaluate(`${q("[data-projects-icon-folder]")}.disabled`), true);
+		assert.equal(await focused("data-projects-icon-done"), "");
 		// One more, to leave with: the group is entered where the keyboard left it. Escape closes the sheet and the focus
 		// is back on the row it came from.
 		await pressUntil("Tab", 'document.activeElement?.closest("[data-projects-glyphs]")', 6);
@@ -492,11 +502,7 @@ describe("a project's own icon in a browser", () => {
 			);
 			await shot(`icons-rail-desktop-${scheme}`);
 			await openPicker(garden, false);
-			assert.equal(
-				await b.evaluate(`${q("[data-projects-icon-folder]")}.getAttribute("aria-disabled")`),
-				"true",
-				"the folder is chosen",
-			);
+			assert.equal(await b.evaluate(`${q("[data-projects-icon-folder]")}.disabled`), true, "the folder is chosen");
 			await b.click('[data-projects-glyphs] button[aria-label="Leaf"]');
 			await b.click('[data-projects-colors] button[aria-label="Amber"]');
 			await b.wait(shown(glyphIn(fold(garden), "leaf", "amber")));
@@ -510,6 +516,29 @@ describe("a project's own icon in a browser", () => {
 		assert.deepEqual(b.errors, []);
 	});
 
+	it("draws every glyph in every colour, with and without a sharp screen's hairline", BROWSER, async () => {
+		const b = page.browser;
+		const sheet = { width: 1560, height: 1380, phone: false };
+		for (const scheme of SCHEMES) {
+			for (const sharp of [1, 2]) {
+				await at(sheet, scheme, sharp);
+				await openPicker(garden, false);
+				assert.equal(await laySheet(), GLYPHS.length * COLORS.length * 2);
+				// A square and its hairline are whole pixels on a sharp screen; a screen without them has squares that touch.
+				const side = await b.evaluate<string>(
+					'getComputedStyle(document.querySelector("#projects-contact-sheet rect")).width',
+				);
+				assert.equal(side, sharp === 2 ? "0.75px" : "1px");
+				await shot(`icons-contact-${scheme}-${sharp}x`);
+				await b.evaluate('document.querySelector("#projects-contact-sheet").remove()');
+				await b.click("[data-sheet-close]");
+				await b.wait(`${q(PICKER)} === null`);
+			}
+		}
+		assert.deepEqual(b.errors, []);
+	});
+
+	// Last: a page that was a phone's keeps a phone's pointer, and is no desktop again.
 	it("is chosen from the row's sheet on a phone, which shows it at its head", BROWSER, async () => {
 		const b = page.browser;
 		await mark(piThemes, IconMark.name, writeIcon({ glyph: "rocket", color: "coral" }));
@@ -539,28 +568,6 @@ describe("a project's own icon in a browser", () => {
 			await shot(`icons-rail-phone-${scheme}`);
 			await b.escape();
 			await b.wait(`${q("[data-coding-menu-sheet]")} === null`);
-		}
-		assert.deepEqual(b.errors, []);
-	});
-
-	it("draws every glyph in every colour, with and without a sharp screen's hairline", BROWSER, async () => {
-		const b = page.browser;
-		const sheet = { width: 1560, height: 1380, phone: false };
-		for (const scheme of SCHEMES) {
-			for (const sharp of [1, 2]) {
-				await at(sheet, scheme, sharp);
-				await openPicker(garden, false);
-				assert.equal(await laySheet(), GLYPHS.length * COLORS.length * 2);
-				// A square and its hairline are whole pixels on a sharp screen; a screen without them has squares that touch.
-				assert.equal(
-					await b.evaluate('getComputedStyle(document.querySelector("#projects-contact-sheet rect")).width'),
-					sharp === 2 ? "0.75px" : "1px",
-				);
-				await shot(`icons-contact-${scheme}-${sharp}x`);
-				await b.evaluate('document.querySelector("#projects-contact-sheet").remove()');
-				await b.click("[data-sheet-close]");
-				await b.wait(`${q(PICKER)} === null`);
-			}
 		}
 		assert.deepEqual(b.errors, []);
 	});

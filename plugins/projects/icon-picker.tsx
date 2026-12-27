@@ -138,6 +138,7 @@ function IconPicker({
 	const kept = useRef(first);
 	const next = useRef<{ readonly icon: ProjectIcon | undefined }>(undefined);
 	const sending = useRef(false);
+	const done = useRef<HTMLButtonElement>(null);
 	const choose = async (chosen: ProjectIcon | undefined) => {
 		if (marks === undefined) return;
 		setIcon(chosen);
@@ -237,10 +238,12 @@ function IconPicker({
 						<Button
 							data-projects-icon-folder=""
 							disabled={marks === undefined || icon === undefined}
-							// Pressed with a key, it keeps the focus it would lose as it turns off.
-							focusableWhenDisabled
 							hierarchy="tertiary"
-							onClick={() => void choose(undefined)}
+							onClick={() => {
+								// It turns off once pressed, and a button turned off loses the keyboard: Done takes it first.
+								done.current?.focus();
+								void choose(undefined);
+							}}
 						>
 							{t("useFolder")}
 						</Button>
@@ -248,7 +251,7 @@ function IconPicker({
 						<output className={styles.status}>
 							{action.pending ? <span className={styles.saving}>{t("iconSaving")}</span> : null}
 						</output>
-						<Button data-projects-icon-done="" onClick={close}>
+						<Button data-projects-icon-done="" onClick={close} ref={done}>
 							{t("iconDone")}
 						</Button>
 					</div>

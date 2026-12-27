@@ -19,6 +19,16 @@ needs you and you didn't just write to it.
 The coordinator itself is configuration: it shows in the project's Settings, not among its sessions. Removing it keeps its
 sessions, but nothing wakes the coordinator any more.
 
+## Give a project its own icon
+
+In the sidebar, open a project's **⋯** and choose **Change icon…**. Pick one of 32 small pictures (a rocket, a flask, a
+book, π and so on) and one of six colours: Accent, Coral, Green, Amber, Violet or Grey. Each choice is kept at once and
+shows in the project's row in place of the folder. **Use the folder** takes it away again; **Done** or Escape closes the
+picker. With the keyboard, Tab moves between the two groups and the arrow keys within one; Space or Enter chooses.
+
+The colours are your theme's own and change with it. The icon is yours alone: it is kept with your account, shows in every
+browser you use, and nobody else sees it. Any project can have one, with or without a coordinator.
+
 ## Who decides what
 
 - **The model**, by its rules (`brief.ts`): where work goes, which way of working fits, whether a result is good enough.
@@ -68,6 +78,8 @@ flowchart LR
   worker at work counts against the limit, a deleted coordinator session is made again, a worker's questions are read from
   your own Inbox, an answer given to you is told as that, and "✓" when there is nothing to add.
 - From Claude Projects: a worker's question comes to where you are, and a status begins with whether you are needed.
+- A project's own icon is an idea from Claude Projects too. Its style is this catalog's [Bots](../bots/README.md) figure:
+  small squares with a hairline between them, in the theme's colours.
 
 ## Limits
 
@@ -84,6 +96,10 @@ flowchart LR
 - Worktrees are the coordinator's judgement, by its rules: the server makes none and checks none.
 - A person's Stop in the instant a batch is queued can drop that batch from the chat; the Overview still has the news.
 - A crash while the coordinator session or a worker session is being made can leave one session too many.
+- A project's icon is only yours: there is none everyone sees, none for a session, and no picture of your own. A project
+  shown as a bot (Bots) shows its figure instead. Outside the sidebar a project keeps Pi's folder. On a phone the
+  sidebar shows a project's fold arrow where a desktop shows its icon, so there the icon shows at the head of the row's
+  **⋯** sheet.
 
 ## Installation
 

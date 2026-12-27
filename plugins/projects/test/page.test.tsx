@@ -1,13 +1,16 @@
 // The coordinator's parts on page stand-ins: what shows in its session alone, and what the presses call.
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
-import { BACKGROUND_CONTEXT as context, type RequestId } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT as context, type EpochMs, type RequestId } from "@earendil-works/pi-roam/v1";
+import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { ids } from "@earendil-works/pi-roam/v1/testing";
 import { type PageStandIns, pageStandIns, standIn, standInValue } from "@earendil-works/pi-roam/v1/testing/page";
-import { within } from "@testing-library/dom";
+import type { RailRow } from "@earendil-works/pi-roam/v1/web/coding";
+import { waitFor, within } from "@testing-library/dom";
 import type { ReactElement } from "react";
-import { CoordinatorKind, EMPTY, type Plan, type Session } from "../contract.ts";
+import { CoordinatorKind, EMPTY, IconMark, type Plan, type Session } from "../contract.ts";
+import { ProjectRowIcon } from "../glyph.tsx";
 import type { Ask } from "../groups.ts";
 import { OverviewView } from "../overview.tsx";
 import { boardOf } from "../rules.ts";
@@ -109,7 +112,7 @@ async function shown(plan: Plan, body: ReactElement) {
 					},
 				})),
 			],
-			builtIns: ["things", "transcript", "mentions", "preferences"],
+			builtIns: ["things", "transcript", "mentions", "preferences", "coding"],
 			facets: [{ name: "ronsanzone.projects", facet: web }],
 			address: `/w/${pi}/t/${thing}`,
 		},
@@ -211,5 +214,50 @@ it("takes the project's goal in a new coordinator's Overview", async () => {
 	await page.user.click(await page.screen.findByRole("button", { name: "Save" }));
 	await page.screen.findByRole("button", { name: /^Make Pi themeable/ });
 	assert.deepEqual(calls, ["aim Make Pi themeable"]);
+	assert.deepEqual(page.errors, []);
+});
+
+/** A project's rail row as the person stands at it, with their marks on it; without marks, one they only pass through. */
+const projectRow = (marks?: Record<string, string | boolean>): RailRow => ({
+	kind: "workspace",
+	workspace: ids.workspace("p1"),
+	workspaceKind: Project.name,
+	name: "Pi themes",
+	path: [pi, ids.workspace("p1")],
+	access: undefined,
+	presence:
+		marks === undefined
+			? { kind: "inert" }
+			: { kind: "present", touchedAt: 1 as EpochMs, attention: "none", summary: null, marks },
+});
+/** The pictures drawn in a row's icon's place: a glyph with its colour, or a folder. */
+const drawn = () =>
+	[...document.querySelectorAll("[data-projects-glyph], [data-projects-folder]")].map((each) => {
+		const glyph = each.getAttribute("data-projects-glyph");
+		const what =
+			glyph === null ? each.getAttribute("data-projects-folder") : `${glyph}:${each.getAttribute("data-color")}`;
+		return `${what}${each.getAttribute("aria-hidden") === "true" ? "" : " (named)"}`;
+	});
+
+it("draws a project's own icon in its row, and the rail's folder without one", async () => {
+	await shown(PLAN, <ProjectRowIcon row={projectRow({ [IconMark.name]: "flask:violet" })} />);
+	await waitFor(() => assert.deepEqual(drawn(), ["flask:violet"]));
+	// Squares of one size with a hairline between them, on the glyph's grid.
+	const squares = [...document.querySelectorAll("[data-projects-glyph] rect")].map((each) =>
+		["x", "y", "width", "height"].map((name) => Number(each.getAttribute(name))),
+	);
+	assert.ok(squares.length > 14);
+	for (const [x, y, width, height] of squares) assert.deepEqual([x! % 1, y! % 1, width, height], [0, 0, 0.75, 0.75]);
+
+	// Both folders, for the stylesheet to show the one the row's fold asks for; neither named, as the row's name says it.
+	page.render(<ProjectRowIcon row={projectRow({})} />);
+	await waitFor(() => assert.deepEqual(drawn(), ["closed", "open"]));
+	// A glyph of a newer version, on a project another plugin marked too.
+	page.render(<ProjectRowIcon row={projectRow({ [IconMark.name]: "dragon:coral", "ronsanzone.bots.bot": true })} />);
+	await waitFor(() => assert.deepEqual(drawn(), ["closed", "open"]));
+	page.render(<ProjectRowIcon row={projectRow({ [IconMark.name]: "rocket:teal" })} />);
+	await waitFor(() => assert.deepEqual(drawn(), ["rocket:accent"]));
+	page.render(<ProjectRowIcon row={projectRow()} />);
+	await waitFor(() => assert.deepEqual(drawn(), ["open"]));
 	assert.deepEqual(page.errors, []);
 });
