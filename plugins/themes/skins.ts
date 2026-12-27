@@ -4,7 +4,7 @@
 // that imports nothing of the plugin's: the head script's file reads the attribute's name from here.
 
 /** Every look, in the order the settings and Switch Look go through them. */
-export const SKINS = ["original", "ledger", "threads"] as const;
+export const SKINS = ["original", "ledger", "threads", "yohaku"] as const;
 
 export type Skin = (typeof SKINS)[number];
 

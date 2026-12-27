@@ -25,6 +25,11 @@ The command menu has **Change Theme…**, **Switch Appearance Mode** and **Switc
 - **Original:** Pi unchanged.
 - **Ledger:** 28px sidebar rows, underlined tabs, and lines instead of fills.
 - **Threads:** the session as a raised card, pill tabs, rounder corners.
+- **Yohaku:** only the conversation changes.
+  - Lines end at about 80 characters, with more space before each question.
+  - Times, **Copy** and **Quote** show when you point at a message or tap it.
+  - A wave with the time marks a pause of an hour or more, with the date on a new day.
+  - A ring in the sidebar marks a session that waits for your answer.
 
 On a phone, a look changes only the transcript and the composer.
 

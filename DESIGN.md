@@ -1,5 +1,17 @@
 # Design
 
+## Rules for plugins
+
+1. **Start from Pi as it is.** Use Pi's own controls and its tokens for color, type and spacing. Change something only when it does more for the person using it. Projects is the example to copy.
+2. **Quiet at rest, details on demand.** Show times and secondary buttons on hover, keyboard focus or tap.
+3. **Strong color in small places.** Accent and status colors go on buttons, marks and icons. Large areas stay close to the page color.
+4. **One ornament, where it means something.** The wave marks passed time and appears nowhere else. No decorative strokes, no lines behind text.
+5. **The user's ink marks the user.** Only their own messages have a light tint of the accent. All others are gray.
+6. **Nothing asks for attention from the top of the page.** Mark the row of the session that waits, by shape as well as color.
+7. **One typeface, comfortable lines.** Pi's sans everywhere, its code font for code. About 80 characters a line, more space before each question.
+8. **Themes change color, looks change shape.** Every theme works with every look.
+9. **Facts over copy.** Say what it does and what it needs.
+
 ## Icons
 
 The style is Pi Mosaic & Wire by Rui Carmo, from [rcarmo/pi-roam-plugins](https://github.com/rcarmo/pi-roam-plugins) (MIT): a tile, a line drawing and square blocks. The colors are ours.

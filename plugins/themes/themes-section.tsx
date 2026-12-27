@@ -76,7 +76,7 @@ function ModePicker({ look }: { readonly look: Look }) {
 	);
 }
 
-/** Original, Ledger or Threads, each a small window of Pi shaped that way, in the theme showing. */
+/** The looks, each a small window of Pi shaped that way, in the theme showing. */
 function SkinPicker({ look }: { readonly look: Look }) {
 	const { t } = useMessages(messages);
 	const name = useId();
@@ -102,6 +102,7 @@ function SkinPicker({ look }: { readonly look: Look }) {
 					{t(skin)}
 				</label>
 			))}
+			<p className={styles.lookNote}>{t("yohakuMeans")}</p>
 			<ErrorLine text={action.error} />
 		</fieldset>
 	);

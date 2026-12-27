@@ -9,13 +9,23 @@ For whoever changes the plugin.
 
 - **Sizes and shapes by token**: Elanor's radius and size tokens set anew, on the page or on one part.
 - **Rules on Pi's own parts**, found by the attributes Pi's plugins mark them with (`data-coding-*`, `data-pane-*`,
-  `data-transcript-*`, `data-composer-*`), never by a generated class name. Three reach a part Pi marks with nothing by
+  `data-transcript-*`, `data-composer-*`), never by a generated class name. Some reach a part Pi marks with nothing by
   its place: a message's bubble (`article[data-transcript-user] > div:first-child`), the sidebar row's line
   (`[data-coding-item] > div`) and a tab's button (`[data-pane-tab] > button`).
 
 If Pi renames an attribute or moves one of those children, that rule stops matching and the part shows as Pi draws it.
-Nothing else breaks, and no test here catches it: the tests have no real Pi page. After a Pi Roam update, look at both
-looks once.
+Nothing else breaks, and no test here catches it: the tests have no real Pi page. After a Pi Roam update, look at the
+looks once. In Yohaku, see that times still hide and show, that a wave stands where you came back, and that a session with
+an open question has its ring. Pi takes no `data:` image from a plugin's rules, so the wave is made of gradients.
+
+### Yohaku
+
+The marks need more than rules: `yohaku.tsx` gives Pi's rows attributes (`data-themes-*`) while the look is on, and takes
+them back with it. `pauses.ts` is the rule for a pause.
+To rename the look, change `YOHAKU` in `messages.ts`. Its id in `skins.ts` stays: people's choices are kept by it.
+
+What stands between two messages hangs on the upper one. Older rows load above the row a person is reading, and Safari
+keeps that row in place only while its own box doesn't change; else it throws them to the conversation's start.
 
 ## What it doesn't color
 
