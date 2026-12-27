@@ -36,7 +36,7 @@ Or in `pi.json`:
 
 ## Plugins
 
-| | Plugin |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Plugin |
 |---|---|
 | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icons/dark/projects.svg" /><img src="assets/icons/light/projects.svg" width="44" height="44" alt="" /></picture> | **[Project coordinator](plugins/projects/README.md)**<br />A session that starts worker sessions for a project's goals and is woken when one finishes, fails or stops. |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icons/dark/wake.svg" /><img src="assets/icons/light/wake.svg" width="44" height="44" alt="" /></picture> | **[Automations](plugins/wake/README.md)**<br />Runs prompts, shell commands or code on a schedule and lists past runs. |
