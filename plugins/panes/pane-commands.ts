@@ -2,6 +2,7 @@
 // they do and show the same thing.
 import type { Command } from "@earendil-works/pi-roam/v1/web";
 import { commandsAt } from "@earendil-works/pi-roam/v1/web/kit";
+import { holdChat } from "./kept-places.ts";
 import { panesPlugin } from "./plugin.ts";
 import { type Move, travel } from "./travel.ts";
 
@@ -85,39 +86,45 @@ export async function split(group: HTMLElement, edge: Edge): Promise<void> {
  */
 export async function splitFor(group: HTMLElement, edge: Edge, open: () => void): Promise<void> {
 	await travel(group, "split", async () => {
-		const key = group.dataset.paneGroup!;
-		const now = () => document.querySelector<HTMLElement>(`${GROUP}[data-pane-group="${CSS.escape(key)}"]`);
-		const shown = () => bodyOf(focusedGroup() ?? document.body)?.dataset.pane;
-		const before = shown();
-		open();
-		if ((await until(() => shown() !== before && focusedGroup())) === undefined) return;
-		for (let left = 4; left > 0; left--) {
-			const at = focusedGroup();
-			const target = now();
-			if (at === null || target === null) return;
-			if (at === target) {
-				const groups = document.querySelectorAll(GROUP).length;
-				run(at, `split-${edge}`);
-				await until(() => document.querySelectorAll(GROUP).length !== groups);
-				return;
-			}
-			const a = at.getBoundingClientRect();
-			const t = target.getBoundingClientRect();
-			const alone = at.querySelectorAll("[data-pane-tab]").length === 1;
-			const beside = Math.abs(a.left - t.right) < 12 && Math.abs(a.top - t.top) < 12;
-			const below = Math.abs(a.top - t.bottom) < 12 && Math.abs(a.left - t.left) < 12;
-			if (alone && (edge === "right" ? beside : below)) return;
-			run(
-				at,
-				a.left >= t.right - 12
-					? "move-left"
-					: a.right <= t.left + 12
-						? "move-right"
-						: a.top >= t.bottom - 12
-							? "move-up"
-							: "move-down",
-			);
-			if ((await until(() => focusedGroup() !== at)) === undefined) return;
-		}
+		const putChatBack = holdChat(group);
+		await lead(group, edge, open);
+		await putChatBack();
 	});
+}
+
+async function lead(group: HTMLElement, edge: Edge, open: () => void): Promise<void> {
+	const key = group.dataset.paneGroup!;
+	const now = () => document.querySelector<HTMLElement>(`${GROUP}[data-pane-group="${CSS.escape(key)}"]`);
+	const shown = () => bodyOf(focusedGroup() ?? document.body)?.dataset.pane;
+	const before = shown();
+	open();
+	if ((await until(() => shown() !== before && focusedGroup())) === undefined) return;
+	for (let left = 4; left > 0; left--) {
+		const at = focusedGroup();
+		const target = now();
+		if (at === null || target === null) return;
+		if (at === target) {
+			const groups = document.querySelectorAll(GROUP).length;
+			run(at, `split-${edge}`);
+			await until(() => document.querySelectorAll(GROUP).length !== groups);
+			return;
+		}
+		const a = at.getBoundingClientRect();
+		const t = target.getBoundingClientRect();
+		const alone = at.querySelectorAll("[data-pane-tab]").length === 1;
+		const beside = Math.abs(a.left - t.right) < 12 && Math.abs(a.top - t.top) < 12;
+		const below = Math.abs(a.top - t.bottom) < 12 && Math.abs(a.left - t.left) < 12;
+		if (alone && (edge === "right" ? beside : below)) return;
+		run(
+			at,
+			a.left >= t.right - 12
+				? "move-left"
+				: a.right <= t.left + 12
+					? "move-right"
+					: a.top >= t.bottom - 12
+						? "move-up"
+						: "move-down",
+		);
+		if ((await until(() => focusedGroup() !== at)) === undefined) return;
+	}
 }
