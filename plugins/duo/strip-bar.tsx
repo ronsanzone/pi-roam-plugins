@@ -1,8 +1,8 @@
 // The buttons beside the clock. They are the shown chat's own: the way to the sidebar, what can stand beside the chat,
 // and the rest about it behind ⋯. What is the whole Pi's (New, Search, Inbox) stands in the sidebar alone; a dot on the
 // sidebar's button says when something in it waits. Two places are other plugins' to fill. At the foot stands the bot
-// (`data-bot-place`, Bots), also while the sidebar shows him; a keyboard moves him up. Below the chat's buttons stand one
-// or two of the panes' (`data-panes-place`, Panes): the zoom, pressed while something is zoomed.
+// (`data-bot-place`, Bots), also while the sidebar shows him; a keyboard moves him up. Below the chat's buttons stand up
+// to five of the panes' (`data-panes-place`, Panes): one for each open pane, the shown one `aria-current`.
 import { IconButton, Popover as Panel } from "@earendil-works/elanor-react";
 import {
 	AddIcon,
@@ -119,34 +119,28 @@ export function StripBar() {
 }
 
 /**
- * Fits `bar` into the room a keyboard leaves, until the answer is called: groups go whole, the bot first, then the
- * panes' place, then the chat's buttons, and the rest closes up. The way to the sidebar stays, and so does the way out
- * of a zoom: a panes' place with something pressed in it.
+ * Fits `bar` into the room a keyboard leaves, until the answer is called: groups go whole, the bot first, then the panes,
+ * then the chat's buttons. The way to the sidebar stays.
  */
 function giveWay(bar: HTMLElement): () => void {
 	const look = () => {
 		const room = roomNow();
 		bar.style.setProperty("--duo-room", `${room}px`);
-		const [, chat, panes, bot] = bar.children;
-		const zoomed = panes?.querySelector("[aria-pressed=true]") != null;
-		const going = zoomed ? [bot, chat] : [bot, panes, chat];
+		const going = [...bar.children].slice(1).reverse();
 		for (const group of bar.children) group.removeAttribute("data-duo-covered");
 		// Drawn in one go: nothing shows between a look and its end.
 		for (const group of going) {
 			const last = [...bar.children].filter((each) => each.getClientRects().length > 0).at(-1);
 			if (last === undefined || last.getBoundingClientRect().bottom <= room) break;
-			group?.setAttribute("data-duo-covered", "");
+			group.setAttribute("data-duo-covered", "");
 		}
 	};
 	const sizes = new ResizeObserver(look);
 	sizes.observe(bar);
 	for (const group of bar.children) sizes.observe(group);
-	const pressed = new MutationObserver(look);
-	pressed.observe(bar, { attributes: true, attributeFilter: ["aria-pressed"], childList: true, subtree: true });
 	const stop = followRoom(look);
 	return () => {
 		sizes.disconnect();
-		pressed.disconnect();
 		stop();
 	};
 }

@@ -214,26 +214,25 @@ describe("the page on an iPhone Duo", BROWSER, () => {
 		await see(`document.querySelector("[data-bot-place]").replaceChildren()`);
 	});
 
-	it("keeps a place for the panes' zoom, and never hides the way out of one", async () => {
-		// The Panes plugin fills it; here a button stands in for its own.
-		const fill = (pressed: boolean) =>
+	it("keeps a place for the open panes' buttons, up to five, that goes after the bot and before the chat's", async () => {
+		// The Panes plugin fills it; here copies of a button stand in for its own.
+		const fill = (count: number) =>
 			see(
-				`document.querySelector("[data-panes-place]").replaceChildren(Object.assign(document.querySelector("[data-duo-bar] [data-icon-button]").cloneNode(), { ariaPressed: "${pressed}" })); document.querySelector("[data-bot-place]").replaceChildren(Object.assign(document.createElement("div"), { style: "height:44px" }))`,
+				`document.querySelector("[data-panes-place]").replaceChildren(...Array.from({ length: ${count} }, () => document.querySelector("[data-duo-bar] [data-icon-button]").cloneNode())); document.querySelector("[data-bot-place]").replaceChildren(Object.assign(document.createElement("div"), { style: "height:44px" }))`,
 			);
-		const names = `[...document.querySelectorAll("[data-duo-bar] > *")].filter((e) => e.getClientRects().length > 0).map((e) => (e.matches("[data-panes-place]") ? "zoom " : e.matches("[data-bot-place]") ? "bot " : e.childElementCount > 1 ? "chat " : "sidebar ") + e.getBoundingClientRect().top).join(", ")`;
+		const names = `[...document.querySelectorAll("[data-duo-bar] > *")].filter((e) => e.getClientRects().length > 0).map((e) => (e.matches("[data-panes-place]") ? "panes " : e.matches("[data-bot-place]") ? "bot " : e.childElementCount > 1 ? "chat " : "sidebar ") + e.getBoundingClientRect().top).join(", ")`;
 		await close();
-		await fill(false);
-		await when("all four", `${names} === "sidebar 176, chat 228, zoom 324, bot 592"`);
-		for (const [height, pressed, seen] of [
-			[380, false, "sidebar 176, chat 228, zoom 324"],
-			[326, false, "sidebar 176, chat 228"],
-			[326, true, "sidebar 176, zoom 228"],
-			[250, false, "sidebar 176"],
-			[280, true, "sidebar 176, zoom 228"],
+		await fill(5);
+		await when("all four", `${names} === "sidebar 176, chat 228, panes 324, bot 592"`);
+		for (const [height, count, seen] of [
+			[560, 5, "sidebar 176, chat 228, panes 324"],
+			[460, 3, "sidebar 176, chat 228, panes 324"],
+			[326, 2, "sidebar 176, chat 228"],
+			[250, 2, "sidebar 176"],
 		] as const) {
-			await fill(pressed);
+			await fill(count);
 			await pose({ ...CLOSED, height });
-			assert.equal(await see(names), seen, `${height} ${pressed}`);
+			assert.equal(await see(names), seen, `${height}`);
 		}
 		await see(
 			`for (const e of document.querySelectorAll("[data-panes-place], [data-bot-place]")) e.replaceChildren()`,
@@ -291,28 +290,34 @@ describe("the page on an iPhone Duo", BROWSER, () => {
 		await when("the sidebar back", WIDE);
 	});
 
-	it("closed, has one row at the top: the tabs once a view is open, unless the title bar has something to say", async () => {
+	it("closed, has nothing on top once the panes have their buttons, and never moves for what Pi has to say", async () => {
 		await close();
 		const row = (selector: string) =>
 			see(
-				`(() => { const e = document.querySelector("${selector}"); if (!e?.checkVisibility()) return null; const r = e.getBoundingClientRect(); return [r.top, r.bottom]; })()`,
+				`(() => { const e = document.querySelector("${selector}"); if (!e?.checkVisibility()) return null; const r = e.getBoundingClientRect(); return [r.top, r.bottom].map(Math.round).join("-"); })()`,
+			);
+		const rows = async () => [
+			await row("[data-title-bar]"),
+			await row("[data-coding-strip]"),
+			await row("[data-transcript-scroller]"),
+			await row("[data-coding-view]"),
+		];
+		const say = () =>
+			see(
+				`document.querySelector("[data-title-bar-slot=end]").append(Object.assign(document.createElement("span"), { id: "said", textContent: "Offline" })); document.querySelector("#said").dataset.connection = ""`,
 			);
 		await when("the chat alone", `!document.querySelector("[data-coding-strip-views] > *")`);
-		assert.deepEqual([await row("[data-title-bar]"), await row("[data-coding-strip]")], [[0, 40], null]);
+		assert.deepEqual(await rows(), [null, null, "0-592", null]);
+		await say();
+		assert.deepEqual(await rows(), ["0-39", null, "0-592", null]);
 		await page.browser.open(`${address}/-/~side/pi.files.pane`);
-		await when("the view", `document.querySelector("[data-coding-strip-views] > *")`);
-		assert.deepEqual([await row("[data-title-bar]"), await row("[data-coding-strip]")], [null, [0, 40]]);
-		await see(
-			`document.querySelector("[data-title-bar-slot=end]").append(Object.assign(document.createElement("span"), { id: "said", textContent: "Offline" })); document.querySelector("#said").dataset.connection = ""`,
-		);
-		// It stands over the tabs' end; they and the view stay where they are.
-		assert.deepEqual(
-			[await row("[data-title-bar]"), await row("[data-coding-strip]")],
-			[
-				[0, 39],
-				[0, 40],
-			],
-		);
+		await when("the view", `document.querySelector("[data-coding-view]")`);
+		// Without the panes' buttons the tabs are the only way back to the chat.
+		assert.deepEqual(await rows(), [null, "0-40", null, "40-644"]);
+		await see(`document.querySelector("[data-panes-place]").append(document.createElement("button"))`);
+		assert.deepEqual(await rows(), [null, null, null, "12-644"]);
+		await say();
+		assert.deepEqual(await rows(), ["0-39", null, null, "12-644"]);
 		assert.ok(await see(`document.querySelector("#said").getBoundingClientRect().right <= innerWidth - 84`));
 		await page.browser.open(address);
 		await when("the conversation", TOP);
