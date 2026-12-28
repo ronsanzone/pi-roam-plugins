@@ -21,6 +21,7 @@ import type { ComposerFooterViewProps } from "@earendil-works/pi-roam/v1/web/tra
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { messages } from "./messages.ts";
+import { followRoom, roomNow } from "./room.ts";
 
 const press = (...controls: readonly string[]) => {
 	for (const control of controls) {
@@ -118,19 +119,18 @@ export function StripBar() {
 
 /** Fits `bar` into the room a keyboard leaves and hides the groups that still end below it, until the answer is called. */
 function giveWay(bar: HTMLElement): () => void {
-	const view = window.visualViewport;
-	if (!view) return () => {};
 	const look = () => {
-		bar.style.setProperty("--duo-room", `${view.height}px`);
+		const room = roomNow();
+		bar.style.setProperty("--duo-room", `${room}px`);
 		for (const group of bar.children)
-			group.toggleAttribute("data-duo-covered", group.getBoundingClientRect().bottom > view.height);
+			group.toggleAttribute("data-duo-covered", group.getBoundingClientRect().bottom > room);
 	};
 	const sizes = new ResizeObserver(look);
 	sizes.observe(bar);
-	view.addEventListener("resize", look);
+	const stop = followRoom(look);
 	return () => {
 		sizes.disconnect();
-		view.removeEventListener("resize", look);
+		stop();
 	};
 }
 

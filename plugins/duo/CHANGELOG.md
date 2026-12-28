@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.1]
+
+### Changed
+
+- While you type, the chat gets the height: the message box is one line that grows with your words, and the row below it is hidden.
+
+### Fixed
+
+- The message box stands right on the keyboard.
+- The buttons keep their distance to the clock when iOS leaves a blank strip above Pi, and none is cut off by the keyboard.
+
 ## [0.4.0]
 
 ### Changed

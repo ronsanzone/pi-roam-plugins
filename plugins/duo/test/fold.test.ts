@@ -196,38 +196,44 @@ describe("the page on an iPhone Duo", BROWSER, () => {
 			await pose({ ...OPEN, height });
 			assert.deepEqual(await see(groups), stack(124, seen), `${height}`);
 		}
-		// Also where the keyboard lies over a page that keeps its height.
+		// Once the app was away iOS keeps 82 points free above the page: the column keeps its place on the glass. The
+		// page's own height counts, whatever `visualViewport` says (measured on his phone, iOS 27.3).
 		await pose(OPEN);
-		await see(
-			`Object.defineProperty(visualViewport, "height", { configurable: true, value: 317 }); visualViewport.dispatchEvent(new Event("resize"))`,
-		);
-		assert.deepEqual(await see(groups), stack(124, 3));
-		await see(`delete visualViewport.height; visualViewport.dispatchEvent(new Event("resize"))`);
+		await pose({ ...OPEN, height: 587 });
+		await when("the points above", `document.documentElement.style.getPropertyValue("--duo-up") === "82px"`);
+		assert.deepEqual(await see(groups), stack(42, 3, 501));
+		await see(`Object.defineProperty(visualViewport, "height", { configurable: true, value: 317 })`);
+		await pose({ ...OPEN, height: 235 });
+		assert.deepEqual(await see(groups), stack(42, 3));
+		await pose({ ...OPEN, height: 200 });
+		assert.deepEqual(await see(groups), stack(42, 2));
+		await see("delete visualViewport.height");
+		await pose(OPEN);
+		await when("the page whole", `document.documentElement.style.getPropertyValue("--duo-up") === "0px"`);
 		assert.deepEqual(await see(groups), stack(124, 3, 583));
 		await see(`document.querySelector("[data-bot-place]").replaceChildren()`);
 	});
 
-	it("takes back iOS's push of a page that ends at the keyboard already, and no other", async () => {
-		const box = `document.querySelector("[data-composer-field] [contenteditable], [data-composer-field] textarea")`;
-		const push = async (height: number) => {
-			await pose({ ...OPEN, height });
-			await see(`${box}.focus()`);
-			await see(
-				`(() => { const s = new CSSStyleSheet(); s.replaceSync(":root { height: ${height + 128}px !important }"); document.adoptedStyleSheets = [s]; scrollTo(0, 128); })()`,
-			);
-		};
-		await push(317);
+	it("gives the height to the chat while the keyboard is up, and takes back iOS's push", async () => {
+		const field = `document.querySelector("[data-composer-field] [contenteditable]")`;
+		const box = `(() => { const r = document.querySelector("[data-composer-field]").getBoundingClientRect(); return [Math.round(r.height), innerHeight - Math.round(r.bottom)].join(" "); })()`;
+		await pose(OPEN);
+		const rest = await see<string>(box);
+		await see(`${field}.focus()`);
+		await pose({ ...OPEN, height: 317 });
+		await when("the keyboard", `document.documentElement.hasAttribute("data-duo-keyboard")`);
+		// One line, right on the keyboard.
+		assert.equal(await see(box), "46 6");
+		await see(
+			`(() => { const s = new CSSStyleSheet(); s.replaceSync(":root { height: 445px !important }"); document.adoptedStyleSheets = [s]; scrollTo(0, 128); })()`,
+		);
 		assert.equal(await see("scrollY"), 128);
 		await see(`visualViewport.dispatchEvent(new Event("resize"))`);
 		await when("the page at its top", "scrollY === 0");
-		// The keyboard lies over the page, which keeps its height: the push is what shows the box.
-		await push(669);
-		await see(
-			`Object.defineProperty(visualViewport, "height", { configurable: true, value: 317 }); visualViewport.dispatchEvent(new Event("resize"))`,
-		);
-		await pause(1000);
-		assert.equal(await see("scrollY"), 128);
-		await see(`delete visualViewport.height; document.adoptedStyleSheets = []; scrollTo(0, 0); ${box}.blur()`);
+		await see(`document.adoptedStyleSheets = []; ${field}.blur()`);
+		await pose(OPEN);
+		await when("the keyboard gone", `!document.documentElement.hasAttribute("data-duo-keyboard")`);
+		assert.equal(await see(box), rest);
 		await close();
 	});
 
