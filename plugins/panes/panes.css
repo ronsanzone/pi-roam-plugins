@@ -164,8 +164,8 @@
 }
 /* biome-ignore-end lint/correctness/noUnknownTypeSelector: root is the page's own name in a view transition */
 
-/* ---- On a phone: nothing around the pane. */
-:root[data-panes-full] {
+/* ---- On a phone: nothing around the pane. Only where a session shows: any other page keeps its title row. */
+:root[data-panes-full]:has([data-coding-strip]) {
 	& [data-title-bar],
 	& [data-coding-strip] {
 		display: none;

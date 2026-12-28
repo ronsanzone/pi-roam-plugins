@@ -26,6 +26,7 @@ import { CloseFullscreenIcon, SplitDownIcon, SplitRightIcon } from "./icons.tsx"
 import { KeyedButton } from "./keyed-button.tsx";
 import { messages } from "./messages.ts";
 import { type Edge, groupOf, newestHandler, ours, Split, split, splitFor, Zoom, zoom } from "./pane-commands.ts";
+import { PhoneZoom, useDuoPlace } from "./phone-zoom.tsx";
 
 export function Controls(props: PaneTabMenuProps) {
 	return useNarrowViewport() ? <Phone {...props} /> : <Desk {...props} />;
@@ -220,12 +221,21 @@ function List({ tabs, shown, onShow }: Omit<PaneTabMenuProps, "onClose">) {
 function Phone({ tabs, shown, onShow }: PaneTabMenuProps) {
 	const { t } = useMessages(messages);
 	const full = useFull();
+	const place = useDuoPlace();
 	const [open, setOpen] = useState(false);
 	return (
 		<span data-panes-controls="phone">
-			<IconButton aria-label={t("zoom")} data-panes-act="zoom" hierarchy="tertiary" onClick={() => full.set(true)}>
-				<OpenInFullIcon />
-			</IconButton>
+			<PhoneZoom place={place} />
+			{place === null ? (
+				<IconButton
+					aria-label={t("zoom")}
+					data-panes-act="zoom"
+					hierarchy="tertiary"
+					onClick={() => full.set(true)}
+				>
+					<OpenInFullIcon />
+				</IconButton>
+			) : null}
 			{tabs.length > 1 ? (
 				<IconButton aria-label={t("tabs")} hierarchy="tertiary" onClick={() => setOpen(true)}>
 					<MoreHorizIcon />

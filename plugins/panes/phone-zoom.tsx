@@ -1,19 +1,17 @@
-// What is left on a zoomed phone: write, and out. In Duo's strip, where that keeps a place, else over the chat's end.
+// The phone's buttons for zoom, drawn by a session's row of tabs (controls.tsx), so only while a session shows. In Duo's
+// strip, where that keeps a place: zoom, and while zoomed also write. Elsewhere zoom is in the row of tabs, and what is
+// left of it once zoomed stands over the chat's end.
 import { IconButton } from "@earendil-works/elanor-react";
-import { EditIcon, OpenInFullIcon, useMessages, useNarrowViewport } from "@earendil-works/pi-roam/v1/web";
+import { EditIcon, OpenInFullIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { carryZoom } from "./carry.ts";
 import { useFull } from "./full.ts";
 import { CloseFullscreenIcon } from "./icons.tsx";
 import { messages } from "./messages.ts";
 
-export function Pill() {
+export function PhoneZoom({ place }: { readonly place: Element | null }) {
 	const { t } = useMessages(messages);
 	const { on, set } = useFull();
-	const bar = useDuoPlace();
-	const narrow = useNarrowViewport();
-	useEffect(carryZoom, []);
 	const write = () => {
 		document.documentElement.setAttribute("data-panes-write", "");
 		document
@@ -44,15 +42,13 @@ export function Pill() {
 			<EditIcon />
 		</IconButton>
 	);
-	// The open Duo has Pi's panes, whose bands have the icon.
-	if (!narrow) return null;
-	if (bar !== null)
+	if (place !== null)
 		return createPortal(
 			<>
 				{out}
 				{on ? pen : null}
 			</>,
-			bar,
+			place,
 		);
 	if (!on) return null;
 	return createPortal(
@@ -65,7 +61,7 @@ export function Pill() {
 }
 
 /** The place Duo's strip keeps for this, while that is on the page. */
-function useDuoPlace(): Element | null {
+export function useDuoPlace(): Element | null {
 	const [place, setPlace] = useState<Element | null>(null);
 	useEffect(() => {
 		const look = () => setPlace(document.querySelector("[data-panes-place]"));
