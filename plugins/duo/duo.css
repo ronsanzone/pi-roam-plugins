@@ -25,7 +25,7 @@
 [data-duo-bar] {
 	position: fixed;
 	z-index: 1;
-	top: calc(186px - var(--duo-gap, 0px));
+	top: 186px;
 	right: 0;
 	display: flex;
 	flex-direction: column;
@@ -51,7 +51,7 @@
 }
 
 [data-duo-open] [data-duo-bar] {
-	top: calc(136px - var(--duo-gap, 0px));
+	top: 136px;
 }
 
 [data-duo-group] {
@@ -203,29 +203,6 @@
 	/* A hidden sidebar is gone: no narrow one is left. */
 	& [data-coding-sidebar][data-collapsed] {
 		display: none;
-	}
-}
-
-/* The gap iOS leaves (gap.ts): the page is as tall as the glass, and so is what lies over all of it. */
-[data-duo-gap] {
-	&,
-	& body,
-	& #root,
-	& [data-frame] {
-		block-size: 100lvh;
-	}
-
-	& [data-frame] {
-		--frame-block-size: 100lvh;
-	}
-
-	& :is([class*="drawer-module_viewport"], [class*="modal-module_viewport"], [class*="-module_backdrop"]) {
-		inset-block: calc(-1 * var(--duo-gap, 0px)) auto;
-		block-size: 100lvh;
-	}
-
-	& [data-coding-drawer-kept] {
-		block-size: 100lvh;
 	}
 }
 

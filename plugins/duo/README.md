@@ -19,7 +19,7 @@ To add Pi to the home screen, choose **Share → Add to Home Screen** in Safari.
 
 - Held upright, the open phone shows Pi's one-column phone layout.
 - A home screen app can't tell when the phone is half folded.
-- iOS 27.3 can leave a blank strip when you return to Pi. The plugin fills it; if it stays, close Pi in the app switcher or fold and unfold the phone.
+- iOS 27.3 can leave a blank strip when you return to Pi. To remove it, close Pi in the app switcher or fold and unfold the phone.
 - An update of Pi or iOS can break the buttons or the layout. Turn the plugin off until it is updated.
 - The Duo is recognized by its screen size, since iOS doesn't name the model.
 - With a plugin that replaces Pi's title bar and leaves out **☰**, there is no sidebar button.

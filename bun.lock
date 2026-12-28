@@ -30,7 +30,7 @@
     },
     "plugins/duo": {
       "name": "@ronsanzone/pi-roam-plugin-duo",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "devDependencies": {
         "@earendil-works/pi-roam": "1.12.0",
       },
