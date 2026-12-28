@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0]
+
+### Changed
+
+- Closed, nothing stands on top of a chat. Its name is in the sidebar.
+- With the Panes plugin, what is open beside the chat has its buttons beside the clock, up to five, and the row of tabs goes. The keyboard hides them while you type.
+
 ## [0.5.0]
 
 ### Added

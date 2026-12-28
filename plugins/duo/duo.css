@@ -64,10 +64,9 @@
 		transform: scaleX(-1);
 	}
 
-	/* On: the zoom's button leads out of it. */
-	& [data-panes-place] [aria-pressed="true"] {
-		background: var(--semantic-color-background-fill-primary);
-		color: var(--semantic-color-icon-on-primary-fill);
+	/* The shown one of the panes' buttons. */
+	& [data-panes-place] [aria-current="true"] {
+		background: var(--semantic-color-background-fill-secondary-active);
 	}
 }
 
@@ -273,8 +272,10 @@
 	}
 }
 
-/* Closed, one row at the top: the chat's name, or with a view open the tabs, which say where one is. What Pi or another
- * plugin has to say in the title bar then stands over the tabs' end: the page never moves for it. */
+/* Closed, nothing stands on top of a session: its name is in the sidebar, and what is open beside the chat has its
+ * buttons in the strip (the Panes plugin's). Without those the row of tabs stays. Both rows are only hidden: buttons of
+ * the strip press and read what is in them. What Pi or another plugin has to say in the title bar stands in the top
+ * corner by the strip, over what is there: the page never moves for it. */
 @media (width < 40rem) {
 	[data-duo-buttons] {
 		& [data-title-bar][data-standalone-phone-bar] {
@@ -282,7 +283,7 @@
 			min-block-size: 0;
 		}
 
-		&:has([data-coding-strip-views] > *) [data-title-bar][data-standalone-phone-bar] {
+		&:has([data-coding-session]) [data-title-bar][data-standalone-phone-bar] {
 			position: absolute;
 			z-index: 1;
 			inset-block-start: 0;
@@ -290,7 +291,7 @@
 			inline-size: max-content;
 			block-size: 39px;
 			border-block-end: 0;
-			background: var(--semantic-color-background-surface);
+			background: var(--semantic-color-background-canvas);
 
 			&:not(:has([data-connection], [data-plugins-link], [data-title-bar-item] > :not([data-coding-rail-open]))),
 			& [data-title-bar-slot="title"] {
@@ -301,6 +302,16 @@
 		& [data-coding-strip] {
 			min-block-size: 40px;
 			padding-left: var(--semantic-dimension-space-padding-x-small);
+		}
+
+		&:has([data-panes-place] > *) {
+			& [data-coding-strip] {
+				display: none;
+			}
+
+			& [data-coding-session]:has([data-coding-strip-body]:not([hidden], [data-coding-strip-body="transcript"])) {
+				padding-block-start: 12px;
+			}
 		}
 	}
 }
