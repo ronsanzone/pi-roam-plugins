@@ -9,6 +9,7 @@ import {
 	ChoiceRow,
 	CloseIcon,
 	DescriptionIcon,
+	EditIcon,
 	MenuIcon,
 	MoreHorizIcon,
 	Popover,
@@ -20,7 +21,8 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import type { PaneTabMenuProps } from "@earendil-works/pi-roam/v1/web/layout";
 import { type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
+import { write } from "./bars.ts";
 import { messages } from "./messages.ts";
 
 type Tab = PaneTabMenuProps["tabs"][number];
@@ -41,7 +43,8 @@ export function PhoneRow(props: PaneTabMenuProps) {
 					<TabSheet {...props} />
 				</span>
 			) : null}
-			{place !== null && several ? createPortal(<PaneButtons {...props} />, place) : null}
+			{place !== null && several ? createPortal(<PaneButtons {...props} side="left" />, place) : null}
+			{place === null ? createPortal(<Pill {...props} />, document.body) : null}
 		</>
 	);
 }
@@ -49,11 +52,35 @@ export function PhoneRow(props: PaneTabMenuProps) {
 /** Pi's own button stands in the title row, which is hidden. */
 const openSidebar = () => document.querySelector<HTMLElement>("[data-coding-rail-open]")?.click();
 
+/** While the bars are gone (bars.ts): the open panes and a pen, by the thumb. The Duo has its strip. */
+function Pill(props: PaneTabMenuProps) {
+	const { t } = useMessages(messages);
+	const { tabs, shown, onShow } = props;
+	const chat = tabs.find((tab) => !tab.closable)?.pane;
+	const pen = () => {
+		if (chat !== undefined && chat !== shown) flushSync(() => onShow(chat));
+		write();
+	};
+	return (
+		<nav aria-label={t("tabs")} data-panes-pill="">
+			{tabs.length > 1 ? (
+				<>
+					<PaneButtons {...props} side="top" />
+					<span data-panes-line="" />
+				</>
+			) : null}
+			<IconButton aria-label={t("write")} data-panes-write="" hierarchy="tertiary" onClick={pen}>
+				<EditIcon />
+			</IconButton>
+		</nav>
+	);
+}
+
 /** What fits in the strip. */
 const MOST = 5;
 
 /** One button for each open pane; of more than fit, the last leads to all. */
-function PaneButtons(props: PaneTabMenuProps) {
+function PaneButtons(props: PaneTabMenuProps & { readonly side: "left" | "top" }) {
 	const { tabs, shown, onShow, onClose } = props;
 	const letters = lettersOf(tabs);
 	const some = tabs.length > MOST ? tabs.slice(0, MOST - 1) : tabs;
@@ -68,6 +95,7 @@ function PaneButtons(props: PaneTabMenuProps) {
 					letter={letters.get(tab.pane)}
 					onClose={() => onClose([tab.pane])}
 					onShow={() => onShow(tab.pane)}
+					side={props.side}
 					tab={tab}
 				/>
 			))}
@@ -97,6 +125,7 @@ function PaneButton(props: {
 	readonly tab: Tab;
 	readonly current: boolean;
 	readonly letter: string | undefined;
+	readonly side: "left" | "top";
 	readonly onShow: () => void;
 	readonly onClose: () => void;
 }) {
@@ -152,7 +181,7 @@ function PaneButton(props: {
 			</IconButton>
 			<Popover.Root popup={popup}>
 				<Popover.Portal>
-					<Popover.Positioner align="center" anchor={button} side="left" sideOffset={10}>
+					<Popover.Positioner align="center" anchor={button} side={props.side} sideOffset={10}>
 						<Popover.Popup data-panes-popup="" initialFocus={false}>
 							<div data-panes-card="">
 								<span>{tab.title}</span>

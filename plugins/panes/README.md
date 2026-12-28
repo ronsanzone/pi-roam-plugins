@@ -14,6 +14,8 @@ On a phone a pane has the screen to itself, so there is no zoom:
 - **One row on top** has the way to the sidebar, the tabs, **+** and **⋯**. The chat's name is in the sidebar. The message box is one line until you press it, and the chat's text is a little smaller.
 - **iPhone Duo, closed,** with [Duo](../duo/README.md) on: no row. Each open pane has a button beside the clock, up to five. Press the shown one again, or hold any, for its name and **Close**.
 
+While you read, the bars leave: half a screen up from a chat's end, or down in a view. They come back at the chat's end or the view's top. An iPhone then has a small bar with the open panes and a pen to write. On the open Duo only the message box leaves.
+
 With "Reduce motion" on, nothing moves.
 
 ## Limits

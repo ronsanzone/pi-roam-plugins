@@ -319,3 +319,158 @@
 		flex: none;
 	}
 }
+
+/* ---- The bars leave while one reads (bars.ts). The message box lies over the chat, which keeps the box's room at its
+   end, so the chat's height is the same with and without it, and no word moves. */
+:root[data-panes-bars] {
+	--panes-move: 320ms cubic-bezier(0.2, 0, 0, 1);
+
+	& [data-attach-drop] > :has(> [data-transcript]) {
+		/* What Pi itself keeps free, for a line over the message box, and the box's own height. */
+		--panes-room: calc(var(--transcript-dock-overlap, 0px) + var(--panes-dock, 0px));
+
+		position: relative;
+
+		& > [data-transcript] {
+			--transcript-dock-overlap: var(--panes-room);
+		}
+
+		& > [data-transcript] ~ :has([data-main-foot]) {
+			background: var(--semantic-color-background-canvas);
+			inset-block-end: 0;
+			inset-inline: 0;
+			position: absolute;
+			transition: translate var(--panes-move);
+			z-index: 2;
+		}
+	}
+
+	/* Pi's button to the end stands above the message box, or above what is there instead. */
+	& [data-transcript-scroller] ~ :has([data-transcript-to-end]) {
+		transition: translate var(--panes-move);
+	}
+
+	&[data-panes-reading] {
+		& [data-transcript] ~ :has([data-main-foot]) {
+			transition:
+				translate var(--panes-move),
+				visibility 0s 320ms;
+			translate: 0 100%;
+			visibility: hidden;
+		}
+
+		& [data-transcript-scroller] ~ :has([data-transcript-to-end]) {
+			translate: 0 calc(var(--panes-room, 0px) - var(--panes-foot, 18px));
+		}
+	}
+}
+
+@media (width < 48rem) {
+	:root[data-panes-bars]:not([data-duo]) {
+		--panes-foot: 74px;
+
+		/* The row of tabs lies over the chat as well; a view stands below it. */
+		& [data-coding-strip] {
+			transition: translate var(--panes-move);
+			z-index: 3;
+		}
+
+		& [data-coding-strip]:has(~ [data-coding-strip-body="transcript"]:not([hidden])),
+		&[data-panes-reading] [data-coding-strip] {
+			inset-block-start: 0;
+			inset-inline: 0;
+			position: absolute;
+		}
+
+		& [data-coding-strip-form] {
+			position: relative;
+		}
+
+		& [data-coding-strip] ~ [data-coding-strip-body="transcript"] {
+			& [data-transcript-scroller] {
+				scroll-padding-block-start: 44px;
+
+				& > [data-selectable] {
+					padding-block-start: calc(var(--semantic-dimension-space-padding-xxx-large) + 44px);
+				}
+
+				/* The fade at the chat's top edge. */
+				& + div {
+					transition: translate var(--panes-move);
+					translate: 0 44px;
+				}
+			}
+		}
+
+		&[data-panes-reading] {
+			& [data-coding-strip] {
+				transition:
+					translate var(--panes-move),
+					visibility 0s 320ms;
+				translate: 0 -100%;
+				visibility: hidden;
+			}
+
+			& [data-transcript-scroller] + div {
+				translate: none;
+			}
+		}
+	}
+}
+
+[data-panes-pill] {
+	background: var(--semantic-color-background-surface);
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	border-radius: 999px;
+	display: flex;
+	inset-block-end: 18px;
+	inset-inline-start: 50%;
+	opacity: 0;
+	padding: 2px;
+	position: fixed;
+	transition:
+		translate 320ms cubic-bezier(0.2, 0, 0, 1),
+		opacity 200ms,
+		visibility 0s 320ms;
+	translate: -50% 90px;
+	visibility: hidden;
+	z-index: 4;
+
+	& [data-icon-button] {
+		block-size: 44px;
+		border-radius: 22px;
+		inline-size: 44px;
+	}
+
+	& [data-icon-button] > svg {
+		block-size: 20px;
+		inline-size: 20px;
+	}
+
+	& [aria-current="true"] {
+		background: var(--semantic-color-background-fill-secondary-active);
+	}
+}
+
+[data-panes-reading] [data-panes-pill] {
+	opacity: 1;
+	transition:
+		translate 320ms cubic-bezier(0.2, 0, 0, 1),
+		opacity 200ms;
+	translate: -50% 0;
+	visibility: visible;
+}
+
+[data-panes-line] {
+	background: var(--semantic-color-border-secondary);
+	inline-size: 1px;
+	margin: 10px 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root[data-panes-bars] :is([data-transcript] ~ *, [data-transcript-scroller] ~ *, [data-coding-strip]),
+	[data-panes-pill] {
+		/* biome-ignore lint/complexity/noImportantStyles: whatever moves above, it is still here. */
+		transition: none !important;
+	}
+}
