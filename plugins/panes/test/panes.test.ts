@@ -1,0 +1,180 @@
+// The icons and Pi's keys for its panes, on a real server and in a real browser. It rests on Pi's own attributes and
+// commands, so a Pi update that renames one fails here. Runs only with `CHROMIUM_BIN`.
+import assert from "node:assert/strict";
+import { cp, mkdir, mkdtemp, readdir, realpath, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import { BACKGROUND_CONTEXT as context, type SessionId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { Project } from "@earendil-works/pi-roam/v1/coding";
+import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import {
+	ids,
+	type OpenedPage,
+	openPage,
+	owner,
+	TEST_MODEL_PROVIDER,
+	testModelProvider,
+} from "@earendil-works/pi-roam/v1/testing";
+
+const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const BROWSER = { timeout: 90_000, skip: process.env.CHROMIUM_BIN === undefined ? "no CHROMIUM_BIN" : false };
+
+let folder: string;
+let page: OpenedPage;
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const see = <T>(expression: string) => page.browser.evaluate<T>(expression);
+async function when(what: string, expression: string): Promise<void> {
+	for (let n = 0; n < 100; n++) {
+		if (await see<boolean>(`Boolean(${expression})`)) return;
+		await pause(50);
+	}
+	throw new Error(`never: ${what}`);
+}
+async function key(code: string, name: string, number: number, modifiers = 0): Promise<void> {
+	for (const type of ["keyDown", "keyUp"])
+		await page.browser.call("Input.dispatchKeyEvent", {
+			type,
+			key: name,
+			code,
+			windowsVirtualKeyCode: number,
+			modifiers,
+		});
+	await pause(60);
+}
+/** Pi's first step, `mod+;`, then the second. */
+async function pis(...second: [code: string, name: string, number: number]): Promise<void> {
+	await key("Semicolon", ";", 186, process.platform === "darwin" ? 4 : 2);
+	await key(...second);
+}
+const ZOOM = ["KeyZ", "z", 90] as const;
+const GROUPS = `[...document.querySelectorAll("[data-pane-group]")]`;
+const ZOOMED = `document.querySelector("[data-pane-group][data-zoomed]")`;
+const SIDEBAR = `document.querySelector("[data-coding-sidebar]").checkVisibility()`;
+const ICONS = `document.querySelector("[data-pane-group][data-focused]").querySelectorAll("[data-panes-act]")`;
+const act = (name: string) =>
+	see(`document.querySelector('[data-pane-group][data-focused] [data-panes-act="${name}"]').click()`);
+const choose = async (title: string) => {
+	const item = `[...document.querySelectorAll("[role=menuitem]")].find((e) => e.innerText.trim() === "${title}")`;
+	await when(`the choice ${title}`, item);
+	await see(`${item}.click()`);
+};
+
+describe("the panes of a session", BROWSER, () => {
+	before(async () => {
+		folder = await realpath(await mkdtemp(join(tmpdir(), "panes-")));
+		const copy = join(folder, "plugin");
+		await mkdir(copy);
+		for (const name of await readdir(ROOT))
+			if (/\.(tsx?|json|css|svg|md)$/.test(name)) await cp(join(ROOT, name), join(copy, name));
+		page = await openPage(
+			{
+				plugins: [copy, TEST_MODEL_PROVIDER],
+				as: owner,
+				viewport: { width: 1440, height: 900, phone: false },
+				colorScheme: "light",
+			},
+			context,
+		);
+		const by = { kind: "person", person: page.as.person } as const;
+		const made = await page.server.host.root(async (ctx) => {
+			const things = await ctx.get(Things, {});
+			const input = { folder: ids.folder(folder) };
+			const pi = await things.pi({}, ctx);
+			return {
+				pi,
+				home: (await makeWorkspace(things, Project, { workspace: pi, name: "Harbor", input, by }, ctx)).workspace,
+			};
+		}, context);
+		const provider = await testModelProvider(page.server, { workspace: made.home, by: page.as, script: [] }, context);
+		const session = (await page.server.host.root(
+			async (ctx) =>
+				(
+					await makeWorkspace(
+						await ctx.get(Things, {}),
+						SessionWorkspace,
+						{
+							workspace: made.home as WorkspaceId,
+							name: "Notes",
+							input: { model: { provider, model: ids.model("faux-1"), thinking: "off" } },
+							by,
+						},
+						ctx,
+					)
+				).workspace,
+			context,
+		)) as unknown as SessionId;
+		await page.browser.open(`${page.origin}/w/${made.pi}/${made.home}/${session}`);
+		await when("the icons", `document.querySelector("[data-pane-group][data-focused] [data-panes-act]")`);
+	});
+	after(async () => {
+		await page?.close(context);
+		await rm(folder, { recursive: true, force: true });
+	});
+
+	it("asks what to open when a pane with one tab is split, by icon and by key", async () => {
+		await act("split-right");
+		await choose("Files");
+		await when("a pane at the right", `${GROUPS}.length === 2`);
+		assert.ok(
+			await see(`(([a, b]) => b.left > a.left && b.top === a.top)(${GROUPS}.map((e) => e.getBoundingClientRect()))`),
+		);
+		await pause(400);
+		await pis("Minus", "-", 189);
+		await choose("Terminals");
+		await when("a pane below", `${GROUPS}.length === 3`);
+		const [chat, files, terminals] = (await see<string>(
+			`JSON.stringify(["Chat", "Files", "Terminals"].map((name) => { const r = ${GROUPS}.find((g) => g.querySelector("[data-pane-tab]").innerText.trim() === name).getBoundingClientRect(); return [r.left, r.top]; }))`,
+		).then(JSON.parse)) as [number, number][];
+		assert.equal(terminals![0], files![0]);
+		assert.ok(terminals![1] > files![1]);
+		assert.ok(chat![0] < files![0]);
+	});
+
+	it("zooms by icon and by key alike, over the sidebar, and back", async () => {
+		await see(
+			"(() => { const start = document.startViewTransition.bind(document); window.moves = 0; document.startViewTransition = (change) => { window.moves++; return start(change); }; })()",
+		);
+		await act("zoom");
+		await when("the zoom", ZOOMED);
+		assert.equal(await see(SIDEBAR), false);
+		await pause(450);
+		await pis(...ZOOM);
+		await when("the way back", `!${ZOOMED}`);
+		assert.equal(await see(SIDEBAR), true);
+		await pause(450);
+		await pis(...ZOOM);
+		await when("the zoom by key", ZOOMED);
+		await pause(450);
+		assert.equal(await see("window.moves"), 3);
+		await act("zoom");
+		await when("the way back by icon", `!${ZOOMED}`);
+		await pause(450);
+		assert.equal(await see(`document.querySelectorAll("[data-panes-moving]").length`), 0);
+	});
+
+	it("stands still for a person who wants less motion", async () => {
+		await page.browser.call("Emulation.setEmulatedMedia", {
+			features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+		});
+		await see("window.moves = 0");
+		await pis(...ZOOM);
+		await when("the zoom", ZOOMED);
+		await pis(...ZOOM);
+		await when("the way back", `!${ZOOMED}`);
+		assert.equal(await see("window.moves"), 0);
+	});
+
+	it("shows the icons on the pane in use, in one line with a view's own", async () => {
+		const shown = `${GROUPS}.map((g) => getComputedStyle(g.querySelector("[data-panes-act]")).opacity)`;
+		assert.deepEqual((await see<string[]>(shown)).sort(), ["0", "0", "1"]);
+		assert.equal(await see(`${ICONS}.length`), 3);
+		const middle = await see<number>(
+			`(() => { const g = document.querySelector("[data-pane-group][data-focused]"), r = [...${ICONS}].at(-1).getBoundingClientRect(); return g.getBoundingClientRect().right - r.left - r.width / 2; })()`,
+		);
+		assert.equal(middle, 32);
+	});
+});

@@ -1,6 +1,6 @@
 {
 	"name": "@ronsanzone/pi-roam-plugin-duo",
-	"version": "0.4.1",
+	"version": "0.5.0",
 	"description": "Fits Pi to an iPhone Duo: the chat's buttons beside the clock, two columns that meet at the fold, and your place kept as you open and close it.",
 	"keywords": [
 		"pi-roam-plugin"
