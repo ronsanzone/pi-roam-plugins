@@ -95,6 +95,8 @@ export const ICON_ITEMS: readonly IconItem[] = [
 		"A tldraw canvas beside a session, which its agents read and draw on."),
 	plugin("duo", "Duo", "dock_to_right",
 		"Fits Pi to the iPhone Duo, closed and open."),
+	plugin("panes", "Panes", "dock_to_right",
+		"Icons and keys to split and zoom Pi's panes, on a computer, a phone and an iPhone Duo."),
 	plugin("homescreen", "Home screen sign-in", "key",
 		"A box to paste a sign-in link into, for Pi on a phone's home screen."),
 ];
@@ -305,6 +307,13 @@ export const ICON_SPECS: Record<string, IconGeometrySpec> = {
 		groups: [
 			{ originX: 17, originY: 22, cellSize: 5, cells: [[0, 0, "blue"], [1, 0, "blue"], [1, 1, "cyan"]] },
 			{ originX: 35.5, originY: 34, cellSize: 5, cells: [[0, 0, "coral"], [0, 1, "yellow"]] },
+		],
+	},
+	panes: {
+		wire: [`<rect x="12" y="15" width="40" height="34" rx="5"/>`, `<path d="M28 15V49M28 35H52"/>`],
+		groups: [
+			{ originX: 34.5, originY: 19.5, cellSize: 5, cells: [[0, 0, "blue"], [0, 1, "cyan"], [1, 0, "cyan"], [1, 1, "coral"]] },
+			{ originX: 17.5, originY: 20.5, cellSize: 5, cells: [[0, 0, "yellow"]] },
 		],
 	},
 	homescreen: {

@@ -52,6 +52,11 @@
 	color: var(--semantic-color-text-on-primary-fill);
 }
 
+/* Its arrows reach further out than the other icons' ink. */
+[data-panes-icon][data-lit] svg {
+	scale: 0.875;
+}
+
 /* Something new came up in a pane behind. */
 [data-pane-layout]:has([data-pane-group]:not([data-zoomed]) [data-pane-unseen]) [data-lit]::before {
 	background: var(--semantic-color-icon-information);
