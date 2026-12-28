@@ -78,7 +78,7 @@ export const GROUPS: readonly PluginGroup[] = [
 				slug: "themes",
 				line: "Color themes Yuki-akari, Yama-budo and Waffle Cat, layout styles and a theme editor.",
 				shots: ["wide", "phone"],
-				alt: "Theme settings: the pairs Yuki-akari and Yama-budo, the color scheme and the look",
+				alt: "Theme settings: the pairs Yuki-akari and Yama-budo, seven papers and the color scheme",
 			},
 			{
 				slug: "tldraw",
