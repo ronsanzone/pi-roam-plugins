@@ -183,8 +183,8 @@ describe("the page on an iPhone Duo", BROWSER, () => {
 			`document.querySelector("[data-bot-place]").append(Object.assign(document.createElement("div"), { style: "height:44px" }))`,
 		);
 		const groups = `[...document.querySelectorAll("[data-duo-bar] > *")].map((e) => { const r = e.getBoundingClientRect(); return [r.top, r.height, r.width, innerWidth - (r.left + r.right) / 2, getComputedStyle(e).visibility].join(" "); })`;
-		const stack = (top: number, seen: number) =>
-			[0, 52, 148].map((down, n) => `${top + down} ${n === 1 ? 88 : 44} 44 48 ${n < seen ? "visible" : "hidden"}`);
+		const stack = (top: number, seen: number, bot = top + 148) =>
+			[top, top + 52, bot].map((at, n) => `${at} ${n === 1 ? 88 : 44} 44 48 ${n < seen ? "visible" : "hidden"}`);
 		assert.deepEqual(await see(groups), stack(176, 3, 592));
 		await open();
 		assert.deepEqual(await see(groups), stack(124, 3, 583));
