@@ -72,6 +72,16 @@ export const GROUPS: readonly PluginGroup[] = [
 		],
 	},
 	{
+		title: "Panes",
+		plugins: [
+			{
+				slug: "panes",
+				line: "Adds icons to split and zoom a pane at the end of its tabs, and a zoom that covers the sidebar too.",
+				shots: [],
+			},
+		],
+	},
+	{
 		title: "Themes and boards",
 		plugins: [
 			{

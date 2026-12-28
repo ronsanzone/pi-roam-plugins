@@ -63,6 +63,12 @@
 	& [data-duo-mirrored] {
 		transform: scaleX(-1);
 	}
+
+	/* On: the zoom's button leads out of it. */
+	& [data-panes-place] [aria-pressed="true"] {
+		background: var(--semantic-color-background-fill-primary);
+		color: var(--semantic-color-icon-on-primary-fill);
+	}
 }
 
 [data-duo-open] [data-duo-bar] {
@@ -82,7 +88,7 @@
 	}
 
 	&[data-duo-covered] {
-		visibility: hidden;
+		display: none;
 	}
 }
 
@@ -223,8 +229,29 @@
 	padding-right: env(safe-area-inset-right);
 }
 
-/* With the keyboard up the height is the chat's: the message box is one line that grows with its words, and stands right
- * on the keyboard, with nothing below it. */
+/* The message box is one line that grows with its words: +, the words, Send. */
+[data-duo] [data-composer] [data-composer-field] {
+	display: flex;
+	flex-direction: row;
+	align-items: end;
+	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
+
+	& > [role="presentation"] {
+		flex: 1;
+		min-inline-size: 0;
+	}
+
+	& > :has([data-composer-attach]) {
+		display: contents;
+	}
+
+	& [data-composer-attach] {
+		order: -1;
+		margin: 0;
+	}
+}
+
+/* With the keyboard up it stands right on the keyboard, with nothing below it: the height is the chat's. */
 [data-duo-keyboard] {
 	& [data-main-foot] {
 		padding-block-end: 0;
@@ -232,27 +259,6 @@
 
 	& [data-composer-footer] {
 		display: none;
-	}
-
-	& [data-composer] [data-composer-field] {
-		display: flex;
-		flex-direction: row;
-		align-items: end;
-		padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
-
-		& > [role="presentation"] {
-			flex: 1;
-			min-inline-size: 0;
-		}
-
-		& > :has([data-composer-attach]) {
-			display: contents;
-		}
-
-		& [data-composer-attach] {
-			order: -1;
-			margin: 0;
-		}
 	}
 }
 
@@ -264,29 +270,37 @@
 		& [data-coding-session] :has(> [data-main-foot]) {
 			padding-right: var(--semantic-dimension-space-padding-x-small);
 		}
+	}
+}
 
-		/* The message box at rest is one line: +, the words, Send. Pressed or with something in it, it is Pi's own. */
-		& [data-composer][data-empty]:not(:focus-within) {
-			& [data-composer-field] {
-				display: flex;
-				flex-direction: row;
-				align-items: center;
-				padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
-			}
+/* Closed, one row at the top: the chat's name, or with a view open the tabs, which say where one is. What Pi or another
+ * plugin has to say in the title bar then stands over the tabs' end: the page never moves for it. */
+@media (width < 40rem) {
+	[data-duo-buttons] {
+		& [data-title-bar][data-standalone-phone-bar] {
+			block-size: 40px;
+			min-block-size: 0;
+		}
 
-			& [data-composer-field] > [role="presentation"] {
-				flex: 1;
-				min-inline-size: 0;
-			}
+		&:has([data-coding-strip-views] > *) [data-title-bar][data-standalone-phone-bar] {
+			position: absolute;
+			z-index: 1;
+			inset-block-start: 0;
+			inset-inline: auto env(safe-area-inset-right, 0px);
+			inline-size: max-content;
+			block-size: 39px;
+			border-block-end: 0;
+			background: var(--semantic-color-background-surface);
 
-			& [data-composer-field] > :has([data-composer-attach]) {
-				display: contents;
+			&:not(:has([data-connection], [data-plugins-link], [data-title-bar-item] > :not([data-coding-rail-open]))),
+			& [data-title-bar-slot="title"] {
+				display: none;
 			}
+		}
 
-			& [data-composer-attach] {
-				order: -1;
-				margin: 0;
-			}
+		& [data-coding-strip] {
+			min-block-size: 40px;
+			padding-left: var(--semantic-dimension-space-padding-x-small);
 		}
 	}
 }

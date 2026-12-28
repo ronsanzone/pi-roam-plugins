@@ -98,6 +98,13 @@
       "summary": "Fits Pi to the iPhone Duo, closed and open."
     },
     {
+      "slug": "panes",
+      "title": "Panes",
+      "pluginName": "ronsanzone.panes",
+      "roamManifestIcon": "dock_to_right",
+      "summary": "Icons and keys to split and zoom Pi's panes, on a computer, a phone and an iPhone Duo."
+    },
+    {
       "slug": "homescreen",
       "title": "Home screen sign-in",
       "pluginName": "ronsanzone.homescreen",

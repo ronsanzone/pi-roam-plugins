@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.5.0]
+
+### Added
+
+- A place below the buttons for the zoom of the coming Panes plugin. While something is zoomed, the way out always stays.
+
+### Changed
+
+- Closed, one row at the top instead of two: with a view open, the tabs stand there and the chat's name goes.
+- The message box is one line on the open phone too, and no longer jumps when you press it.
+
 ## [0.4.1]
 
 ### Changed

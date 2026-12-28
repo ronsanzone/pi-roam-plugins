@@ -47,7 +47,7 @@
       "pluginName": "ronsanzone.duo",
       "packageName": "@ronsanzone/pi-roam-plugin-duo",
       "title": "Duo",
-      "version": "0.4.1",
+      "version": "0.5.0",
       "description": "Fits Pi to an iPhone Duo: the chat's buttons beside the clock, two columns that meet at the fold, and your place kept as you open and close it.",
       "icon": "dock_to_right",
       "iconSvg": "plugins/duo/icon.svg",
@@ -109,6 +109,42 @@
         "enable": "pi-roam plugin on ronsanzone.homescreen"
       },
       "updatedAt": "2026-12-27",
+      "owner": {
+        "login": "ronsanzone",
+        "url": "https://github.com/ronsanzone"
+      },
+      "contributors": []
+    },
+    {
+      "slug": "panes",
+      "pluginName": "ronsanzone.panes",
+      "packageName": "@ronsanzone/pi-roam-plugin-panes",
+      "title": "Panes",
+      "version": "0.1.0",
+      "description": "Icons at the end of each pane's tabs to split and zoom it, and a zoom that covers the sidebar too.",
+      "icon": "dock_to_right",
+      "iconSvg": "plugins/panes/icon.svg",
+      "default": "off",
+      "path": "plugins/panes",
+      "facets": [
+        "web"
+      ],
+      "requires": [
+        "pi.coding",
+        "pi.layout"
+      ],
+      "tags": [
+        "layout",
+        "mobile",
+        "panes"
+      ],
+      "compatibleVersions": "^1.12.0",
+      "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/panes/",
+      "install": {
+        "source": "git:github.com/ronsanzone/pi-roam-plugins",
+        "enable": "pi-roam plugin on ronsanzone.panes"
+      },
+      "updatedAt": "2026-12-28",
       "owner": {
         "login": "ronsanzone",
         "url": "https://github.com/ronsanzone"
