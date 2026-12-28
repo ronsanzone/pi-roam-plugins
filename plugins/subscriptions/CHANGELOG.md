@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.2]
+
+### Changed
+
+- Plainer words in the settings.
+
 ## [0.1.1]
 
 ### Changed

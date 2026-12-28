@@ -18,7 +18,7 @@ A press on the bot opens the chat with the bot's name, or its first chat. The nu
 
 While a chat works, a bubble shows its latest sentence, or the file it is reading or editing. With several chats at work, it shows the one that moved last. No model is used for this.
 
-On a phone, or with the sidebar collapsed, the bot is in the title bar.
+On a phone, or with the sidebar collapsed, the bot is in the title bar. With an answer or a failure it comes down to the message box, says what it is for eight seconds, and stands there until you have read it. A press opens that chat.
 
 ## Limits
 

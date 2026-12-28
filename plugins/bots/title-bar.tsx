@@ -1,6 +1,6 @@
 // The title bar while the sidebar is out of view (a phone, a collapsed sidebar): a bot's own chat is titled with its
-// face, and every other chat has the bot's face at the bar's end, one press away, which drops its bubble for a moment
-// when an answer or a failure comes in.
+// face, and every other chat has the bot's face at the bar's end, one press away. With an answer or a failure it comes
+// down from there, says for a moment what it is, and stands on the message box until that is read.
 import type { ChildRow, SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { useLinks, useLocate, useMessages, useWorkspace } from "@earendil-works/pi-roam/v1/web";
@@ -17,7 +17,7 @@ import { type Bot, isBot, useBot, useSeen } from "./use-bot.ts";
 
 const CHILDREN = ["children"] as const;
 const FACE_ITEM = botsPlugin.id("face");
-/** How long the bubble hangs from the face before only its mark stays. */
+/** How long the bot speaks before it only stands there. */
 const PEEK = 8_000;
 
 /** The children of `workspace`, none while they aren't in. */
@@ -94,20 +94,23 @@ function BarFace({ bot, name, project }: { readonly bot: Bot; readonly name: str
 	const { t } = useMessages(messages);
 	const links = useLinks();
 	const { main, standing, unread } = bot;
+	// Its figure says these: a lifted hat, or a red face. The mark is for an answer in one chat while it works in another.
 	const news = standing.mood === "answer" || standing.mood === "failed";
 	const at = news ? `${standing.mood}:${standing.chat?.workspace}:${standing.chat?.touchedAt}` : undefined;
 	const peeks = usePeek(at);
 	return (
-		<span className={styles.bar} data-bot-bar="">
+		<span className={styles.bar} data-bot-bar="" data-bot-news={peeks ? "speaking" : news ? "standing" : undefined}>
 			<a
-				aria-label={t("goTo", name)}
+				aria-label={
+					news ? `${t("goTo", name)}. ${t(standing.mood === "failed" ? "failed" : "answer")}` : t("goTo", name)
+				}
 				className={styles.barFace}
-				href={links.href({ kind: "workspace", workspace: main?.workspace ?? project })}
+				href={links.href({ kind: "workspace", workspace: (news ? standing.chat : main)?.workspace ?? project })}
 			>
 				<Face bust mood={standing.mood} turn={0} />
-				{standing.mood === "failed" || unread ? (
+				{unread && !news ? (
 					<span className={styles.barMark}>
-						<SessionMark status={standing.mood === "failed" ? "failed" : "unread"} />
+						<SessionMark status="unread" />
 					</span>
 				) : null}
 			</a>

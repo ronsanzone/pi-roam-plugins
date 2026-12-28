@@ -20,7 +20,7 @@
     },
     "plugins/bots": {
       "name": "@ronsanzone/pi-roam-plugin-bots",
-      "version": "0.3.1",
+      "version": "0.4.0",
       "devDependencies": {
         "@earendil-works/pi-roam": "1.12.0",
       },
@@ -30,7 +30,7 @@
     },
     "plugins/duo": {
       "name": "@ronsanzone/pi-roam-plugin-duo",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "devDependencies": {
         "@earendil-works/pi-roam": "1.12.0",
       },
@@ -60,7 +60,7 @@
     },
     "plugins/reach": {
       "name": "@ronsanzone/pi-roam-plugin-reach",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "devDependencies": {
         "@earendil-works/pi-roam": "1.12.0",
       },
@@ -70,7 +70,7 @@
     },
     "plugins/subscriptions": {
       "name": "@ronsanzone/pi-roam-plugin-subscriptions",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "devDependencies": {
         "@earendil-works/pi-roam": "1.12.0",
       },
@@ -80,7 +80,7 @@
     },
     "plugins/themes": {
       "name": "@ronsanzone/pi-roam-plugin-themes",
-      "version": "0.7.1",
+      "version": "0.8.1",
       "devDependencies": {
         "@earendil-works/pi-roam": "1.12.0",
       },
@@ -100,7 +100,7 @@
     },
     "plugins/usage": {
       "name": "@ronsanzone/pi-roam-plugin-usage",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "devDependencies": {
         "@earendil-works/pi-roam": "1.12.0",
       },
@@ -110,7 +110,7 @@
     },
     "plugins/wake": {
       "name": "@ronsanzone/pi-roam-plugin-wake",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "devDependencies": {
         "@earendil-works/pi-roam": "1.12.0",
       },

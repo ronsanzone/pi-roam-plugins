@@ -4,7 +4,19 @@
 // from the same provider remain effortlessly distinguishable without leaving the active theme palette.
 
 import { useMessages } from "@earendil-works/pi-roam/v1/web";
-import { createContext, memo, type PointerEvent, type ReactNode, useContext, useId, useMemo } from "react";
+import {
+	createContext,
+	memo,
+	type PointerEvent,
+	type ReactNode,
+	type RefObject,
+	useContext,
+	useId,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import type {
 	CacheRebillEvent,
 	UsageDayBucket,
@@ -236,11 +248,33 @@ function dayShortLabel(day: UsageDayBucket, dayOnly = false): string {
 	return `${dayOnly ? day.day.slice(8) : day.day.slice(5)}${day.partial ? "*" : ""}`;
 }
 
-function shouldShowDayLabel(idx: number, totalDays: number): boolean {
-	if (totalDays <= 10) return true;
-	if (idx === totalDays - 1) return true;
-	const step = Math.ceil(totalDays / 6);
-	return idx % step === 0 && totalDays - 1 - idx >= 2;
+/** Room for a day's label (px): "12-27*", or the day alone. */
+const DATE_ROOM = 46;
+const DAY_ROOM = 24;
+
+/** Whether the day at `idx` gets its label: today always, and back from it as many as fit at `stride` px a day. */
+function shouldShowDayLabel(idx: number, totalDays: number, stride: number, dayOnly = false): boolean {
+	const fits = Math.ceil((dayOnly ? DAY_ROOM : DATE_ROOM) / stride);
+	return (totalDays - 1 - idx) % Math.max(fits, totalDays > 10 ? 5 : 1) === 0;
+}
+
+/** The width an SVG has on the page, so it is drawn at that width and its text has the size it says. */
+function useDrawnWidth(first: number): readonly [RefObject<SVGSVGElement | null>, number] {
+	const svg = useRef<SVGSVGElement>(null);
+	const [width, setWidth] = useState(first);
+	useLayoutEffect(() => {
+		const { current } = svg;
+		if (current === null || typeof ResizeObserver === "undefined") return;
+		const measure = () => {
+			const now = Math.round(current.getBoundingClientRect().width);
+			if (now > 0) setWidth(now);
+		};
+		measure();
+		const watch = new ResizeObserver(measure);
+		watch.observe(current);
+		return () => watch.disconnect();
+	}, []);
+	return [svg, width];
 }
 
 function InstanceMiniTokenPanel({
@@ -258,7 +292,7 @@ function InstanceMiniTokenPanel({
 	readonly onRouteOver: (event: PointerEvent<SVGSVGElement>) => void;
 	readonly onRouteLeave: () => void;
 }) {
-	const w = 224;
+	const [svg, w] = useDrawnWidth(224);
 	const h = 104;
 	const left = 36;
 	const right = 6;
@@ -268,6 +302,7 @@ function InstanceMiniTokenPanel({
 	const bottom = top + plotH;
 	const stride = plotW / days.length;
 	const barW = Math.max(2, Math.round(stride * 0.62));
+	const dayOnly = days.length <= 10;
 
 	return (
 		<div className={styles.miniPanel} data-usage-instance-panel={instance.id}>
@@ -285,6 +320,7 @@ function InstanceMiniTokenPanel({
 				onPointerOver={onRouteOver}
 				onPointerLeave={onRouteLeave}
 				role="img"
+				ref={svg}
 				viewBox={`0 0 ${w} ${h}`}
 			>
 				{[0, miniMax / 2, miniMax].map((tick) => {
@@ -299,7 +335,7 @@ function InstanceMiniTokenPanel({
 								y2={y}
 							/>
 							{tick === 0 || tick === miniMax ? (
-								<text className={styles.miniAxisLabel} textAnchor="end" x={left - 4} y={y + 3}>
+								<text className={styles.miniAxisLabel} textAnchor="end" x={left - 4} y={y + 4}>
 									{fmtCompact(tick, true)}
 								</text>
 							) : null}
@@ -346,9 +382,9 @@ function InstanceMiniTokenPanel({
 									?
 								</text>
 							) : null}
-							{shouldShowDayLabel(dIdx, days.length) ? (
+							{shouldShowDayLabel(dIdx, days.length, stride, dayOnly) ? (
 								<text className={styles.miniAxisLabel} textAnchor="middle" x={cx} y={bottom + 14}>
-									{dayShortLabel(day, days.length <= 10)}
+									{dayShortLabel(day, dayOnly)}
 								</text>
 							) : null}
 						</g>
@@ -379,7 +415,7 @@ export const UsageTokenChart = memo(function UsageTokenChart({ report }: { reado
 		return niceScale(maxInstDay, 3);
 	}, [report.instances]);
 
-	const width = 480;
+	const [svg, width] = useDrawnWidth(480);
 	const height = 200;
 	const left = 50;
 	const right = 10;
@@ -389,6 +425,7 @@ export const UsageTokenChart = memo(function UsageTokenChart({ report }: { reado
 	const bottom = top + plotH;
 	const stride = plotW / report.days.length;
 	const barW = Math.max(3, Math.round(stride * (report.days.length > 10 ? 0.72 : 0.58)));
+	const dayOnly = report.days.length <= 10 && stride < DATE_ROOM;
 
 	const showInstancePanels = report.scope === "all" && report.instances.length > 0;
 	const showBarTopTotals = report.days.length <= 10;
@@ -428,6 +465,7 @@ export const UsageTokenChart = memo(function UsageTokenChart({ report }: { reado
 				onPointerOver={highlightBar}
 				onPointerLeave={clearPointer}
 				role="img"
+				ref={svg}
 				viewBox={`0 0 ${width} ${height}`}
 			>
 				<title id={titleId}>{`${t("tokenChartTitle")} (${report.startDate} to ${report.endDate} UTC)`}</title>
@@ -446,7 +484,7 @@ export const UsageTokenChart = memo(function UsageTokenChart({ report }: { reado
 								y1={y}
 								y2={y}
 							/>
-							<text className={styles.axisLabel} textAnchor="end" x={left - 6} y={y + 3.5}>
+							<text className={styles.axisLabel} textAnchor="end" x={left - 6} y={y + 4}>
 								{fmtCompact(tick, true)}
 							</text>
 						</g>
@@ -509,11 +547,11 @@ export const UsageTokenChart = memo(function UsageTokenChart({ report }: { reado
 								</text>
 							) : null}
 
-							{shouldShowDayLabel(dayIdx, report.days.length) ? (
+							{shouldShowDayLabel(dayIdx, report.days.length, stride, dayOnly) ? (
 								<>
 									<line className={styles.tickLine} x1={centerX} x2={centerX} y1={bottom} y2={bottom + 4} />
 									<text className={styles.axisLabel} textAnchor="middle" x={centerX} y={bottom + 17}>
-										{dayShortLabel(day)}
+										{dayShortLabel(day, dayOnly)}
 									</text>
 								</>
 							) : null}
@@ -657,7 +695,7 @@ export const UsageCachingChart = memo(function UsageCachingChart({ report }: { r
 	const maxPrompt = useMemo(() => Math.max(0, ...report.days.map((d) => d.promptTokens)), [report.days]);
 	const yScale = useMemo(() => niceScale(maxPrompt, 3), [maxPrompt]);
 
-	const width = 480;
+	const [svg, width] = useDrawnWidth(480);
 	const height = 262;
 	const left = 50;
 	const right = 10;
@@ -670,6 +708,7 @@ export const UsageCachingChart = memo(function UsageCachingChart({ report }: { r
 	const rateBottom = rateTop + ratePlotH;
 	const stride = plotW / report.days.length;
 	const barW = Math.max(3, Math.round(stride * (report.days.length > 10 ? 0.72 : 0.58)));
+	const dayOnly = report.days.length <= 10 && stride < DATE_ROOM;
 
 	let ratePath = "";
 	let prevConnected = -2;
@@ -719,6 +758,7 @@ export const UsageCachingChart = memo(function UsageCachingChart({ report }: { r
 				aria-labelledby={titleId}
 				className={styles.chartSvg}
 				role="img"
+				ref={svg}
 				viewBox={`0 0 ${width} ${height}`}
 			>
 				<title id={titleId}>{`${t("cacheChartTitle")} (${report.startDate} to ${report.endDate} UTC)`}</title>
@@ -735,7 +775,7 @@ export const UsageCachingChart = memo(function UsageCachingChart({ report }: { r
 								y1={y}
 								y2={y}
 							/>
-							<text className={styles.axisLabel} textAnchor="end" x={left - 6} y={y + 3.5}>
+							<text className={styles.axisLabel} textAnchor="end" x={left - 6} y={y + 4}>
 								{fmtCompact(tick, true)}
 							</text>
 						</g>
@@ -830,7 +870,7 @@ export const UsageCachingChart = memo(function UsageCachingChart({ report }: { r
 								y1={y}
 								y2={y}
 							/>
-							<text className={styles.axisLabel} textAnchor="end" x={left - 6} y={y + 3.5}>
+							<text className={styles.axisLabel} textAnchor="end" x={left - 6} y={y + 4}>
 								{pct}%
 							</text>
 						</g>
@@ -859,7 +899,7 @@ export const UsageCachingChart = memo(function UsageCachingChart({ report }: { r
 									</title>
 								</circle>
 							) : null}
-							{shouldShowDayLabel(idx, report.days.length) ? (
+							{shouldShowDayLabel(idx, report.days.length, stride, dayOnly) ? (
 								<>
 									<line
 										className={styles.tickLine}
@@ -869,7 +909,7 @@ export const UsageCachingChart = memo(function UsageCachingChart({ report }: { r
 										y2={rateBottom + 4}
 									/>
 									<text className={styles.axisLabel} textAnchor="middle" x={centerX} y={rateBottom + 17}>
-										{dayShortLabel(day)}
+										{dayShortLabel(day, dayOnly)}
 									</text>
 								</>
 							) : null}

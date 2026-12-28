@@ -7,7 +7,7 @@
 3. **Strong color in small places.** Accent and status colors go on buttons, marks and icons. Large areas stay close to the page color.
 4. **One ornament, where it means something.** The wave marks passed time and appears nowhere else. No decorative strokes, no lines behind text.
 5. **The user's ink marks the user.** Only their own messages have a light tint of the accent. All others are gray.
-6. **Nothing asks for attention from the top of the page.** Mark the row of the session that waits, by shape as well as color.
+6. **Nothing calls from the top of a chat.** Mark the row of the session that waits, by shape as well as color. A page opened to see what waits may list that first.
 7. **One typeface, comfortable lines.** Pi's sans everywhere, its code font for code. About 80 characters a line, more space before each question.
 8. **Themes change color, looks change shape.** Every theme works with every look.
 9. **Facts over copy.** Say what it does and what it needs.

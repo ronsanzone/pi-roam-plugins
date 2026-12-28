@@ -1,7 +1,7 @@
 {
 	"name": "@ronsanzone/pi-roam-plugin-usage",
-	"version": "0.1.1",
-	"description": "Local 30-day token and cost ledger, prompt-cache re-bill diagnostics, and Usage charts pane for Pi Roam.",
+	"version": "0.1.2",
+	"description": "Charts tokens, estimated cost and prompt caching by model for the last 7 or 30 days.",
 	"keywords": [
 		"pi-roam-plugin"
 	],

@@ -1,9 +1,9 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "ronsanzone.usage",
-	"version": "0.1.1",
+	"version": "0.1.2",
 	"title": "Usage",
-	"description": "Local 30-day token and cost ledger, prompt-cache re-bill diagnostics, and Usage charts pane for Pi Roam.",
+	"description": "Charts tokens, estimated cost and prompt caching by model for the last 7 or 30 days.",
 	"icon": "monitoring",
 	"requires": [
 		"pi.chrome",

@@ -30,9 +30,8 @@ export const messages = themesPlugin.messages({
 		bothSides: "Light and dark",
 		winterSeason: "January and February",
 		fallSeason: "Fall",
-		yukiAkariMeans: "The light that snow gives off at night. Charcoal, peacock and blue-purple inks.",
-		yamaBudoMeans:
-			"Wild mountain grape, and the plum-purple ink named after it. Gold for what you press, plum for links.",
+		yukiAkariMeans: "Charcoal, peacock and blue-purple.",
+		yamaBudoMeans: "Gold for buttons, plum for links.",
 		paper: "Paper",
 		paperMeans: "The page of your light theme. Each theme remembers its own.",
 		paperName: (paper: string) =>
@@ -54,7 +53,7 @@ export const messages = themesPlugin.messages({
 		ledger: "Ledger",
 		threads: "Threads",
 		yohaku: YOHAKU,
-		yohakuMeans: `${YOHAKU}: the blank part of the page. More air, and time only where it passed.`,
+		yohakuMeans: `${YOHAKU}: more space. Times show when you point or tap; a wave marks a pause of an hour or more.`,
 		switchLook: "Switch Look",
 		switchLookTerm: `skin layout density interface style original ledger threads ${YOHAKU}`,
 		pauseTime: (at: number) => formatTime(at, CLOCK),
@@ -178,9 +177,8 @@ export const messages = themesPlugin.messages({
 		bothSides: "Hell und dunkel",
 		winterSeason: "Januar und Februar",
 		fallSeason: "Herbst",
-		yukiAkariMeans: "Das Licht, das Schnee nachts abgibt. Tinten in Holzkohle, Pfauenblau und Blauviolett.",
-		yamaBudoMeans:
-			"Wilde Bergtraube, und die pflaumenviolette Tinte, die nach ihr heißt. Gold für alles zum Drücken, Pflaume für Links.",
+		yukiAkariMeans: "Holzkohle, Pfauenblau und Blauviolett.",
+		yamaBudoMeans: "Gold für Knöpfe, Pflaume für Links.",
 		paper: "Papier",
 		paperMeans: "Die Seite deines hellen Themes. Jedes Theme merkt sich seine.",
 		paperName: (paper: string) =>
@@ -203,7 +201,7 @@ export const messages = themesPlugin.messages({
 		ledger: "Ledger",
 		threads: "Threads",
 		yohaku: YOHAKU,
-		yohakuMeans: `${YOHAKU}: der leere Teil der Seite. Mehr Luft, und Zeit nur dort, wo sie verging.`,
+		yohakuMeans: `${YOHAKU}: mehr Abstand. Zeiten erscheinen beim Zeigen oder Tippen; eine Welle markiert eine Pause ab einer Stunde.`,
 		switchLook: "Look wechseln",
 		switchLookTerm: `Skin Layout Dichte Oberfläche Stil Original Ledger Threads ${YOHAKU}`,
 		pauseTime: (at: number) => formatTime(at, CLOCK),
