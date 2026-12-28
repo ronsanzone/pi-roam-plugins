@@ -273,8 +273,8 @@
 	}
 }
 
-/* Closed, one row at the top: the chat's name, or with a view open the tabs, which say where one is. What another plugin
- * or Pi has to say in the title bar keeps it there. */
+/* Closed, one row at the top: the chat's name, or with a view open the tabs, which say where one is. What Pi or another
+ * plugin has to say in the title bar then stands over the tabs' end: the page never moves for it. */
 @media (width < 40rem) {
 	[data-duo-buttons] {
 		& [data-title-bar][data-standalone-phone-bar] {
@@ -282,11 +282,20 @@
 			min-block-size: 0;
 		}
 
-		&:has([data-coding-strip-views] > *)
-			[data-title-bar]:not(
-				:has([data-connection], [data-plugins-link], [data-title-bar-item] > :not([data-coding-rail-open]))
-			) {
-			display: none;
+		&:has([data-coding-strip-views] > *) [data-title-bar][data-standalone-phone-bar] {
+			position: absolute;
+			z-index: 1;
+			inset-block-start: 0;
+			inset-inline: auto env(safe-area-inset-right, 0px);
+			inline-size: max-content;
+			block-size: 39px;
+			border-block-end: 0;
+			background: var(--semantic-color-background-surface);
+
+			&:not(:has([data-connection], [data-plugins-link], [data-title-bar-item] > :not([data-coding-rail-open]))),
+			& [data-title-bar-slot="title"] {
+				display: none;
+			}
 		}
 
 		& [data-coding-strip] {

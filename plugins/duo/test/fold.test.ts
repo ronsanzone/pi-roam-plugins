@@ -305,13 +305,15 @@ describe("the page on an iPhone Duo", BROWSER, () => {
 		await see(
 			`document.querySelector("[data-title-bar-slot=end]").append(Object.assign(document.createElement("span"), { id: "said", textContent: "Offline" })); document.querySelector("#said").dataset.connection = ""`,
 		);
+		// It stands over the tabs' end; they and the view stay where they are.
 		assert.deepEqual(
 			[await row("[data-title-bar]"), await row("[data-coding-strip]")],
 			[
+				[0, 39],
 				[0, 40],
-				[40, 80],
 			],
 		);
+		assert.equal(await see(`document.querySelector("#said").getBoundingClientRect().right <= innerWidth - 84`), true);
 		await page.browser.open(address);
 		await when("the conversation", TOP);
 	});
