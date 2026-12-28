@@ -204,6 +204,51 @@ describe("the panes of a session", BROWSER, () => {
 		await pause(500);
 	});
 
+	it("leaves the caret and a selection where one writes as a view closes, and nothing where one doesn't", async () => {
+		const box = `document.querySelector("[data-composer-field] [contenteditable]")`;
+		const type = (text: string) => page.browser.call("Input.insertText", { text });
+		const words = () => see<string>(`${box}.innerText.trim()`);
+		const opened = async () => {
+			await act("split-right");
+			await choose("Files");
+			await when("a pane at the right", `${GROUPS}.length === 2`);
+			await pause(500);
+		};
+		// As an agent's or another window's: no press moves the focus.
+		const closed = async () => {
+			await see(`[...document.querySelectorAll("[data-pane-close]")].at(-1).click()`);
+			await when("the chat alone", `${GROUPS}.length === 1`);
+		};
+		await opened();
+		await see(`${box}.focus()`);
+		await type("the bat");
+		await key("ArrowLeft", "ArrowLeft", 37);
+		await key("ArrowLeft", "ArrowLeft", 37);
+		await closed();
+		await type("o");
+		assert.equal(await words(), "the boat");
+		await opened();
+		await see(`${box}.focus()`);
+		await key("Home", "Home", 36);
+		await key("End", "End", 35, 8);
+		await pause(100);
+		await closed();
+		await type("gone");
+		assert.equal(await words(), "gone");
+		await opened();
+		await see(`${box}.focus()`);
+		await see(`${box}.blur()`);
+		await pause(50);
+		await closed();
+		await pause(100);
+		const taken = await see<boolean>(`${box}.contains(document.activeElement)`);
+		assert.equal(taken, false);
+		await see(`${box}.focus()`);
+		await key("Home", "Home", 36);
+		await key("End", "End", 35, 8);
+		await key("Backspace", "Backspace", 8);
+	});
+
 	it("asks what to open when a pane with one tab is split, by icon and by key", async () => {
 		await act("split-right");
 		await choose("Files");

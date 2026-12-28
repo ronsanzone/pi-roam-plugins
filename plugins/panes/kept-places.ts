@@ -13,6 +13,8 @@
 // So each place is noted as it is scrolled, and put back before the browser paints. Where Pi keeps it itself, nothing is
 // left to do. A Back to another address is the person's, and Pi's.
 
+import { watchCaret } from "./kept-caret.ts";
+
 /** Pi's element of one pane, which its layout moves. */
 const PANE = "[data-pane-element]";
 const ROW = "[data-row-key][data-scroll-anchor]";
@@ -169,6 +171,7 @@ export function keepPlaces(): () => void {
 		requestAnimationFrame(() => delete scroller.dataset.restoring);
 	};
 	stayAt = stay;
+	const caret = watchCaret();
 	const changes = new MutationObserver((records) => {
 		const moved: Node[] = [];
 		const back = new Set<Node>();
@@ -185,6 +188,7 @@ export function keepPlaces(): () => void {
 			if (!scroller.isConnected) places.delete(scroller);
 			else if (stays && back.has(scroller)) stay(scroller, place);
 			else if (moved.some((each) => each.contains(scroller))) keep(scroller, place);
+		caret.putBack(moved);
 	});
 	changes.observe(document.body, {
 		childList: true,
@@ -197,6 +201,7 @@ export function keepPlaces(): () => void {
 	return () => {
 		stayAt = undefined;
 		changes.disconnect();
+		caret.stop();
 		document.removeEventListener("scroll", note, { capture: true });
 		for (const kind of PERSON) document.removeEventListener(kind, acted, { capture: true });
 		navigation.removeEventListener("navigate", stepping);
