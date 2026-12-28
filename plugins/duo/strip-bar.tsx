@@ -1,8 +1,8 @@
 // The buttons beside the clock. They are the shown chat's own: the way to the sidebar, what can stand beside the chat,
 // and the rest about it behind ⋯. What is the whole Pi's (New, Search, Inbox) stands in the sidebar alone; a dot on the
-// sidebar's button says when something in it waits. At the foot is a place for the bot, which the Bots plugin fills:
-// always there, also while the sidebar shows him. A keyboard moves him up; where there is still too little room the
-// lowest goes first, whole.
+// sidebar's button says when something in it waits. Two places are other plugins' to fill. At the foot stands the bot
+// (`data-bot-place`, Bots), also while the sidebar shows him; a keyboard moves him up. Below the chat's buttons stand one
+// or two of the panes' (`data-panes-place`, Panes): the zoom, pressed while something is zoomed.
 import { IconButton, Popover as Panel } from "@earendil-works/elanor-react";
 import {
 	AddIcon,
@@ -111,25 +111,42 @@ export function StripBar() {
 				) : null}
 			</div>
 			<div data-duo-group="" ref={chatGroup.fill} />
+			<div data-duo-group="" data-panes-place="" />
 			<div data-bot-place="" data-duo-group="" />
 		</nav>,
 		document.body,
 	);
 }
 
-/** Fits `bar` into the room a keyboard leaves and hides the groups that still end below it, until the answer is called. */
+/**
+ * Fits `bar` into the room a keyboard leaves, until the answer is called: groups go whole, the bot first, then the
+ * panes' place, then the chat's buttons, and the rest closes up. The way to the sidebar stays, and so does the way out
+ * of a zoom: a panes' place with something pressed in it.
+ */
 function giveWay(bar: HTMLElement): () => void {
 	const look = () => {
 		const room = roomNow();
 		bar.style.setProperty("--duo-room", `${room}px`);
-		for (const group of bar.children)
-			group.toggleAttribute("data-duo-covered", group.getBoundingClientRect().bottom > room);
+		const [, chat, panes, bot] = bar.children;
+		const zoomed = panes?.querySelector("[aria-pressed=true]") != null;
+		const going = zoomed ? [bot, chat] : [bot, panes, chat];
+		for (const group of bar.children) group.removeAttribute("data-duo-covered");
+		// Drawn in one go: nothing shows between a look and its end.
+		for (const group of going) {
+			const last = [...bar.children].filter((each) => each.getClientRects().length > 0).at(-1);
+			if (last === undefined || last.getBoundingClientRect().bottom <= room) break;
+			group?.setAttribute("data-duo-covered", "");
+		}
 	};
 	const sizes = new ResizeObserver(look);
 	sizes.observe(bar);
+	for (const group of bar.children) sizes.observe(group);
+	const pressed = new MutationObserver(look);
+	pressed.observe(bar, { attributes: true, attributeFilter: ["aria-pressed"], childList: true, subtree: true });
 	const stop = followRoom(look);
 	return () => {
 		sizes.disconnect();
+		pressed.disconnect();
 		stop();
 	};
 }

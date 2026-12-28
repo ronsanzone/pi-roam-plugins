@@ -182,9 +182,9 @@ describe("the page on an iPhone Duo", BROWSER, () => {
 		await see(
 			`document.querySelector("[data-bot-place]").append(Object.assign(document.createElement("div"), { style: "height:44px" }))`,
 		);
-		const groups = `[...document.querySelectorAll("[data-duo-bar] > *")].map((e) => { const r = e.getBoundingClientRect(); return [r.top, r.height, r.width, innerWidth - (r.left + r.right) / 2, getComputedStyle(e).visibility].join(" "); })`;
+		const groups = `[...document.querySelectorAll("[data-duo-bar] > *")].filter((e) => e.getClientRects().length > 0).map((e) => { const r = e.getBoundingClientRect(); return [r.top, r.height, r.width, innerWidth - (r.left + r.right) / 2].join(" "); })`;
 		const stack = (top: number, seen: number, bot = top + 148) =>
-			[top, top + 52, bot].map((at, n) => `${at} ${n === 1 ? 88 : 44} 44 48 ${n < seen ? "visible" : "hidden"}`);
+			[top, top + 52, bot].slice(0, seen).map((at, n) => `${at} ${n === 1 ? 88 : 44} 44 48`);
 		assert.deepEqual(await see(groups), stack(176, 3, 592));
 		await open();
 		assert.deepEqual(await see(groups), stack(124, 3, 583));
@@ -212,6 +212,33 @@ describe("the page on an iPhone Duo", BROWSER, () => {
 		await when("the page whole", `document.documentElement.style.getPropertyValue("--duo-up") === "0px"`);
 		assert.deepEqual(await see(groups), stack(124, 3, 583));
 		await see(`document.querySelector("[data-bot-place]").replaceChildren()`);
+	});
+
+	it("keeps a place for the panes' zoom, and never hides the way out of one", async () => {
+		// The Panes plugin fills it; here a button stands in for its own.
+		const fill = (pressed: boolean) =>
+			see(
+				`document.querySelector("[data-panes-place]").replaceChildren(Object.assign(document.querySelector("[data-duo-bar] [data-icon-button]").cloneNode(), { ariaPressed: "${pressed}" })); document.querySelector("[data-bot-place]").replaceChildren(Object.assign(document.createElement("div"), { style: "height:44px" }))`,
+			);
+		const names = `[...document.querySelectorAll("[data-duo-bar] > *")].filter((e) => e.getClientRects().length > 0).map((e) => (e.matches("[data-panes-place]") ? "zoom " : e.matches("[data-bot-place]") ? "bot " : e.childElementCount > 1 ? "chat " : "sidebar ") + e.getBoundingClientRect().top).join(", ")`;
+		await close();
+		await fill(false);
+		await when("all four", `${names} === "sidebar 176, chat 228, zoom 324, bot 592"`);
+		for (const [height, pressed, seen] of [
+			[380, false, "sidebar 176, chat 228, zoom 324"],
+			[326, false, "sidebar 176, chat 228"],
+			[326, true, "sidebar 176, zoom 228"],
+			[250, false, "sidebar 176"],
+			[280, true, "sidebar 176, zoom 228"],
+		] as const) {
+			await fill(pressed);
+			await pose({ ...CLOSED, height });
+			assert.equal(await see(names), seen, `${height} ${pressed}`);
+		}
+		await see(
+			`for (const e of document.querySelectorAll("[data-panes-place], [data-bot-place]")) e.replaceChildren()`,
+		);
+		await close();
 	});
 
 	it("gives the height to the chat while the keyboard is up, and takes back iOS's push", async () => {
@@ -262,6 +289,31 @@ describe("the page on an iPhone Duo", BROWSER, () => {
 		);
 		await see(`document.querySelector('[data-pane-tabs] button[aria-label^="Close"]')?.click()`);
 		await when("the sidebar back", WIDE);
+	});
+
+	it("closed, has one row at the top: the tabs once a view is open, unless the title bar has something to say", async () => {
+		await close();
+		const row = (selector: string) =>
+			see(
+				`(() => { const e = document.querySelector("${selector}"); if (!e?.checkVisibility()) return null; const r = e.getBoundingClientRect(); return [r.top, r.bottom]; })()`,
+			);
+		await when("the chat alone", `!document.querySelector("[data-coding-strip-views] > *")`);
+		assert.deepEqual([await row("[data-title-bar]"), await row("[data-coding-strip]")], [[0, 40], null]);
+		await page.browser.open(`${address}/-/~side/pi.files.pane`);
+		await when("the view", `document.querySelector("[data-coding-strip-views] > *")`);
+		assert.deepEqual([await row("[data-title-bar]"), await row("[data-coding-strip]")], [null, [0, 40]]);
+		await see(
+			`document.querySelector("[data-title-bar-slot=end]").append(Object.assign(document.createElement("span"), { id: "said", textContent: "Offline" })); document.querySelector("#said").dataset.connection = ""`,
+		);
+		assert.deepEqual(
+			[await row("[data-title-bar]"), await row("[data-coding-strip]")],
+			[
+				[0, 40],
+				[40, 80],
+			],
+		);
+		await page.browser.open(address);
+		await when("the conversation", TOP);
 	});
 
 	it("does nothing on another iPhone", async () => {
