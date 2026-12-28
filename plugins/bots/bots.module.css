@@ -540,6 +540,32 @@ section[data-coding-section="ronsanzone.bots.chats"] ~ section[data-coding-secti
 	}
 }
 
+/* In a place of the page's own (title-bar.tsx) the face fills it, and speaks beside it toward the page. */
+[data-bot-place] {
+	& .barFace {
+		inline-size: 44px;
+		block-size: 44px;
+		border-radius: 50%;
+	}
+
+	& .face {
+		inline-size: 28px;
+		block-size: auto;
+	}
+
+	& .bubble[data-peek] {
+		inset: 50% calc(100% + 8px) auto auto;
+		max-inline-size: min(280px, 100vw - 120px);
+		translate: 0 -50%;
+	}
+
+	& .bubble[data-peek]::before {
+		inset-block: calc(50% - 4px) auto;
+		inset-inline: auto -5px;
+		rotate: 135deg;
+	}
+}
+
 @keyframes arrive {
 	from {
 		opacity: 0;

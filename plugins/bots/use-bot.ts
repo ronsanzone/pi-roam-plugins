@@ -30,7 +30,7 @@ import {
 import type { RowPresence } from "@earendil-works/pi-roam/v1/web/coding";
 import { markOf } from "@earendil-works/pi-roam/v1/web/sessions";
 import { ToolCards } from "@earendil-works/pi-roam/v1/web/transcript";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BotMark } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { answerOf, type Chat, mainOf, type Standing, sayingOf, standingOf } from "./rules.ts";
@@ -102,6 +102,24 @@ export function useSeen(chat: Chat | undefined, open: boolean): void {
 	useEffect(() => {
 		if (open && chat !== undefined && at > seen) see(at);
 	}, [open, chat, at, seen, see]);
+}
+
+/** The workspace whose bots the page shows, as the sidebar or a chat's title last had it: a page knows none by itself. */
+let rootSeen: WorkspaceId | undefined;
+const heard = new Set<() => void>();
+const followRoot = (changed: () => void) => {
+	heard.add(changed);
+	return () => {
+		heard.delete(changed);
+	};
+};
+export const useRootSeen = () => useSyncExternalStore(followRoot, () => rootSeen);
+export function useNoteRoot(root: WorkspaceId | undefined): void {
+	useEffect(() => {
+		if (root === undefined || root === rootSeen) return;
+		rootSeen = root;
+		for (const changed of heard) changed();
+	}, [root]);
 }
 
 /** Keeps the call that sets the person's mark within reach of the rail's menu item, which has no hooks of its own. */

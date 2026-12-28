@@ -1,6 +1,8 @@
 // The buttons beside the clock. They are the shown chat's own: the way to the sidebar, what can stand beside the chat,
-// and the rest about it behind ⋯. What is the whole Pi's (New, Search, Inbox, the bots) stands in the sidebar alone, so
-// nothing is there twice; a dot on the sidebar's button says when something in it waits.
+// and the rest about it behind ⋯. What is the whole Pi's (New, Search, Inbox) stands in the sidebar alone; a dot on the
+// sidebar's button says when something in it waits. At the foot is a place for the bot, which the Bots plugin fills:
+// always there, also while the sidebar shows him. A keyboard moves him up; where there is still too little room the
+// lowest goes first, whole.
 import { IconButton, Popover as Panel } from "@earendil-works/elanor-react";
 import {
 	AddIcon,
@@ -94,9 +96,11 @@ export function StripBar() {
 		root.toggleAttribute("data-duo-buttons", shown);
 		return () => root.removeAttribute("data-duo-buttons");
 	}, [shown]);
+	const [bar, setBar] = useState<HTMLElement | null>(null);
+	useEffect(() => (bar === null ? undefined : giveWay(bar)), [bar]);
 	if (!shown) return null;
 	return createPortal(
-		<nav aria-label={t("strip")} data-duo-bar="">
+		<nav aria-label={t("strip")} data-duo-bar="" ref={setBar}>
 			<div data-duo-group="">
 				{sidebar ? (
 					<IconButton aria-label={waiting ? t("sidebarWaiting") : t("sidebar")} onClick={() => press(...SIDEBAR)}>
@@ -106,9 +110,28 @@ export function StripBar() {
 				) : null}
 			</div>
 			<div data-duo-group="" ref={chatGroup.fill} />
+			<div data-bot-place="" data-duo-group="" />
 		</nav>,
 		document.body,
 	);
+}
+
+/** Fits `bar` into the room a keyboard leaves and hides the groups that still end below it, until the answer is called. */
+function giveWay(bar: HTMLElement): () => void {
+	const view = window.visualViewport;
+	if (!view) return () => {};
+	const look = () => {
+		bar.style.setProperty("--duo-room", `${view.height}px`);
+		for (const group of bar.children)
+			group.toggleAttribute("data-duo-covered", group.getBoundingClientRect().bottom > view.height);
+	};
+	const sizes = new ResizeObserver(look);
+	sizes.observe(bar);
+	view.addEventListener("resize", look);
+	return () => {
+		sizes.disconnect();
+		view.removeEventListener("resize", look);
+	};
 }
 
 /** The chat's own buttons, declared in its composer and drawn in the bar. */
