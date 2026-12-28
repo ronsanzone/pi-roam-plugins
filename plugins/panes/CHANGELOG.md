@@ -10,6 +10,7 @@
 
 - On other phones there is one row on top instead of two, and the message box is one line until you press it. The chat's name is in the sidebar.
 - The chat's text is a little smaller on phones, 15 on 22.
+- On the open Duo and a tablet, only the pane in use has the icons. A press on another brings them there.
 
 ### Removed
 

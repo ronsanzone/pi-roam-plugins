@@ -30,6 +30,13 @@
 	}
 }
 
+/* Where nothing hovers, a press on the pane brings them; unseen, they take none. */
+@media (hover: none) {
+	[data-pane-group]:not([data-focused]) [data-panes-icon]:not([data-popup-open]) {
+		visibility: hidden;
+	}
+}
+
 /* A narrow pane keeps its zoom; the splits keep their keys. */
 [data-pane-group] {
 	container: pane-group / inline-size;
