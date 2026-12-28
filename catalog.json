@@ -120,7 +120,7 @@
       "pluginName": "ronsanzone.panes",
       "packageName": "@ronsanzone/pi-roam-plugin-panes",
       "title": "Panes",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "description": "Icons at the end of each pane's tabs to split and zoom it, and a zoom that covers the sidebar too.",
       "icon": "dock_to_right",
       "iconSvg": "plugins/panes/icon.svg",

@@ -11,6 +11,7 @@ export const messages = panesPlugin.messages({
 		tabs: "Open tabs",
 		openTabs: (count: number) => `${count} open`,
 		sidebar: "Projects and sessions",
+		write: "Write",
 		close: "Close",
 		closeOne: (title: string) => `Close ${title}`,
 		closeOthers: "Close the others",
