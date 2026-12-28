@@ -97,6 +97,37 @@ function cameBelow(rows: Node, added: NodeList): boolean {
 	return restoring === undefined && scrollWanted === undefined && chat.parentElement?.querySelector(AWAY) != null;
 }
 
+/** Puts a scroller at a place and sees to it there; set while the places are kept. */
+let stayAt: ((scroller: HTMLElement, place: Place) => void) | undefined;
+
+/**
+ * For a split that leads another view through the pane of the chat in `group` (pane-commands.ts): Pi draws the chat
+ * anew then, at its end. Notes where it stands; the answer waits for the new one and puts it there.
+ */
+export function holdChat(group: Element): () => Promise<void> {
+	const chat = group.querySelector<HTMLElement>(CHAT);
+	const pane = chat?.closest<HTMLElement>("[data-pane-body]")?.dataset.pane;
+	const place = chat === null ? undefined : read(chat);
+	return async () => {
+		if (chat === null || chat.isConnected || pane === undefined || place === undefined || place.end) return;
+		const drawn = () =>
+			document.querySelector<HTMLElement>(`[data-pane-body][data-pane="${CSS.escape(pane)}"] ${CHAT}:has(${ROW})`);
+		for (const until = performance.now() + 600; drawn() === null && performance.now() < until; )
+			await new Promise((done) => setTimeout(done, 4));
+		const now = drawn();
+		if (now === null) return;
+		// A chat drawn anew has its newest rows only. Asked for one as Pi's Back asks, Pi draws that too.
+		const anchor = place.rows[0]?.anchor;
+		if (anchor !== undefined) {
+			now.dataset.restoring = "";
+			now.dataset.scrollWanted = anchor;
+			await new Promise((done) => setTimeout(done));
+			delete now.dataset.scrollWanted;
+		}
+		stayAt?.(now, place);
+	};
+}
+
 /** Keeps the places until the answer is called. */
 export function keepPlaces(): () => void {
 	const places = new Map<HTMLElement, Place>();
@@ -137,6 +168,7 @@ export function keepPlaces(): () => void {
 		keep(scroller, place);
 		requestAnimationFrame(() => delete scroller.dataset.restoring);
 	};
+	stayAt = stay;
 	const changes = new MutationObserver((records) => {
 		const moved: Node[] = [];
 		const back = new Set<Node>();
@@ -163,6 +195,7 @@ export function keepPlaces(): () => void {
 	for (const kind of PERSON) document.addEventListener(kind, acted, { capture: true, passive: true });
 	navigation.addEventListener("navigate", stepping);
 	return () => {
+		stayAt = undefined;
 		changes.disconnect();
 		document.removeEventListener("scroll", note, { capture: true });
 		for (const kind of PERSON) document.removeEventListener(kind, acted, { capture: true });

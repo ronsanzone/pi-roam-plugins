@@ -178,6 +178,32 @@ describe("the panes of a session", BROWSER, () => {
 		assert.ok(left <= 4, `${left} px from the end`);
 	});
 
+	it("keeps it too where a split leads the new view through the chat's own pane", async () => {
+		const chat = `document.querySelector("[data-transcript-scroller]")`;
+		const line = () =>
+			see<number>(
+				`Math.round([...${chat}.querySelectorAll("p")].find((e) => e.innerText.startsWith("Line 12."))?.getBoundingClientRect().top ?? -9999)`,
+			);
+		await page.browser.call("Input.dispatchMouseEvent", {
+			type: "mouseWheel",
+			x: 800,
+			y: 400,
+			deltaX: 0,
+			deltaY: (await line()) - 100,
+		});
+		await pause(500);
+		const read = await line();
+		assert.ok(read > 0 && read < 300, `line 12 at ${read}`);
+		await act("split-down");
+		await choose("Files");
+		await when("a pane below", `${GROUPS}.length === 2`);
+		await pause(700);
+		assert.ok(Math.abs((await line()) - read) <= 1, `line 12 from ${read} to ${await line()}`);
+		await see(`document.querySelector("[data-pane-close]").click()`);
+		await when("the chat alone", `${GROUPS}.length === 1`);
+		await pause(500);
+	});
+
 	it("asks what to open when a pane with one tab is split, by icon and by key", async () => {
 		await act("split-right");
 		await choose("Files");
