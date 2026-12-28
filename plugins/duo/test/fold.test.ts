@@ -313,7 +313,7 @@ describe("the page on an iPhone Duo", BROWSER, () => {
 				[0, 40],
 			],
 		);
-		assert.equal(await see(`document.querySelector("#said").getBoundingClientRect().right <= innerWidth - 84`), true);
+		assert.ok(await see(`document.querySelector("#said").getBoundingClientRect().right <= innerWidth - 84`));
 		await page.browser.open(address);
 		await when("the conversation", TOP);
 	});
