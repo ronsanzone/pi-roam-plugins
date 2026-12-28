@@ -23,11 +23,11 @@
 /* The strip below the clock (strip-bar.tsx): the way to the sidebar and the shown chat's buttons from the top, the bot at
  * the foot, near the thumb. iOS centres the clock and the battery's ring 48 points from the glass's edge, and so stands
  * every button; the ring is 41 points wide, they are 44, a finger's least, 8 apart, and the first is 28 below the ring in
- * both poses. A keyboard takes the room from below (`--duo-room`): the bot comes up as far as the others, 8 below them.
+ * both poses, also where iOS keeps points free above the page (`--duo-up`, room.ts). A keyboard takes the room from below (`--duo-room`): the bot comes up as far as the others, 8 below them.
  * Open, all of it then ends at 316: what the keyboard with its suggestions leaves. */
 [data-duo-bar] {
 	--duo-button: 44px;
-	--duo-top: 176px;
+	--duo-top: calc(176px - var(--duo-up, 0px));
 
 	position: fixed;
 	z-index: 1;
@@ -66,7 +66,7 @@
 }
 
 [data-duo-open] [data-duo-bar] {
-	--duo-top: 124px;
+	--duo-top: calc(124px - var(--duo-up, 0px));
 }
 
 /* Its line is drawn inside, so a group is as large as its buttons. */
@@ -109,6 +109,10 @@
 
 [data-duo-buttons][data-duo-open] [data-bot-place] [data-peek] {
 	inset-block-end: 96px;
+}
+
+[data-duo-keyboard][data-duo-buttons] [data-bot-place] [data-peek] {
+	inset-block-end: 74px;
 }
 
 /* While the sidebar shows the bot, he speaks there. */
@@ -217,6 +221,39 @@
 /* A sheet runs under the clock; what it holds doesn't. */
 [data-duo-strip] [role="dialog"]:not([data-coding-drawer-kept], [data-duo-panel]) {
 	padding-right: env(safe-area-inset-right);
+}
+
+/* With the keyboard up the height is the chat's: the message box is one line that grows with its words, and stands right
+ * on the keyboard, with nothing below it. */
+[data-duo-keyboard] {
+	& [data-main-foot] {
+		padding-block-end: 0;
+	}
+
+	& [data-composer-footer] {
+		display: none;
+	}
+
+	& [data-composer] [data-composer-field] {
+		display: flex;
+		flex-direction: row;
+		align-items: end;
+		padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
+
+		& > [role="presentation"] {
+			flex: 1;
+			min-inline-size: 0;
+		}
+
+		& > :has([data-composer-attach]) {
+			display: contents;
+		}
+
+		& [data-composer-attach] {
+			order: -1;
+			margin: 0;
+		}
+	}
 }
 
 /* Closed, also in half of the open phone. */
