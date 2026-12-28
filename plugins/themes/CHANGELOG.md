@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.1]
+
+### Changed
+
+- The settings say plainly what each pair and the look Yohaku do.
+
 ## [0.8.0]
 
 ### Added
