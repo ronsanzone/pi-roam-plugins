@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1]
+
+### Fixed
+
+- The chat stays where you read as a view opens or closes beside it, by you or by an agent, also while an answer is being written or you scroll. Pi threw it back to the oldest messages it had loaded, or to where you were when the view opened.
+- In the Mac app and Safari before 27, a long message coming in no longer pushes you up while you read further up.
+
 ## [0.3.0]
 
 ### Added

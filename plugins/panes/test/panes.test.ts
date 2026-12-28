@@ -143,6 +143,41 @@ describe("the panes of a session", BROWSER, () => {
 		await rm(folder, { recursive: true, force: true });
 	});
 
+	it("keeps the line one reads as a view opens beside the chat, and as it closes again", async () => {
+		const chat = `document.querySelector("[data-transcript-scroller]")`;
+		const line = (n: number) =>
+			see<number>(
+				`Math.round([...${chat}.querySelectorAll("p")].find((e) => e.innerText.startsWith("Line ${n}.")).getBoundingClientRect().top - ${chat}.getBoundingClientRect().top)`,
+			);
+		const wheel = async (by: number) => {
+			await page.browser.call("Input.dispatchMouseEvent", {
+				type: "mouseWheel",
+				x: 800,
+				y: 400,
+				deltaX: 0,
+				deltaY: by,
+			});
+			await pause(500);
+		};
+		await when("the chat's end", `${chat}?.querySelectorAll("p").length > 29`);
+		await pause(300);
+		await wheel((await line(12)) - 10);
+		const read = await line(12);
+		assert.ok(read > -5 && read < 40, `line 12 at ${read}`);
+		await act("split-right");
+		await choose("Files");
+		await when("a pane at the right", `${GROUPS}.length === 2`);
+		await pause(600);
+		assert.ok(Math.abs((await line(12)) - read) <= 1, `line 12 from ${read} to ${await line(12)}`);
+		// Read on to the end with the view open: closing it leads to no place from before.
+		await wheel(20_000);
+		await see(`document.querySelector("[data-pane-close]").click()`);
+		await when("the chat alone", `${GROUPS}.length === 1`);
+		await pause(900);
+		const left = await see<number>(`${chat}.scrollHeight - ${chat}.clientHeight - ${chat}.scrollTop`);
+		assert.ok(left <= 4, `${left} px from the end`);
+	});
+
 	it("asks what to open when a pane with one tab is split, by icon and by key", async () => {
 		await act("split-right");
 		await choose("Files");
