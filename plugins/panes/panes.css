@@ -1,0 +1,199 @@
+/* The icons' middles stand over those of a view's own controls below (Refresh in Changes, ... in Files), 32 from the pane's
+   edge; where the person's name follows in the window's top row, close to the room Pi keeps for it. */
+[data-panes-controls] {
+	--app-region: no-drag;
+
+	align-items: center;
+	align-self: center;
+	display: flex;
+	flex: none;
+	gap: 4px;
+	margin-inline: auto max(4px, 20px - var(--band-clear-right, 0px));
+}
+
+/* A press anywhere between the row's edges and halfway to the next icon counts. */
+[data-panes-icon] {
+	position: relative;
+	transition: opacity 80ms;
+}
+
+[data-panes-icon]::after {
+	content: "";
+	inset: -6px -2px;
+	position: absolute;
+}
+
+/* On the pane in use, and on the one the pointer is in the tab row of. */
+@media (hover: hover) {
+	[data-pane-group]:not([data-focused]) > :not(:hover) [data-panes-icon]:not(:focus-visible, [data-popup-open]) {
+		opacity: 0;
+	}
+}
+
+/* A narrow pane keeps its zoom; the splits keep their keys. */
+[data-pane-group] {
+	container: pane-group / inline-size;
+}
+
+@container pane-group (width < 280px) {
+	[data-panes-act^="split"] {
+		display: none;
+	}
+}
+
+/* The list of tabs, once some are out of sight. */
+[data-pane-tabs]:not(:has([data-cut])) [data-panes-list] {
+	display: none;
+}
+
+/* Lit while zoomed: the same place, and the way back. */
+[data-panes-icon][data-lit] {
+	background: var(--semantic-color-background-fill-primary);
+	color: var(--semantic-color-text-on-primary-fill);
+}
+
+/* Something new came up in a pane behind. */
+[data-pane-layout]:has([data-pane-group]:not([data-zoomed]) [data-pane-unseen]) [data-lit]::before {
+	background: var(--semantic-color-icon-information);
+	block-size: 11px;
+	border: 2px solid var(--semantic-color-background-surface);
+	border-radius: 50%;
+	content: "";
+	inline-size: 11px;
+	inset: -5px -5px auto auto;
+	min-block-size: 0;
+	min-inline-size: 0;
+	position: absolute;
+	transform: none;
+	translate: none;
+}
+
+/* Pi's zoom keeps the sidebar; this one covers it, by key as by icon. */
+:root:has([data-coding-app="desktop"] [data-pane-group][data-zoomed]) {
+	& [data-coding-sidebar],
+	& [data-coding-splitter],
+	& [data-title-bar] [data-account] {
+		display: none;
+	}
+}
+
+/* ---- The movement (travel.ts). Each part of the pane goes from its old place to its new one, its corner and its words
+   staying put; what is around the pane stands still behind it. */
+[data-panes-moving] {
+	& > [data-pane-tabs] {
+		view-transition-name: panes-tabs;
+	}
+	& > [data-pane-header] {
+		view-transition-name: panes-header;
+	}
+	& > [data-pane-body] {
+		view-transition-name: panes-body;
+	}
+	& [data-panes-controls] {
+		view-transition-name: panes-controls;
+	}
+}
+
+/* biome-ignore-start lint/correctness/noUnknownTypeSelector: root is the page's own name in a view transition */
+:root[data-panes-move] {
+	&::view-transition-group(*) {
+		animation-duration: 320ms;
+		animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+	}
+
+	&::view-transition-group(panes-tabs),
+	&::view-transition-group(panes-header),
+	&::view-transition-group(panes-body) {
+		background: var(--semantic-color-background-canvas);
+		overflow: clip;
+	}
+
+	&::view-transition-group(panes-tabs) {
+		background: var(--semantic-color-background-surface);
+	}
+
+	&::view-transition-group(panes-body) {
+		box-shadow: 0 0 0 1px var(--semantic-color-border-secondary);
+	}
+
+	&::view-transition-old(*),
+	&::view-transition-new(*) {
+		animation-duration: 110ms;
+	}
+
+	&::view-transition-old(panes-tabs),
+	&::view-transition-new(panes-tabs),
+	&::view-transition-old(panes-header),
+	&::view-transition-new(panes-header),
+	&::view-transition-old(panes-body),
+	&::view-transition-new(panes-body),
+	&::view-transition-old(panes-controls),
+	&::view-transition-new(panes-controls) {
+		block-size: 100%;
+		inline-size: 100%;
+		object-fit: none;
+		object-position: 0 0;
+	}
+
+	/* The tabs stand at the foot of a top row that is a little higher. */
+	&::view-transition-old(panes-tabs),
+	&::view-transition-new(panes-tabs) {
+		object-position: 0 100%;
+	}
+
+	&::view-transition-old(panes-controls),
+	&::view-transition-new(panes-controls) {
+		object-position: 100% 50%;
+	}
+
+	/* A chat stands in the middle and is read at its end. */
+	&[data-panes-words="chat"]::view-transition-old(panes-body),
+	&[data-panes-words="chat"]::view-transition-new(panes-body) {
+		object-position: 50% 100%;
+	}
+
+	&:is([data-panes-move="in"], [data-panes-move="out"])::view-transition-old(root),
+	&:is([data-panes-move="in"], [data-panes-move="out"])::view-transition-new(root) {
+		animation: none;
+	}
+
+	&[data-panes-move="in"]::view-transition-new(root),
+	&[data-panes-move="out"]::view-transition-old(root) {
+		opacity: 0;
+	}
+}
+/* biome-ignore-end lint/correctness/noUnknownTypeSelector: root is the page's own name in a view transition */
+
+/* ---- On a phone: nothing around the pane. */
+:root[data-panes-full] {
+	& [data-title-bar],
+	& [data-coding-strip] {
+		display: none;
+	}
+	&:not([data-panes-write]) [data-composer] {
+		display: none;
+	}
+}
+
+[data-panes-pill] {
+	background: var(--semantic-color-background-surface);
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: 999px;
+	box-shadow: 0 2px 12px rgb(0 0 0 / 14%);
+	display: flex;
+	gap: 4px;
+	inset-block-end: max(16px, env(safe-area-inset-bottom));
+	inset-inline-end: 14px;
+	padding: 4px;
+	position: fixed;
+	z-index: 4;
+}
+
+:root[data-panes-write] [data-panes-pill] {
+	display: none;
+}
+
+/* Writing is the chat's: beside a view that fills the phone there is only the way out. */
+:root:has([data-coding-strip-body]:not([hidden], [data-coding-strip-body="transcript"])) [data-panes-act="write"] {
+	display: none;
+}

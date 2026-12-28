@@ -1,0 +1,9 @@
+{
+	"name": "@ronsanzone/pi-roam-plugin-panes",
+	"version": "0.0.1",
+	"type": "module",
+	"private": true,
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.12.0"
+	}
+}

@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "ronsanzone.panes",
+	"version": "0.0.1",
+	"title": "Panes",
+	"description": "Prototype: icons to split, zoom and close at the end of each pane's tabs, and a zoom that fills the window.",
+	"default": "off",
+	"requires": ["pi.coding", "pi.layout"]
+}
