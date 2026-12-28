@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.0]
+
+### Added
+
+- On a closed iPhone Duo, each open pane has a button beside the clock. Press the shown one again, or hold any, for its name and Close. Needs Duo 0.6.
+
+### Changed
+
+- On other phones there is one row on top instead of two, and the message box is one line until you press it. The chat's name is in the sidebar.
+- The chat's text is a little smaller on phones, 15 on 22.
+- On the open Duo and a tablet, only the pane in use has the icons. A press on another brings them there.
+
+### Removed
+
+- The zoom button on phones: a pane has the whole screen there already. A zoom on the open Duo is still there after you close and open it.
+
 ## [0.1.0]
 
 ### Added

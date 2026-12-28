@@ -10,6 +10,10 @@ export const messages = panesPlugin.messages({
 		behind: (count: number) => (count === 1 ? "1 pane behind" : `${count} panes behind`),
 		tabs: "Open tabs",
 		openTabs: (count: number) => `${count} open`,
-		write: "Write",
+		sidebar: "Projects and sessions",
+		close: "Close",
+		closeOne: (title: string) => `Close ${title}`,
+		closeOthers: "Close the others",
+		closeAll: "Close all",
 	},
 });

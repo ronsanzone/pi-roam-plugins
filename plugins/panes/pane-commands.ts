@@ -68,14 +68,6 @@ export async function zoom(group: HTMLElement): Promise<void> {
 	});
 }
 
-/** Pi's zoom of `group` on or off, at once: for a page that changed its shape. */
-export async function setZoomed(group: HTMLElement, on: boolean): Promise<void> {
-	if (group.hasAttribute("data-zoomed") === on) return;
-	await focus(group);
-	run(group, "zoom");
-	await until(() => group.hasAttribute("data-zoomed") === on);
-}
-
 /** Splits the shown tab off a group of several. */
 export async function split(group: HTMLElement, edge: Edge): Promise<void> {
 	await focus(group);

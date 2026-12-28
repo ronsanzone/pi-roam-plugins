@@ -177,4 +177,43 @@ describe("the panes of a session", BROWSER, () => {
 		);
 		assert.equal(middle, 32);
 	});
+
+	it("has one row on a phone, with the way to the sidebar, and says what Pi has to say without moving the page", async () => {
+		await page.browser.size({ width: 402, height: 874, phone: true });
+		await when("the phone's row", `document.querySelector("[data-panes-rail]")`);
+		const top = `document.querySelector("[data-coding-strip-body]:not([hidden])").getBoundingClientRect().top`;
+		const title = `document.querySelector("[data-title-bar]").checkVisibility()`;
+		assert.equal(await see(top), 44);
+		assert.equal(await see(title), false);
+		assert.equal(await see(`document.querySelectorAll("[data-panes-act]").length`), 0);
+		await see(
+			`document.querySelector("[data-title-bar-slot=end]").append(Object.assign(document.createElement("span"), { id: "said", textContent: "Offline" })); document.querySelector("#said").dataset.connection = ""`,
+		);
+		assert.equal(await see(title), true);
+		assert.equal(await see(top), 44);
+		await see(`document.querySelector("#said").remove()`);
+		await see(`document.querySelector("[data-panes-rail]").click()`);
+		const sidebar = `document.querySelector("[role=dialog] [data-coding-rail-scroll]")?.checkVisibility()`;
+		await when("the sidebar", sidebar);
+		await key("Escape", "Escape", 27);
+		await when("the sidebar gone", `!(${sidebar})`);
+	});
+
+	it("gives each open pane a button where Duo keeps a place, and closes one from it", async () => {
+		// Duo's strip; here an element stands in for it.
+		await see(
+			`document.body.append(Object.assign(document.createElement("div"), { id: "duo" })); document.querySelector("#duo").dataset.panesPlace = ""`,
+		);
+		const names = `[...document.querySelectorAll("#duo button")].map((e) => e.getAttribute("aria-label") + (e.getAttribute("aria-current") === "true" ? "*" : "")).join()`;
+		await when("three buttons", `document.querySelectorAll("#duo button").length === 3`);
+		assert.equal(await see(`document.querySelector("[data-panes-rail]") === null`), true);
+		const go = (name: string) => see(`document.querySelector('#duo button[aria-label="${name}"]').click()`);
+		await go("Files");
+		await when("the files", `${names} === "Chat,Files*,Terminals"`);
+		await go("Files");
+		await when("its card", `document.querySelector("[data-panes-card]")`);
+		await see(`document.querySelector("[data-panes-card] button").click()`);
+		await when("the files closed", `document.querySelectorAll("#duo button").length === 2`);
+		assert.equal((await see<string>(names)).includes("Files"), false);
+	});
 });
