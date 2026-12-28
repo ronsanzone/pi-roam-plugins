@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.3]
+
+### Fixed
+
+- Pi no longer flickers while you scroll after coming back from another app. The blank strip iOS can leave there is no longer filled; it goes when you close Pi or fold the phone.
+
 ## [0.3.2]
 
 ### Changed
