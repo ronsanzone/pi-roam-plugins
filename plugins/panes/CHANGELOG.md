@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0]
+
+### Added
+
+- On phones the bars leave while you read: scroll up in a chat by half a screen, or down in a view. They come back at the chat's end or the view's top. They move once, after the scroll has stopped, and the words stay where they are. On the open Duo the message box does the same.
+- On an iPhone, a small bar by your thumb then has the open panes and a pen, which brings the message box back.
+
 ## [0.2.0]
 
 ### Added

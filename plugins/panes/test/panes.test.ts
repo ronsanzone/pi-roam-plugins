@@ -6,10 +6,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, type SessionId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import {
+	BACKGROUND_CONTEXT as context,
+	type SessionId,
+	until,
+	uuidv7,
+	type WorkspaceId,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
-import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { AgentConversation, ROOT_MAIN, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	ids,
 	type OpenedPage,
@@ -17,10 +24,17 @@ import {
 	owner,
 	TEST_MODEL_PROVIDER,
 	testModelProvider,
+	within,
 } from "@earendil-works/pi-roam/v1/testing";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const BROWSER = { timeout: 90_000, skip: process.env.CHROMIUM_BIN === undefined ? "no CHROMIUM_BIN" : false };
+
+/** An answer of several screens. */
+const LONG = Array.from(
+	{ length: 30 },
+	(_, n) => `Line ${n}. ${"The boat leaves when the board says so. ".repeat(4)}`,
+).join("\n\n");
 
 let folder: string;
 let page: OpenedPage;
@@ -89,7 +103,11 @@ describe("the panes of a session", BROWSER, () => {
 				home: (await makeWorkspace(things, Project, { workspace: pi, name: "Harbor", input, by }, ctx)).workspace,
 			};
 		}, context);
-		const provider = await testModelProvider(page.server, { workspace: made.home, by: page.as, script: [] }, context);
+		const provider = await testModelProvider(
+			page.server,
+			{ workspace: made.home, by: page.as, script: [LONG] },
+			context,
+		);
 		const session = (await page.server.host.root(
 			async (ctx) =>
 				(
@@ -107,6 +125,16 @@ describe("the panes of a session", BROWSER, () => {
 				).workspace,
 			context,
 		)) as unknown as SessionId;
+		const client = await page.server.client(page.as, context);
+		await client.root(async (ctx) => {
+			const conversation = await ctx.get(AgentConversation, { session, conversation: ROOT_MAIN });
+			await withTicks(conversation, "send")!.submit(
+				{ parts: ["Tell me"], whenBusy: "steer", requestId: uuidv7() },
+				ctx,
+			);
+			const feed = withTicks(conversation, "read")!;
+			await until(feed.view, (view) => JSON.stringify(view).includes("Line 29."), within("an answer", ctx));
+		}, context);
 		await page.browser.open(`${page.origin}/w/${made.pi}/${made.home}/${session}`);
 		await when("the icons", `document.querySelector("[data-pane-group][data-focused] [data-panes-act]")`);
 	});
@@ -197,6 +225,52 @@ describe("the panes of a session", BROWSER, () => {
 		await when("the sidebar", sidebar);
 		await key("Escape", "Escape", 27);
 		await when("the sidebar gone", `!(${sidebar})`);
+	});
+
+	it("lets the bars go while one reads, only once the finger is up and the scroll at rest, and moves no word", async () => {
+		await see(`document.querySelector('[data-coding-chip="transcript"] button').click()`);
+		await when("the chat", `document.querySelector("[data-transcript-scroller]")?.clientHeight > 0`);
+		await pause(600);
+		const touch = (type: string, y?: number) =>
+			page.browser.call("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x: 150, y }] });
+		const drag = async (from: number, to: number) => {
+			await touch("touchStart", from);
+			for (let step = 1; step <= 10; step++) {
+				await touch("touchMove", from + ((to - from) * step) / 10);
+				await pause(16);
+			}
+		};
+		const reading = `document.documentElement.hasAttribute("data-panes-reading")`;
+		const seen = (selector: string) =>
+			see<boolean>(`document.querySelector("${selector}").checkVisibility({ visibilityProperty: true })`);
+		const word = `(() => { const p = [...document.querySelectorAll("[data-transcript-scroller] p")].find((e) => e.getBoundingClientRect().top > 200); return [p.innerText.slice(0, 8), Math.round(p.getBoundingClientRect().top), document.querySelector("[data-transcript-scroller]").clientHeight].join(" "); })()`;
+		await drag(200, 760);
+		await pause(400);
+		assert.equal(await see(reading), false);
+		const before = await see(word);
+		await touch("touchEnd");
+		await when("the bars gone", reading);
+		await pause(450);
+		assert.equal(await see(word), before);
+		assert.deepEqual(
+			[await seen("[data-composer-field]"), await seen("[data-coding-strip]"), await seen("[data-panes-pill]")],
+			[false, false, true],
+		);
+		// The box slid away leaves nothing around the chat to scroll; it once did, and a flick at the chat's end moved that.
+		const around = `(() => { const out = []; for (let e = document.querySelector("[data-transcript-scroller]").parentElement; e; e = e.parentElement) if (/auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight) out.push(e.outerHTML.slice(0, 80)); return out.join(); })()`;
+		assert.equal(await see(around), "");
+		await see(`document.querySelector("[data-panes-write]").click()`);
+		await when("the message box", `!${reading} && document.activeElement?.closest("[data-composer]")`);
+		await see("document.activeElement.blur()");
+		assert.equal(await see(word), before);
+		for (let flick = 0; flick < 9; flick++) {
+			await drag(760, 200);
+			await touch("touchEnd");
+			await pause(60);
+		}
+		await pause(900);
+		assert.equal(await see(reading), false);
+		assert.equal(await seen("[data-composer-field]"), true);
 	});
 
 	it("gives each open pane a button where Duo keeps a place, and closes one from it", async () => {
