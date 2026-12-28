@@ -20,27 +20,42 @@
 	}
 }
 
-/* The strip has room below the clock, 174 points of it closed and 124 open (strip-bar.tsx): a group for the way to the
- * sidebar, one for the shown chat. */
+/* The strip below the clock (strip-bar.tsx): the way to the sidebar and the shown chat's buttons from the top, the bot at
+ * the foot, near the thumb. iOS centres the clock and the battery's ring 48 points from the glass's edge, and so stands
+ * every button; the ring is 41 points wide, they are 44, a finger's least, 8 apart, and the first is 28 below the ring in
+ * both poses. A keyboard takes the room from below (`--duo-room`): the bot comes up as far as the others, 8 below them.
+ * Open, all of it then ends at 316: what the keyboard with its suggestions leaves. */
 [data-duo-bar] {
+	--duo-button: 44px;
+	--duo-top: 176px;
+
 	position: fixed;
 	z-index: 1;
-	top: 186px;
-	right: 0;
+	top: var(--duo-top);
+	right: calc(48px - var(--duo-button) / 2);
 	display: flex;
 	flex-direction: column;
-	align-items: center;
-	gap: var(--semantic-dimension-space-gap-medium);
-	inline-size: env(safe-area-inset-right);
+	gap: 8px;
+	inline-size: var(--duo-button);
+	min-block-size: calc(min(100dvh, var(--duo-room, 100dvh)) - var(--duo-top) - env(safe-area-inset-bottom, 0px) - 8px);
+	pointer-events: none;
+
+	& > * {
+		pointer-events: auto;
+	}
+
+	& > [data-bot-place] {
+		margin-block-start: auto;
+	}
 
 	& [data-icon-button] {
 		position: relative;
-		inline-size: 46px;
-		block-size: 48px;
-		border-radius: 23px;
+		inline-size: var(--duo-button);
+		block-size: var(--duo-button);
+		border-radius: calc(var(--duo-button) / 2);
 	}
 
-	& svg {
+	& svg:not([data-bot-face]) {
 		inline-size: 24px;
 		block-size: 24px;
 	}
@@ -51,29 +66,54 @@
 }
 
 [data-duo-open] [data-duo-bar] {
-	top: 136px;
+	--duo-top: 124px;
 }
 
+/* Its line is drawn inside, so a group is as large as its buttons. */
 [data-duo-group] {
 	display: flex;
 	flex-direction: column;
-	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
-	border-radius: 24px;
+	border-radius: calc(var(--duo-button) / 2);
+	outline: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	outline-offset: calc(-1 * var(--semantic-dimension-border-width-default));
 
 	&:empty {
 		display: none;
+	}
+
+	&[data-duo-covered] {
+		visibility: hidden;
 	}
 }
 
 [data-duo-badge] {
 	position: absolute;
-	inset-block-start: 9px;
-	inset-inline-end: 7px;
+	inset-block-start: 8px;
+	inset-inline-end: 8px;
 	inline-size: 9px;
 	block-size: 9px;
 	border-radius: 50%;
 	background: var(--semantic-color-icon-information);
 	box-shadow: 0 0 0 2px var(--semantic-color-background-canvas);
+}
+
+/* What the bot says stands beside the strip, above the message box: its one line closed, its two open. */
+[data-duo-buttons] [data-bot-place] [data-peek] {
+	inset-block: auto 58px;
+	translate: none;
+
+	&::before {
+		display: none;
+	}
+}
+
+[data-duo-buttons][data-duo-open] [data-bot-place] [data-peek] {
+	inset-block-end: 96px;
+}
+
+/* While the sidebar shows the bot, he speaks there. */
+:root:has([data-coding-sidebar]:not([data-collapsed])) [data-bot-place] [data-peek] {
+	display: none;
 }
 
 /* What a button of the bar opens, beside it. */
@@ -140,38 +180,6 @@
 	/* Closed and only Chat is open: tabs with one tab say nothing. */
 	& [data-coding-strip]:not(:has([data-coding-strip-views] > *)) {
 		display: none;
-	}
-
-	/* With the Bots plugin: the bot's face from the title bar, in a bubble of its own near the thumb. */
-	& [data-title-bar] [data-bot-bar] {
-		position: fixed;
-		inset: auto calc((env(safe-area-inset-right) - 50px) / 2) calc(env(safe-area-inset-bottom, 0px) + 8px) auto;
-		display: grid;
-		place-items: center;
-		inline-size: 50px;
-		block-size: 50px;
-		border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
-		border-radius: 50%;
-	}
-
-	/* It stands here with news too, not on the message box. */
-	& [data-title-bar] [data-bot-bar] > a:not([data-peek]) {
-		align-items: center;
-		inline-size: 40px;
-		block-size: 40px;
-	}
-
-	/* What it says stands over its head, clear of Send. */
-	& [data-bot-bar] [data-peek] {
-		inset: auto 0 calc(100% + 12px) auto;
-
-		&::before {
-			display: none;
-		}
-	}
-
-	&[data-duo-open] [data-bot-bar] [data-peek] {
-		inset-block-end: calc(100% + 46px);
 	}
 
 	& [data-top-bar="phone"] [data-title-bar-slot="title"] {

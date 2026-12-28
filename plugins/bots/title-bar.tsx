@@ -1,19 +1,22 @@
 // The title bar while the sidebar is out of view (a phone, a collapsed sidebar): a bot's own chat is titled with its
 // face, and every other chat has the bot's face at the bar's end, one press away. With an answer or a failure it comes
 // down from there, says for a moment what it is, and stands on the message box until that is read.
+//
+// A page with a place of its own for the bot (an element with `data-bot-place`: Duo's, beside an iPhone Duo's clock) has
+// it there instead, in every chat and on every page, and it speaks from there.
 import type { ChildRow, SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
-import { useLinks, useLocate, useMessages, useWorkspace } from "@earendil-works/pi-roam/v1/web";
+import { createPortal, useLinks, useLocate, useMessages, useWorkspace } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarItem, TitleBarTitle, type TitleBarViewProps } from "@earendil-works/pi-roam/v1/web/chrome";
 import type { CodingScreenTitleProps } from "@earendil-works/pi-roam/v1/web/coding";
 import { SessionMark } from "@earendil-works/pi-roam/v1/web/sessions";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import styles from "./bots.module.css";
 import { Bubble } from "./bubble.tsx";
 import { Face } from "./face.tsx";
 import { messages } from "./messages.ts";
 import { botsPlugin } from "./plugin.ts";
-import { type Bot, isBot, useBot, useSeen } from "./use-bot.ts";
+import { type Bot, isBot, useBot, useNoteRoot, useRootSeen, useSeen } from "./use-bot.ts";
 
 const CHILDREN = ["children"] as const;
 const FACE_ITEM = botsPlugin.id("face");
@@ -26,6 +29,41 @@ function useChildren(workspace: WorkspaceId | undefined): readonly ChildRow[] {
 	return hold.kind === "ready" ? (hold.held.data.children?.rows ?? NONE) : NONE;
 }
 const NONE: readonly ChildRow[] = [];
+
+/** The bots right below `root` as the sidebar lists them; the bar shows the first. */
+function useFirstBot(root: WorkspaceId | undefined): ChildRow | undefined {
+	return useChildren(root)
+		.filter((row) => row.kind === Project.name && isBot(row))
+		.sort((a, b) => (a.workspace < b.workspace ? -1 : 1))[0];
+}
+
+const findPlace = () => document.querySelector("[data-bot-place]");
+const followPlace = (changed: () => void) => {
+	const watch = new MutationObserver(changed);
+	watch.observe(document.body, { childList: true });
+	return () => watch.disconnect();
+};
+/** The page's own place for the bot, where it has one. */
+const usePlace = () => useSyncExternalStore(followPlace, findPlace);
+
+/** The bot in the page's own place for it. */
+export function PlacedBot() {
+	const place = usePlace();
+	const root = useRootSeen();
+	const bot = useFirstBot(place === null ? undefined : root);
+	return place === null || bot === undefined ? null : createPortal(<Placed bot={bot} />, place);
+}
+
+function Placed({ bot }: { readonly bot: ChildRow }) {
+	return (
+		<BarFace
+			bot={useBot(bot.name, useChildren(bot.workspace))}
+			name={bot.name}
+			placed={true}
+			project={bot.workspace}
+		/>
+	);
+}
 
 /** The title of what the coding app shows (see the file's head); the built-in's wherever no bot is concerned. */
 export function ScreenTitle({ shows, BuiltIn }: CodingScreenTitleProps) {
@@ -46,12 +84,9 @@ function SessionTitle({
 	const shown = session as string as WorkspaceId;
 	const located = useLocate({ kind: "workspace", workspace: shown });
 	const root = located.kind === "ready" ? located.path[0]?.workspace : undefined;
-	const bots = useChildren(root)
-		.filter((row) => row.kind === Project.name && isBot(row))
-		.sort((a, b) => (a.workspace < b.workspace ? -1 : 1));
+	useNoteRoot(root);
+	const first = useFirstBot(root);
 	const builtIn = <BuiltIn shows={{ kind: "session", session }} />;
-	// One face in the bar: the first bot's, as the sidebar lists them.
-	const [first] = bots;
 	return first === undefined ? builtIn : <WithBot bot={first} builtIn={builtIn} shown={shown} />;
 }
 
@@ -65,6 +100,7 @@ function WithBot({
 	readonly builtIn: React.ReactNode;
 }) {
 	const bot = useBot(row.name, useChildren(row.workspace));
+	const placed = usePlace() !== null;
 	useSeen(
 		bot.chats.find((each) => each.workspace === shown),
 		true,
@@ -80,6 +116,7 @@ function WithBot({
 				}
 			/>
 		);
+	if (placed) return builtIn;
 	return (
 		<>
 			{builtIn}
@@ -90,7 +127,17 @@ function WithBot({
 	);
 }
 
-function BarFace({ bot, name, project }: { readonly bot: Bot; readonly name: string; readonly project: WorkspaceId }) {
+function BarFace({
+	bot,
+	name,
+	project,
+	placed = false,
+}: {
+	readonly bot: Bot;
+	readonly name: string;
+	readonly project: WorkspaceId;
+	readonly placed?: boolean;
+}) {
 	const { t } = useMessages(messages);
 	const links = useLinks();
 	const { main, standing, unread } = bot;
@@ -99,7 +146,11 @@ function BarFace({ bot, name, project }: { readonly bot: Bot; readonly name: str
 	const at = news ? `${standing.mood}:${standing.chat?.workspace}:${standing.chat?.touchedAt}` : undefined;
 	const peeks = usePeek(at);
 	return (
-		<span className={styles.bar} data-bot-bar="" data-bot-news={peeks ? "speaking" : news ? "standing" : undefined}>
+		<span
+			className={styles.bar}
+			data-bot-bar=""
+			data-bot-news={placed ? undefined : peeks ? "speaking" : news ? "standing" : undefined}
+		>
 			<a
 				aria-label={
 					news ? `${t("goTo", name)}. ${t(standing.mood === "failed" ? "failed" : "answer")}` : t("goTo", name)

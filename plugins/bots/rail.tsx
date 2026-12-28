@@ -26,7 +26,7 @@ import { Bubble } from "./bubble.tsx";
 import { Face } from "./face.tsx";
 import { messages } from "./messages.ts";
 import { botsPlugin } from "./plugin.ts";
-import { type Bot, isBot, markBot, useBot, useMarking, useOpen, useSeen } from "./use-bot.ts";
+import { type Bot, isBot, markBot, useBot, useMarking, useNoteRoot, useOpen, useSeen } from "./use-bot.ts";
 
 type SectionProps = { readonly root: WorkspaceId; readonly model: RailModel };
 type PlaceRow = RailRow & { readonly kind: "workspace" };
@@ -59,6 +59,7 @@ function BotsSection({ root, model }: SectionProps) {
 	const { t } = useMessages(messages);
 	const label = useId();
 	useMarking();
+	useNoteRoot(root);
 	const { bots } = usePlaces({ root, model });
 	if (bots.length === 0) return null;
 	return (

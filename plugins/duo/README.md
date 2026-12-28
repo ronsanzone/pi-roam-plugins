@@ -8,7 +8,7 @@ Other phones, tablets and computers don't change.
 
 ## What it does
 
-- **Beside the clock:** buttons for the sidebar, the views beside the chat, and **⋯** with the chat's model, location, usage, **Share…** and **Session info**. **⋯** replaces the row under the message box. With [Bots](../bots/README.md) on, the bot is there too while the sidebar is hidden.
+- **Beside the clock:** buttons for the sidebar, the views beside the chat, and **⋯** with the chat's model, location, usage, **Share…** and **Session info**. **⋯** replaces the row under the message box. With [Bots](../bots/README.md) on, the bot is there too.
 - **Closed:** no tabs while only Chat is open, and a one-line message box.
 - **Open, held sideways:** two columns that meet at the fold. A view opened beside the chat replaces the sidebar until you close it. Drag the divider to resize.
 - **Opening and closing:** your reading position is kept.

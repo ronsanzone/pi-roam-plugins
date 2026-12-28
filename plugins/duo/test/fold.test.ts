@@ -177,6 +177,60 @@ describe("the page on an iPhone Duo", BROWSER, () => {
 		await close();
 	});
 
+	it("stands in one line under the clock, the bot at the foot until a keyboard takes the room, then gives way from below", async () => {
+		// The Bots plugin fills the last place; here something stands in for it.
+		await see(
+			`document.querySelector("[data-bot-place]").append(Object.assign(document.createElement("div"), { style: "height:44px" }))`,
+		);
+		const groups = `[...document.querySelectorAll("[data-duo-bar] > *")].map((e) => { const r = e.getBoundingClientRect(); return [r.top, r.height, r.width, innerWidth - (r.left + r.right) / 2, getComputedStyle(e).visibility].join(" "); })`;
+		const stack = (top: number, seen: number) =>
+			[0, 52, 148].map((down, n) => `${top + down} ${n === 1 ? 88 : 44} 44 48 ${n < seen ? "visible" : "hidden"}`);
+		assert.deepEqual(await see(groups), stack(176, 3, 592));
+		await open();
+		assert.deepEqual(await see(groups), stack(124, 3, 583));
+		for (const [height, seen] of [
+			[317, 3],
+			[300, 2],
+			[250, 1],
+		] as const) {
+			await pose({ ...OPEN, height });
+			assert.deepEqual(await see(groups), stack(124, seen), `${height}`);
+		}
+		// Also where the keyboard lies over a page that keeps its height.
+		await pose(OPEN);
+		await see(
+			`Object.defineProperty(visualViewport, "height", { configurable: true, value: 317 }); visualViewport.dispatchEvent(new Event("resize"))`,
+		);
+		assert.deepEqual(await see(groups), stack(124, 3));
+		await see(`delete visualViewport.height; visualViewport.dispatchEvent(new Event("resize"))`);
+		assert.deepEqual(await see(groups), stack(124, 3, 583));
+		await see(`document.querySelector("[data-bot-place]").replaceChildren()`);
+	});
+
+	it("takes back iOS's push of a page that ends at the keyboard already, and no other", async () => {
+		const box = `document.querySelector("[data-composer-field] [contenteditable], [data-composer-field] textarea")`;
+		const push = async (height: number) => {
+			await pose({ ...OPEN, height });
+			await see(`${box}.focus()`);
+			await see(
+				`(() => { const s = new CSSStyleSheet(); s.replaceSync(":root { height: ${height + 128}px !important }"); document.adoptedStyleSheets = [s]; scrollTo(0, 128); })()`,
+			);
+		};
+		await push(317);
+		assert.equal(await see("scrollY"), 128);
+		await see(`visualViewport.dispatchEvent(new Event("resize"))`);
+		await when("the page at its top", "scrollY === 0");
+		// The keyboard lies over the page, which keeps its height: the push is what shows the box.
+		await push(669);
+		await see(
+			`Object.defineProperty(visualViewport, "height", { configurable: true, value: 317 }); visualViewport.dispatchEvent(new Event("resize"))`,
+		);
+		await pause(1000);
+		assert.equal(await see("scrollY"), 128);
+		await see(`delete visualViewport.height; document.adoptedStyleSheets = []; scrollTo(0, 0); ${box}.blur()`);
+		await close();
+	});
+
 	it("says behind ⋯ what stood under the message box", async () => {
 		await see(`document.querySelectorAll("[data-duo-bar] button")[2].click()`);
 		await when(

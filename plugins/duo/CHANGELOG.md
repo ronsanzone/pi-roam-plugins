@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.0]
+
+### Changed
+
+- The buttons and the bot stand in line with the clock, all 44 points wide.
+- With the new Bots, the bot is always at the foot of the strip, also while the sidebar is open.
+- The keyboard moves the bot up, below the buttons. Where there is still too little room, the bot goes first, then the chat's buttons. The sidebar button stays.
+
+### Fixed
+
+- The bot no longer lies on the buttons while the keyboard is open.
+- The message box sits at the keyboard. iOS 27.3 could push it far up and leave a blank space below.
+
 ## [0.3.3]
 
 ### Fixed

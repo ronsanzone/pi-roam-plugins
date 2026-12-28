@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.0]
+
+### Added
+
+- With the new Duo, the bot has a fixed place beside the iPhone Duo's clock, whatever you have open.
+
 ## [0.4.0]
 
 ### Changed
