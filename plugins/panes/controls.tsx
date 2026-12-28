@@ -2,34 +2,29 @@
 
 import { IconButton } from "@earendil-works/elanor-react";
 import {
-	ChoiceRow,
 	type Command,
 	DescriptionIcon,
 	Menu,
 	MoreHorizIcon,
 	OpenInFullIcon,
-	RowList,
-	RowSheet,
 	useCommand,
 	useKindIcon,
 	useMessages,
 	useNarrowViewport,
 	usePopup,
-	ViewAgendaIcon,
 } from "@earendil-works/pi-roam/v1/web";
 import { useSessionTabs } from "@earendil-works/pi-roam/v1/web/coding";
 import { useCommandsVersion } from "@earendil-works/pi-roam/v1/web/kit";
 import type { PaneTabMenuProps } from "@earendil-works/pi-roam/v1/web/layout";
 import { useEffect, useRef, useState } from "react";
-import { useFull } from "./full.ts";
 import { CloseFullscreenIcon, SplitDownIcon, SplitRightIcon } from "./icons.tsx";
 import { KeyedButton } from "./keyed-button.tsx";
 import { messages } from "./messages.ts";
 import { type Edge, groupOf, newestHandler, ours, Split, split, splitFor, Zoom, zoom } from "./pane-commands.ts";
-import { PhoneZoom, useDuoPlace } from "./phone-zoom.tsx";
+import { PhoneRow } from "./phone.tsx";
 
 export function Controls(props: PaneTabMenuProps) {
-	return useNarrowViewport() ? <Phone {...props} /> : <Desk {...props} />;
+	return useNarrowViewport() ? <PhoneRow {...props} /> : <Desk {...props} />;
 }
 
 function Desk({ tabs, shown, onShow }: PaneTabMenuProps) {
@@ -215,57 +210,5 @@ function List({ tabs, shown, onShow }: Omit<PaneTabMenuProps, "onClose">) {
 				</Menu.Positioner>
 			</Menu.Portal>
 		</Menu.Root>
-	);
-}
-
-function Phone({ tabs, shown, onShow }: PaneTabMenuProps) {
-	const { t } = useMessages(messages);
-	const full = useFull();
-	const place = useDuoPlace();
-	const [open, setOpen] = useState(false);
-	return (
-		<span data-panes-controls="phone">
-			<PhoneZoom place={place} />
-			{place === null ? (
-				<IconButton
-					aria-label={t("zoom")}
-					data-panes-act="zoom"
-					hierarchy="tertiary"
-					onClick={() => full.set(true)}
-				>
-					<OpenInFullIcon />
-				</IconButton>
-			) : null}
-			{tabs.length > 1 ? (
-				<IconButton aria-label={t("tabs")} hierarchy="tertiary" onClick={() => setOpen(true)}>
-					<MoreHorizIcon />
-				</IconButton>
-			) : null}
-			{open ? (
-				<RowSheet
-					Icon={ViewAgendaIcon}
-					line={null}
-					onClose={() => setOpen(false)}
-					title={t("openTabs", tabs.length)}
-				>
-					{({ close }) => (
-						<RowList>
-							{tabs.map((tab) => (
-								<ChoiceRow
-									current={tab.pane === shown}
-									Icon={tab.icon ?? DescriptionIcon}
-									key={tab.pane}
-									name={tab.title}
-									onChoose={() => {
-										close();
-										onShow(tab.pane);
-									}}
-								/>
-							))}
-						</RowList>
-					)}
-				</RowSheet>
-			) : null}
-		</span>
 	);
 }

@@ -9,7 +9,10 @@ Adds icons to split and zoom a pane at the end of its tabs, and a zoom that cove
 - **Zoom:** the pane grows over the others and the sidebar. The lit button, or the same key, leads back. A dot on it means something new opened behind.
 - **⋯** with the list of tabs is there when some don't fit.
 
-- **On a phone** the zoom hides the title, the tabs and the message box. Two buttons stay: write, and the way back. On an iPhone Duo they stand in the strip of [Duo](../duo/README.md), and a zoom stays as you fold it.
+On a phone a pane has the screen to itself, so there is no zoom:
+
+- **One row on top** has the way to the sidebar, the tabs, **+** and **⋯**. The chat's name is in the sidebar. The message box is one line until you press it, and the chat's text is a little smaller.
+- **iPhone Duo, closed,** with [Duo](../duo/README.md) on: no row. Each open pane has a button beside the clock, up to five. Press the shown one again, or hold any, for its name and **Close**.
 
 With "Reduce motion" on, nothing moves.
 
