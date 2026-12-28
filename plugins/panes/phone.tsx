@@ -22,7 +22,7 @@ import {
 import type { PaneTabMenuProps } from "@earendil-works/pi-roam/v1/web/layout";
 import { type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { write } from "./bars.ts";
+import { isReading, write } from "./bars.ts";
 import { messages } from "./messages.ts";
 
 type Tab = PaneTabMenuProps["tabs"][number];
@@ -162,6 +162,8 @@ function PaneButton(props: {
 					// The press that was held has opened the card already.
 					if (press.current.held) press.current.held = false;
 					else if (!current) props.onShow();
+					// The chat's own, while its message box is away: it brings the box, with the caret in it.
+					else if (!tab.closable && isReading()) write();
 					else if (tab.closable) popup.onOpenChange(true);
 				}}
 				onContextMenu={(event) => event.preventDefault()}

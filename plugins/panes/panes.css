@@ -329,6 +329,8 @@
 		/* What Pi itself keeps free, for a line over the message box, and the box's own height. */
 		--panes-room: calc(var(--transcript-dock-overlap, 0px) + var(--panes-dock, 0px));
 
+		/* The box slid away below would give what holds the chat something to scroll. */
+		overflow-y: clip;
 		position: relative;
 
 		& > [data-transcript] {

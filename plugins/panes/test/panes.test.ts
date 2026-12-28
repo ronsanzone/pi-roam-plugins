@@ -256,10 +256,21 @@ describe("the panes of a session", BROWSER, () => {
 			[await seen("[data-composer-field]"), await seen("[data-coding-strip]"), await seen("[data-panes-pill]")],
 			[false, false, true],
 		);
+		// The box slid away leaves nothing around the chat to scroll; it once did, and a flick at the chat's end moved that.
+		const around = `(() => { const out = []; for (let e = document.querySelector("[data-transcript-scroller]").parentElement; e; e = e.parentElement) if (/auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight) out.push(e.outerHTML.slice(0, 80)); return out.join(); })()`;
+		assert.equal(await see(around), "");
 		await see(`document.querySelector("[data-panes-write]").click()`);
 		await when("the message box", `!${reading} && document.activeElement?.closest("[data-composer]")`);
 		await see("document.activeElement.blur()");
 		assert.equal(await see(word), before);
+		for (let flick = 0; flick < 9; flick++) {
+			await drag(760, 200);
+			await touch("touchEnd");
+			await pause(60);
+		}
+		await pause(900);
+		assert.equal(await see(reading), false);
+		assert.equal(await seen("[data-composer-field]"), true);
 	});
 
 	it("gives each open pane a button where Duo keeps a place, and closes one from it", async () => {

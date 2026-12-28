@@ -12,8 +12,8 @@ const CHAT = "[data-transcript-scroller]";
 const SHOWN = "[data-coding-strip-body]:not([hidden])";
 const FIELD = "[data-composer-field] :is([contenteditable], textarea)";
 
-/** Without a scroll event for so long, a scroll is at rest; not every browser says when it ends. */
-const REST = 150;
+/** Without a scroll event or a touch for so long, a scroll is at rest: longer than between two quick flicks. */
+const REST = 300;
 /** Within so many points of its end or top the reader is there. */
 const THERE = 6;
 /** Down a view by more than the row of tabs is high. */
@@ -25,7 +25,8 @@ export const MOVE: KeyframeAnimationOptions = { duration: 320, easing: "cubic-be
 function sourceOf(target: EventTarget | null): HTMLElement | null {
 	if (!(target instanceof HTMLElement)) return null;
 	if (target.matches(CHAT)) return target;
-	const view = matchMedia(NARROW).matches ? target.closest(SHOWN) : null;
+	// What holds the chat is no view, should it ever scroll.
+	const view = matchMedia(NARROW).matches && target.querySelector(CHAT) === null ? target.closest(SHOWN) : null;
 	return view !== null && target.clientHeight > view.clientHeight / 2 ? target : null;
 }
 
@@ -37,8 +38,11 @@ function away(source: HTMLElement): number {
 		: -source.scrollTop;
 }
 
+/** With the caret or words in it the message box stays. */
 const writing = () =>
-	document.activeElement?.closest("[data-composer]") != null || root.hasAttribute("data-duo-keyboard");
+	document.activeElement?.closest("[data-composer]") != null ||
+	root.hasAttribute("data-duo-keyboard") ||
+	document.querySelector(`:has(> [data-transcript]) [data-composer]:not([data-empty])`) !== null;
 
 let gone: ResizeObserver | undefined;
 let source: HTMLElement | undefined;
@@ -66,11 +70,11 @@ function setReading(from: HTMLElement | undefined): void {
 		view.animate({ translate: [`0 ${by}px`, "0 0"] }, MOVE);
 }
 
-export const showBars = () => setReading(undefined);
+export const isReading = () => root.hasAttribute("data-panes-reading");
 
 /** Shows the message box and puts the caret in it, in the press that asked: iOS brings its keyboard only then. */
 export function write(): void {
-	showBars();
+	setReading(undefined);
 	document.querySelector<HTMLElement>(FIELD)?.focus({ preventScroll: true });
 }
 
@@ -106,7 +110,7 @@ export function watchBars(): () => void {
 		soon();
 	};
 	const ended = (event: Event) => {
-		if (event.target === last) rest();
+		if (event.target === last) soon();
 	};
 	const taken = (event: Event) => {
 		for (let at = event.target instanceof Element ? event.target : null; at !== null; at = at.parentElement)
@@ -114,6 +118,7 @@ export function watchBars(): () => void {
 	};
 	const touched = (event: TouchEvent) => {
 		fingers = event.touches.length;
+		clearTimeout(timer);
 		if (event.type === "touchstart") taken(event);
 		else if (fingers === 0) soon();
 	};
