@@ -13,7 +13,10 @@ export const messages = wakePlugin.messages({
 		busy: "Its last run is still under way.",
 
 		page: "Automations",
-		view: "Automations",
+		pageFailing: (n: number) => `Automations: ${n} failing`,
+		openPage: "Open Automations",
+		openTerms: "routines schedule reminders cron",
+		notYours: "Only an admin of this Pi sees every automation.",
 		failing: many("One automation is failing", (n) => `${n} automations are failing`),
 		search: "Search automations",
 		create: "New automation",

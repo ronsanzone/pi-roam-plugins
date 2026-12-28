@@ -95,11 +95,16 @@
 	grid-row: 1 / span 2;
 	grid-column: 3;
 }
-.dot {
-	inline-size: 8px;
-	block-size: 8px;
-	border-radius: 50%;
-	background: var(--semantic-color-icon-negative);
+/* The sidebar's button: its mark at the row's end, where a session has its own. */
+.rail > :last-child:has(.railMark) {
+	flex: 1;
+}
+.railMark {
+	margin-inline-start: auto;
+}
+.refused {
+	margin: var(--semantic-dimension-space-padding-x-large);
+	color: var(--semantic-color-text-secondary);
 }
 
 .main {
@@ -116,6 +121,42 @@
 	flex-direction: column;
 	gap: var(--semantic-dimension-space-gap-large);
 	max-inline-size: 48rem;
+}
+.detail {
+	container-type: inline-size;
+	max-inline-size: 76rem;
+}
+/* What it does beside what came of it; in one column, the last run comes first and the older ones last. */
+.columns {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-large);
+}
+.column {
+	display: contents;
+}
+.column + .column > * {
+	order: -1;
+}
+.column + .column > [data-earlier] {
+	order: 1;
+}
+@container (min-width: 52rem) {
+	.columns {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: var(--semantic-dimension-space-gap-xx-large, 2rem);
+		align-items: start;
+	}
+	.column {
+		display: flex;
+		flex-direction: column;
+		gap: var(--semantic-dimension-space-gap-large);
+		min-inline-size: 0;
+	}
+	.column + .column > :is(*, [data-earlier]) {
+		order: 0;
+	}
 }
 .acts {
 	display: flex;
@@ -162,6 +203,10 @@
 .code {
 	max-block-size: 24rem;
 	overflow: auto;
+}
+.code :is(pre, code) {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
 }
 .link {
 	color: inherit;
@@ -285,7 +330,7 @@
 	}
 	.main,
 	.side {
-		padding-inline: var(--semantic-dimension-space-padding-medium);
+		padding-inline: var(--semantic-dimension-space-padding-large);
 	}
 }
 

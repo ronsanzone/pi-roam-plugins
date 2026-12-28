@@ -1,5 +1,5 @@
-// The Automations page (`ronsanzone.wake.board`): every automation of this Pi on one screen, a fixed thing of Pi. It
-// only shows them; each is changed as the thing it is. Data only.
+// The Automations page (`ronsanzone.wake.board`): every automation of this Pi, a fixed thing of Pi the
+// app reads. It only shows them; each is changed as the thing it is. Data only.
 import { admin, arr, type IdOf, obj, type Static, str, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { Automation, RoutineId } from "./contract.ts";
 import { messages } from "./messages.ts";
@@ -16,4 +16,5 @@ export const BoardKind = wakePlugin.thing("board", {
 	input: obj({}),
 });
 export type BoardId = IdOf<typeof BoardKind>;
-export const BoardView = wakePlugin.view("automations");
+/** The page, an app of its own. */
+export const AutomationsApp = wakePlugin.app("app");

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0]
+
+### Changed
+
+- Automations is an app of its own: open it from its tile on Home, the button below Search in the sidebar, or the command menu (Open Automations). It no longer sits among your chats.
+- What an automation does and its runs stand side by side where there is room.
+- Long commands and code wrap.
+
 ## [0.2.2]
 
 ### Changed

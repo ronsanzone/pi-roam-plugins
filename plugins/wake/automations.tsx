@@ -1,6 +1,6 @@
 // The Automations page: every automation of this Pi, by whether it runs, and the one chosen beside the list.
 import { Button } from "@earendil-works/elanor-react";
-import { idOf } from "@earendil-works/pi-roam/v1";
+import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	AddIcon,
 	ArrowBackIcon,
@@ -9,20 +9,20 @@ import {
 	type RouteShape,
 	SearchField,
 	TerminalIcon,
-	type ThingViewProps,
+	useLinks,
 	useThing,
 	useWorkspace,
+	type ViewRoute,
 } from "@earendil-works/pi-roam/v1/web";
-import { type RailRow, StartComposer } from "@earendil-works/pi-roam/v1/web/coding";
+import { StartComposer } from "@earendil-works/pi-roam/v1/web/coding";
 import { SessionMark } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useState } from "react";
 import styles from "./automations.module.css";
-import { BoardKind, type BoardRow } from "./board.ts";
+import type { BoardRow } from "./board.ts";
 import { RoutineKind } from "./contract.ts";
-import { Detail, isDone, isFailing } from "./detail.tsx";
+import { Detail, IN_CODING, isDone, isFailing } from "./detail.tsx";
 import { useWords } from "./words.ts";
 
-export const BOARD_READ = ["rows"] as const;
 /** What is open beside the list: an automation by id, or a new one's start. */
 export const boardRoute: RouteShape<string | undefined> = {
 	parse: ([chosen, ...inner]) => ({ value: chosen, inner }),
@@ -43,13 +43,17 @@ const inOrder = (a: BoardRow, b: BoardRow) =>
 	(b.automation.history[0]?.at ?? 0) - (a.automation.history[0]?.at ?? 0);
 
 export function AutomationsPage({
-	held,
+	rows,
 	route,
-	workspace,
-}: ThingViewProps<typeof BoardKind, typeof BOARD_READ, string | undefined>) {
+	pi,
+}: {
+	readonly rows: readonly BoardRow[];
+	readonly route: ViewRoute<string | undefined>;
+	readonly pi: WorkspaceId;
+}) {
 	const { t, trigger } = useWords();
+	const links = useLinks();
 	const [query, setQuery] = useState("");
-	const { rows } = held.data;
 	const wanted = query.trim().toLowerCase();
 	const found = rows
 		.filter((row) => [row.name, bodyOf(row), trigger(row.automation)].join("\n").toLowerCase().includes(wanted))
@@ -112,7 +116,10 @@ export function AutomationsPage({
 					<div className={styles.start} data-automations-start="">
 						<h2 className={styles.title}>{t(rows.length === 0 ? "emptyTitle" : "create")}</h2>
 						<p className={styles.quiet}>{t("createHint")}</p>
-						<StartComposer place={workspace} />
+						<StartComposer
+							onStarted={(session) => links.open({ kind: "workspace", workspace: session }, IN_CODING)}
+							place={pi}
+						/>
 					</div>
 				) : beside === undefined ? null : (
 					<Chosen key={beside.thing} onGone={() => route.replace(undefined)} row={beside} />
@@ -183,16 +190,4 @@ function Chosen({ row, onGone }: { readonly row: BoardRow; readonly onGone: () =
 			workspace={workspace}
 		/>
 	);
-}
-
-/** The page's row in the sidebar has a mark while something fails. */
-export function RowMark({ row }: { readonly row: RailRow }) {
-	const { t } = useWords();
-	const thing = row.kind === "thing" ? idOf(BoardKind, { thing: row.thing, kind: row.thingKind }) : undefined;
-	const hold = useThing(BoardKind, row.workspace, thing, BOARD_READ);
-	if (hold.kind !== "ready") return null;
-	const failing = hold.held.data.rows.filter(({ automation }) => !isDone(automation) && isFailing(automation)).length;
-	if (failing === 0) return null;
-	const words = t("failing", failing);
-	return <span aria-label={words} className={styles.dot} role="img" title={words} />;
 }

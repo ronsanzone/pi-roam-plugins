@@ -2,6 +2,7 @@
 // page's right side, and the thing's own Settings.
 import { Button, CodeSnippet } from "@earendil-works/elanor-react";
 import { type Context, type JsonValue, sessionOf, uuidv7, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { AgentConversation, ROOT_MAIN } from "@earendil-works/pi-roam/v1/sessions";
 import {
@@ -21,6 +22,8 @@ import { EditForm } from "./edit.tsx";
 import { useWords } from "./words.ts";
 
 export type Editing = Access<typeof RoutineKind.contract, "edit">;
+/** Sessions show in Coding: without a word a link stays in the app it is in. */
+export const IN_CODING = { kind: "app", app: CodingApp } as const;
 const INFO = ["info"] as const;
 const NO_READ = [] as const;
 
@@ -104,29 +107,35 @@ export function Detail({ workspace, name, automation, edit, remove }: Props) {
 			) : (
 				<>
 					<Facts automation={automation} workspace={workspace} />
-					{last === undefined ? (
-						<p className={styles.quiet}>{t("noRuns")}</p>
-					) : (
-						<section className={styles.part}>
-							<h3 className={styles.label}>{t("lastRun")}</h3>
-							<RunRow first name={name} run={last} workspace={workspace} />
-						</section>
-					)}
-					<Does does={does} />
-					{automation.state === null ? null : (
-						<section className={styles.part}>
-							<h3 className={styles.label}>{t("state")}</h3>
-							<CodeSnippet className={styles.code}>{shown(automation.state)}</CodeSnippet>
-						</section>
-					)}
-					{earlier.length === 0 ? null : (
-						<section className={styles.part}>
-							<h3 className={styles.label}>{t("history")}</h3>
-							{earlier.map((run) => (
-								<RunRow key={run.id} name={name} run={run} workspace={workspace} />
-							))}
-						</section>
-					)}
+					<div className={styles.columns}>
+						<div className={styles.column}>
+							<Does does={does} />
+							{automation.state === null ? null : (
+								<section className={styles.part}>
+									<h3 className={styles.label}>{t("state")}</h3>
+									<CodeSnippet className={styles.code}>{shown(automation.state)}</CodeSnippet>
+								</section>
+							)}
+						</div>
+						<div className={styles.column}>
+							{last === undefined ? (
+								<p className={styles.quiet}>{t("noRuns")}</p>
+							) : (
+								<section className={styles.part}>
+									<h3 className={styles.label}>{t("lastRun")}</h3>
+									<RunRow first name={name} run={last} workspace={workspace} />
+								</section>
+							)}
+							{earlier.length === 0 ? null : (
+								<section className={styles.part} data-earlier="">
+									<h3 className={styles.label}>{t("history")}</h3>
+									{earlier.map((run) => (
+										<RunRow key={run.id} name={name} run={run} workspace={workspace} />
+									))}
+								</section>
+							)}
+						</div>
+					</div>
 				</>
 			)}
 		</article>
@@ -154,7 +163,7 @@ function Facts({ automation, workspace }: { readonly automation: Automation; rea
 		[t("runCount"), String(runs)],
 		[
 			t("inSession"),
-			<a className={styles.link} href={links.href({ kind: "workspace", workspace })} key="session">
+			<a className={styles.link} href={links.href({ kind: "workspace", workspace }, IN_CODING)} key="session">
 				{place.kind === "ready" ? place.held.data.info.name : "…"}
 			</a>,
 		],
@@ -238,7 +247,7 @@ function RunRow({
 						className={styles.link}
 						href={links.href(
 							{ kind: "workspace", workspace },
-							{ kind: "piece", piece: ["~side", SubagentPane.part, conversation] },
+							{ ...IN_CODING, piece: ["~side", SubagentPane.part, conversation] },
 						)}
 					>
 						{t("openRun")}
@@ -283,7 +292,7 @@ function Fix({
 							{ parts: [t("fixPrompt", name, said)], whenBusy: "followUp", requestId: uuidv7() },
 							ctx,
 						);
-						links.open({ kind: "workspace", workspace });
+						links.open({ kind: "workspace", workspace }, IN_CODING);
 					})
 				}
 				data-automation-fix=""

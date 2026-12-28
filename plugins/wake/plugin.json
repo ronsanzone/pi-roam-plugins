@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "ronsanzone.wake",
-	"version": "0.2.2",
+	"version": "0.3.0",
 	"title": "Automations",
 	"description": "Ask an agent, run a command or run code at the times you choose, once or again and again, with a page that shows every run.",
 	"icon": "calendar_month",

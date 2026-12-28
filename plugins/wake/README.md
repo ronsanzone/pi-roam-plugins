@@ -6,7 +6,7 @@ Commands and code run without asking first, with the permissions of the session'
 
 ## Use
 
-Ask an agent, for example "every night at 2:30, run the backup script and tell me if it fails", or press **+** on the Automations page.
+Ask an agent, for example "every night at 2:30, run the backup script and tell me if it fails", or press **+** in the Automations app.
 
 | Action | Uses a model |
 |---|---|
@@ -17,7 +17,7 @@ Ask an agent, for example "every night at 2:30, run the backup script and tell m
 
 Schedules: once, at an interval, on weekdays, or by cron expression, with an optional end and time limit.
 
-The **Automations** page shows each one's next run and last 20 runs, with **Run now**, **Pause**, **Edit** and **Delete**. After a failure, **Fix in session** asks the agent to look into it.
+**Automations** is an app of its own: a tile on Home, a button below Search in the sidebar, and **Open Automations** in the command menu. It shows each one's next run and last 20 runs, with **Run now**, **Pause**, **Edit** and **Delete**. After a failure, **Fix in session** asks the agent to look into it. While something fails, the tile says so and the button has a red mark. Only admins of Pi see the app.
 
 ## Missed and failed runs
 

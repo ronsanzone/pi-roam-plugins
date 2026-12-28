@@ -132,8 +132,7 @@ return { state: { last: output, seen: (state?.seen ?? 0) + 1 } };`,
 	await make(day, "Send the invoice", { kind: "code", code: `return { done: true }` }, { kind: "in", minutes: 60 }, 1);
 }
 
-/** The page's row in the sidebar: a link to the thing. */
-const SIDEBAR = 'a[href*="/t/"]';
+const SIDEBAR = "[data-automations-open]";
 const ROW = (name: string) => `[data-automation-row][data-name="${name}"]`;
 
 describe("the Automations page", () => {
@@ -155,10 +154,18 @@ describe("the Automations page", () => {
 		await rm(folder, { recursive: true, force: true });
 	});
 
-	it("opens from the sidebar on what runs next, and shows a failure with its fix", BROWSER, async () => {
+	it("opens from Home on what runs next, and shows a failure with its fix", BROWSER, async () => {
 		const b = page.browser;
+		await b.colorScheme("light");
+		await page.open("/");
+		const tile = '[data-app-tile="ronsanzone.wake.tile"]';
+		await b.wait(says(tile, "Automations: 1 failing"));
+		await shot("home-light");
 		await page.open(`/at/w/${day}`);
-		await b.click(SIDEBAR);
+		await b.wait(`document.querySelector("[data-automations-open]") !== null`);
+		await shot("sidebar-light");
+		await page.open("/");
+		await b.click(tile);
 		await b.wait(says("[data-automations]", "Morning brief"));
 		assert.deepEqual(
 			await b.evaluate(
@@ -185,6 +192,12 @@ describe("the Automations page", () => {
 		await b.colorScheme("light");
 		await b.click("[data-automation-fix]");
 		await b.wait(says("body", "The token had expired."));
+		// A run opens in its session, in Coding.
+		await b.click(SIDEBAR);
+		await b.click(ROW("Morning brief"));
+		await b.wait(says("[data-automation-detail]", "Three meetings today"));
+		await b.click('[data-automation-detail] a[href*="~side"]');
+		await b.wait(says("body", 'Automation "Morning brief"'));
 	});
 
 	it("changes, pauses, runs and deletes one", BROWSER, async () => {
@@ -218,9 +231,8 @@ describe("the Automations page", () => {
 
 	it("is one screen at a time on a phone, and starts a new one", BROWSER, async () => {
 		const b = page.browser;
-		const at = (await b.evaluate<string>("location.pathname")).replace(/(\/t\/[^/]+).*/, "$1");
 		await b.size(PHONE);
-		await page.open(at);
+		await page.open("/?app=ronsanzone.wake.app");
 		await b.wait(says("[data-automations]", "Morning brief"));
 		await shot("phone-list");
 		await b.click(ROW("Morning brief"));
@@ -233,5 +245,12 @@ describe("the Automations page", () => {
 		await shot("phone-new");
 		await b.size(DESKTOP);
 		await shot("new-light");
+		await b.type(
+			"[data-automations-start] [contenteditable], [data-automations-start] textarea",
+			"Every day at 9, say hello.",
+		);
+		await b.enter();
+		await b.wait(`document.querySelector("[data-automations]") === null`);
+		await b.wait(says("body", "Every day at 9, say hello."));
 	});
 });

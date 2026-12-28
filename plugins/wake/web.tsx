@@ -1,14 +1,24 @@
-// Automations on the page: their own page, a single one's Settings part, and in the transcript the runs
+// Automations on the page: their own app and the ways there, a single one's Settings part, and in the transcript the runs
 // and the agent's calls.
 import { agentTool, defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { thingPage } from "@earendil-works/pi-roam/v1/web";
-import { CodingRailRows } from "@earendil-works/pi-roam/v1/web/coding";
+import { appView, command, pageHold, thingPage } from "@earendil-works/pi-roam/v1/web";
+import { CodingRailSections } from "@earendil-works/pi-roam/v1/web/coding";
+import { homePart } from "@earendil-works/pi-roam/v1/web/home";
 import { entryRenderer, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
-import { AutomationsPage, BOARD_READ, boardRoute, RowMark } from "./automations.tsx";
-import { BoardKind, BoardView } from "./board.ts";
+import {
+	AutomationsAppView,
+	AutomationsTile,
+	BoardSettings,
+	CommandHold,
+	OpenAutomations,
+	RailButton,
+} from "./app.tsx";
+import { boardRoute } from "./automations.tsx";
+import { AutomationsApp, BoardKind } from "./board.ts";
 import { RoutineKind, WokenEntry } from "./contract.ts";
 import { WakeIcon } from "./icon.tsx";
 import { messages } from "./messages.ts";
+import { wakePlugin } from "./plugin.ts";
 import { RoutineSettings, SETTINGS_READ } from "./routine-settings.tsx";
 import { WokenBody } from "./woken-body.tsx";
 
@@ -25,18 +35,23 @@ export default defineFacet((_host, self) => {
 	thingPage(self, BoardKind, {
 		title: messages.message("page"),
 		icon: WakeIcon,
-		views: [
-			{
-				id: BoardView,
-				title: messages.message("view"),
-				area: "main",
-				component: AutomationsPage,
-				read: BOARD_READ,
-				route: boardRoute,
-			},
-		],
+		configuration: true,
+		views: [],
+		settings: { component: BoardSettings, read: [] },
 	});
-	self.contribute(CodingRailRows, [{ kind: BoardKind.name, mark: RowMark }]);
+	appView(self, {
+		id: AutomationsApp,
+		title: messages.message("page"),
+		icon: WakeIcon,
+		component: AutomationsAppView,
+		route: boardRoute,
+	});
+	homePart(self, { slot: "tile", part: wakePlugin.id("tile"), component: AutomationsTile });
+	self.contribute(CodingRailSections, [
+		{ slot: "header", part: wakePlugin.id("open"), order: 3, component: RailButton },
+	]);
+	command(self, OpenAutomations);
+	pageHold(self, CommandHold);
 	entryRenderer(self, WokenEntry, WokenBody);
 	for (const [verb, text] of Object.entries(CARDS)) {
 		toolCard(self, agentTool(RoutineKind.name, verb), {
