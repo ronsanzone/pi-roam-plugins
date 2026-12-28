@@ -290,9 +290,9 @@
 	position: absolute;
 }
 
-[data-panes-popup] {
-	inline-size: max-content;
-	min-inline-size: 0;
+/* A dialog to Duo, which keeps those clear of the clock; this one stands beside the strip. */
+[data-duo-strip] [data-panes-popup][data-panes-popup][role="dialog"] {
+	padding-right: var(--semantic-dimension-space-padding-small);
 }
 
 [data-panes-card] {
@@ -300,6 +300,7 @@
 	display: flex;
 	gap: var(--semantic-dimension-space-gap-large);
 	max-inline-size: 260px;
+	padding-inline-start: var(--semantic-dimension-space-padding-small);
 
 	& > span {
 		overflow: hidden;
