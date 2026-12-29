@@ -27,7 +27,7 @@
  * and then no share that holds there would leave it coral in Pi's own light. */
 .glyph[data-color="coral"] {
 	--tone: light-dark(
-		color-mix(in oklab, var(--semantic-color-logo-symbol-2) 74%, black),
+		color-mix(in oklab, var(--semantic-color-logo-symbol-2) 71%, black),
 		color-mix(in oklab, var(--semantic-color-logo-symbol-2) 65%, var(--semantic-color-text-primary))
 	);
 }
