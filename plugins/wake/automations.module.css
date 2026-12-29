@@ -1,13 +1,16 @@
-/* The Automations page, one automation, and a run in the transcript. Elanor's tokens only, so a theme applies. */
+/* The Automations page, one automation, its form, and a run in the transcript. Elanor's tokens only, so a theme applies. */
 
 .page {
 	display: grid;
-	grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr);
+	grid-template-columns: minmax(16rem, 21rem) minmax(0, 1fr);
 	block-size: 100%;
 	min-block-size: 0;
 	color: var(--semantic-color-text-primary);
 	font: var(--semantic-typography-ui-secondary);
 }
+
+/* ---- the list */
+
 .side {
 	display: flex;
 	flex-direction: column;
@@ -16,21 +19,14 @@
 	padding: var(--semantic-dimension-space-padding-large) var(--semantic-dimension-space-padding-medium) 0;
 	border-inline-end: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
 }
-.sideHead,
-.head {
+.sideHead {
 	display: flex;
-	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: var(--semantic-dimension-space-gap-small);
-}
-.sideHead {
 	padding-inline-start: var(--semantic-dimension-space-padding-small);
 }
 .title {
 	margin: 0;
-	font: var(--semantic-typography-ui-primary);
-	font-weight: var(--semantic-font-weight-ui-selected);
 	overflow-wrap: anywhere;
 }
 .list {
@@ -39,21 +35,34 @@
 	overflow-y: auto;
 	padding-block-end: var(--semantic-dimension-space-padding-large);
 }
-.group + .group {
-	margin-block-start: var(--semantic-dimension-space-gap-large);
+.listGroup + .listGroup {
+	margin-block-start: var(--semantic-dimension-space-gap-medium);
 }
-.label {
-	margin: 0 0 var(--semantic-dimension-space-gap-x-small);
+.listLabel {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	inline-size: 100%;
+	margin: 0;
+	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
+	border: 0;
+	background: none;
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-tertiary);
+	text-align: start;
 }
-.group > .label {
-	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
+button.listLabel {
+	cursor: pointer;
 }
 .count {
 	font-variant-numeric: tabular-nums;
 }
-
+.rows,
+.runs {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
 .row {
 	display: grid;
 	grid-template-columns: auto minmax(0, 1fr) auto;
@@ -69,8 +78,12 @@
 	text-align: start;
 	cursor: pointer;
 }
-.row:hover {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+/* Touch keeps a hover on the row pressed last. */
+@media (hover: hover) {
+	.row:hover,
+	.runHead:hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
 }
 .row[aria-current] {
 	background: var(--semantic-color-background-fill-ghost-neutral-active);
@@ -91,6 +104,13 @@
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-tertiary);
 }
+.red {
+	color: var(--semantic-color-text-negative);
+}
+.red::after {
+	color: var(--semantic-color-text-secondary);
+	content: " · ";
+}
 .mark {
 	grid-row: 1 / span 2;
 	grid-column: 3;
@@ -107,81 +127,95 @@
 	color: var(--semantic-color-text-secondary);
 }
 
+/* ---- one automation */
+
 .main {
 	min-block-size: 0;
 	overflow-y: auto;
-	padding: var(--semantic-dimension-space-padding-large) var(--semantic-dimension-space-padding-x-large);
+	padding: var(--semantic-dimension-space-padding-large) var(--semantic-dimension-space-padding-x-large)
+		var(--semantic-dimension-space-padding-x-large);
 }
 .back {
 	display: none;
 }
 .detail,
-.start {
+.form {
 	display: flex;
 	flex-direction: column;
 	gap: var(--semantic-dimension-space-gap-large);
-	max-inline-size: 48rem;
+	inline-size: 100%;
+	max-inline-size: 46rem;
+	margin-inline: auto;
 }
-.detail {
-	container-type: inline-size;
-	max-inline-size: 76rem;
-}
-/* What it does beside what came of it; in one column, the last run comes first and the older ones last. */
-.columns {
+/* As high with its buttons as without, so nothing jumps when the form opens. */
+.head {
 	display: flex;
-	flex-direction: column;
-	gap: var(--semantic-dimension-space-gap-large);
-}
-.column {
-	display: contents;
-}
-.column + .column > * {
-	order: -1;
-}
-.column + .column > [data-earlier] {
-	order: 1;
-}
-@container (min-width: 52rem) {
-	.columns {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-		gap: var(--semantic-dimension-space-gap-xx-large, 2rem);
-		align-items: start;
-	}
-	.column {
-		display: flex;
-		flex-direction: column;
-		gap: var(--semantic-dimension-space-gap-large);
-		min-inline-size: 0;
-	}
-	.column + .column > :is(*, [data-earlier]) {
-		order: 0;
-	}
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: var(--semantic-dimension-size-large);
 }
 .acts {
 	display: flex;
 	flex-wrap: wrap;
+	align-items: center;
 	gap: var(--semantic-dimension-space-gap-x-small);
 }
-.part {
+.status {
+	display: flex;
+	flex-wrap: wrap;
+	row-gap: var(--semantic-dimension-space-gap-x-small);
+	margin: 0;
+	margin-block-start: calc(-1 * var(--semantic-dimension-space-gap-small));
+	color: var(--semantic-color-text-secondary);
+}
+.stand {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	color: var(--semantic-color-text-primary);
+	font-variant-numeric: tabular-nums;
+}
+.stand[data-tone="failed"] {
+	color: var(--semantic-color-text-negative);
+}
+.dot {
+	inline-size: 0.5rem;
+	block-size: 0.5rem;
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-icon-secondary);
+	border-radius: 50%;
+}
+.dot[data-on] {
+	border-color: transparent;
+	background: var(--semantic-color-text-positive);
+}
+.fact {
+	overflow-wrap: anywhere;
+}
+.status > :not(:last-child)::after {
+	padding-inline: var(--semantic-dimension-space-gap-small);
+	color: var(--semantic-color-text-secondary);
+	content: "·";
+}
+.stand::after {
+	margin-inline-start: calc(-1 * var(--semantic-dimension-space-gap-x-small));
+}
+.part,
+.trouble {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
 	min-inline-size: 0;
 }
-.facts {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
-	gap: var(--semantic-dimension-space-gap-medium) var(--semantic-dimension-space-gap-large);
+.label {
 	margin: 0;
-}
-.fact dt {
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-tertiary);
 }
-.fact dd {
-	margin: 0;
-	overflow-wrap: anywhere;
-}
-.notice,
 .quiet,
+.gap,
+.ahead,
 .prompt,
 .said,
 .instruction {
@@ -189,122 +223,271 @@
 	overflow-wrap: anywhere;
 }
 .quiet,
-.notice {
+.gap,
+.ahead {
 	color: var(--semantic-color-text-secondary);
 }
-.notice[data-tone="failed"] {
+.gap,
+.ahead {
+	font: var(--semantic-typography-ui-tertiary);
+}
+.ahead[data-tone="failed"] {
 	color: var(--semantic-color-text-negative);
 }
 .prompt,
-.said,
 .instruction {
 	white-space: pre-wrap;
 }
+.prompt {
+	font: var(--semantic-typography-ui-primary);
+}
+.fold {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	padding: var(--semantic-dimension-space-padding-x-small) 0;
+	border: 0;
+	background: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	cursor: pointer;
+}
+.fold:hover {
+	color: var(--semantic-color-text-primary);
+}
+.folded {
+	padding-block-start: var(--semantic-dimension-space-padding-x-small);
+}
+
+/* ---- code and what was said */
+
+.content {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+	min-inline-size: 0;
+}
 .code {
-	max-block-size: 24rem;
-	overflow: auto;
+	--semantic-typography-code-primary: var(--semantic-typography-code-secondary);
+	min-inline-size: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	tab-size: 2;
 }
 .code :is(pre, code) {
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
-.link {
-	color: inherit;
-	text-decoration: underline;
-	text-underline-offset: 0.2em;
+.line {
+	display: grid;
+	grid-template-columns: 2ch minmax(0, 1fr);
+	column-gap: 2ch;
+}
+.line::before {
+	color: var(--semantic-color-text-secondary);
+	content: attr(data-line);
+	text-align: end;
+	user-select: none;
+}
+.line > * {
+	min-inline-size: 0;
+}
+.code[data-cut="end"] code {
+	mask-image: linear-gradient(to top, transparent, black 3lh);
+}
+.code[data-cut="start"] code {
+	display: block;
+	mask-image: linear-gradient(to bottom, transparent, black 3lh);
+}
+.toggle {
+	align-self: flex-start;
+}
+/* As answers in a chat: the interface's typeface, a step smaller than there. */
+.answer {
+	--semantic-typography-prose-primary-font-family: var(--semantic-typography-ui-primary-font-family);
+	--semantic-typography-prose-secondary-font-family: var(--semantic-typography-ui-secondary-font-family);
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+/* Below this page's own headings. */
+.answer :is(h1, h2, h3, h4) {
+	margin-block: var(--semantic-dimension-space-gap-medium) var(--semantic-dimension-space-gap-x-small);
+	font: var(--semantic-typography-ui-primary);
+	font-weight: var(--semantic-font-weight-ui-selected);
+	letter-spacing: normal;
+}
+.answer :is(p, ul, ol, table, pre) {
+	margin-block: var(--semantic-dimension-space-gap-small);
+}
+.answer > :first-child,
+.answer > :first-child > :first-child {
+	margin-block-start: 0;
+}
+.answer > :last-child,
+.answer > :last-child > :last-child {
+	margin-block-end: 0;
 }
 
-.run {
-	display: flex;
-	flex-direction: column;
-	gap: var(--semantic-dimension-space-gap-x-small);
-	padding-block: var(--semantic-dimension-space-padding-small);
-}
+/* ---- runs */
+
 .run + .run {
 	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
 }
-.run[data-first] {
-	gap: var(--semantic-dimension-space-gap-small);
-	padding-block: 0;
-}
 .runHead {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--semantic-dimension-space-gap-small);
+	display: grid;
+	grid-template-columns: 1.25rem auto auto minmax(0, 1fr) auto;
+	column-gap: var(--semantic-dimension-space-gap-small);
+	align-items: center;
+	inline-size: 100%;
+	min-block-size: var(--semantic-dimension-size-large);
+	padding: 0 var(--semantic-dimension-space-padding-x-small);
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
 }
-.state[data-state="failed"],
-.state[data-state="unfinished"] {
-	color: var(--semantic-color-text-negative);
+.runMark {
+	display: grid;
+	place-items: center;
+	color: var(--semantic-color-icon-secondary);
 }
-.said {
-	max-block-size: 4.5em;
-	overflow-y: auto;
+.runMark svg {
+	inline-size: 1rem;
+	block-size: 1rem;
+}
+.runWhen,
+.runTook {
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+.runTook,
+.runSaid {
 	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
 }
-.run[data-first] .said {
-	max-block-size: 20rem;
-	color: var(--semantic-color-text-primary);
+.runSaid {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
-
-.form {
+.chevron {
+	inline-size: 1rem;
+	block-size: 1rem;
+	color: var(--semantic-color-icon-secondary);
+}
+[data-panel-open] > .chevron {
+	rotate: 180deg;
+}
+.runBody {
 	display: flex;
 	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-x-small)
+		var(--semantic-dimension-space-padding-medium) calc(1.25rem + var(--semantic-dimension-space-gap-small));
+}
+.runFoot {
+	display: flex;
 	gap: var(--semantic-dimension-space-gap-medium);
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+.gap {
+	padding-block: var(--semantic-dimension-space-padding-x-small);
+	padding-inline-start: calc(1.25rem + var(--semantic-dimension-space-gap-small));
+}
+
+/* ---- the form */
+
+.group,
+.field,
+.extra,
+.say {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	align-items: stretch;
+}
+.field {
+	align-items: flex-start;
+}
+.fieldLabel {
+	padding: 0;
+	font: var(--semantic-typography-ui-label);
 }
 .fields {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: end;
+	align-items: flex-end;
 	gap: var(--semantic-dimension-space-gap-medium);
 }
-.field {
-	display: flex;
-	flex-direction: column;
-	align-items: start;
-	gap: var(--semantic-dimension-space-gap-x-small);
+.fields:has(> .days) {
+	align-items: flex-start;
 }
-.native {
-	block-size: var(--semantic-dimension-size-large);
-	padding-inline: var(--semantic-dimension-space-padding-small);
-	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-primary);
-	border-radius: var(--semantic-dimension-radius-small);
-	background: var(--semantic-color-background-surface);
-	color: inherit;
-	font: inherit;
+.native[data-type="number"] {
+	inline-size: 7rem;
+}
+.native[data-type="time"] {
+	inline-size: 9rem;
+}
+.native[data-type="datetime-local"],
+.cron {
+	max-inline-size: 18rem;
 }
 .days {
 	display: flex;
 	flex-wrap: wrap;
-	gap: var(--semantic-dimension-space-gap-x-small);
+	gap: var(--semantic-dimension-space-gap-xx-small);
 	margin: 0;
 	padding: 0;
 	border: 0;
 }
-.day {
-	display: inline-flex;
-	align-items: center;
-	block-size: var(--semantic-dimension-size-large);
-	padding-inline: var(--semantic-dimension-space-padding-small);
+.days legend {
+	margin-block-end: var(--semantic-dimension-space-gap-small);
+}
+.extra {
+	gap: var(--semantic-dimension-space-gap-medium);
+	padding-block-start: var(--semantic-dimension-space-padding-small);
+}
+/* Save stays in reach however long the form is. */
+.formFoot {
+	position: sticky;
+	inset-block-end: calc(-1 * var(--semantic-dimension-space-padding-x-large));
+	z-index: 1;
+	margin-block-end: calc(-1 * var(--semantic-dimension-space-padding-x-large));
+	padding-block: var(--semantic-dimension-space-padding-medium);
+	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	background: var(--semantic-color-background-canvas);
+}
+.examples {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+.example {
+	padding: var(--semantic-dimension-space-padding-xx-small, 0.125rem) var(--semantic-dimension-space-padding-small);
 	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
 	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
 	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	text-align: start;
 	cursor: pointer;
 }
-.day[data-on] {
-	border-color: var(--semantic-color-border-primary);
-	background: var(--semantic-color-background-fill-ghost-neutral-active);
+.example:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
 	color: var(--semantic-color-text-primary);
 }
-.day input {
-	position: absolute;
-	opacity: 0;
-	pointer-events: none;
+.sayFoot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-medium);
 }
-.day:has(:focus-visible) {
-	outline: var(--semantic-dimension-border-width-focus-ring) solid currentColor;
-}
+/* ---- a phone: the list, or what was chosen in it */
 
-/* A phone: the list, or what was chosen in it. */
 @media (max-width: 48rem) {
 	.page {
 		grid-template-columns: minmax(0, 1fr);
@@ -332,7 +515,32 @@
 	.side {
 		padding-inline: var(--semantic-dimension-space-padding-large);
 	}
+	.runHead {
+		grid-template-columns: 1.25rem auto minmax(0, 1fr) auto;
+		min-block-size: var(--semantic-dimension-size-x-large);
+	}
+	.runTook {
+		text-align: end;
+	}
+	.runSaid {
+		grid-row: 2;
+		grid-column: 2 / -1;
+		padding-block-end: var(--semantic-dimension-space-padding-small);
+	}
+	.runSaid:empty {
+		display: none;
+	}
+	.chevron {
+		grid-row: 1;
+		grid-column: -2;
+	}
+	.runBody,
+	.gap {
+		padding-inline-start: 0;
+	}
 }
+
+/* ---- a run in the transcript */
 
 .woken {
 	display: flex;
@@ -342,4 +550,8 @@
 .woken summary {
 	color: var(--semantic-color-text-secondary);
 	cursor: pointer;
+}
+.said {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-code-secondary);
 }

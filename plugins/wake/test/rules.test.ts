@@ -3,10 +3,14 @@ import { describe, it } from "node:test";
 import { type Automation, HISTORY } from "../contract.ts";
 import {
 	byHand,
+	cutOff,
 	dueAt,
 	FAILURES_MAX,
+	isFailing,
 	LATE,
+	LIMIT,
 	made,
+	needsSomeone,
 	type Outcome,
 	resultOf,
 	resumed,
@@ -22,7 +26,7 @@ const automation = (over: Partial<Automation> = {}): Automation => ({
 	...made({ action: PROMPT, trigger: DAILY, expires: null, timeout: null, state: null }, NOW - 1),
 	...over,
 });
-const outcome = (over: Partial<Outcome> = {}): Outcome => ({ state: "done", said: "ok", conversation: null, ...over });
+const outcome = (over: Partial<Outcome> = {}): Outcome => ({ state: "done", said: "ok", ...over });
 
 describe("a due time", () => {
 	it("starts one run and is counted on", () => {
@@ -35,14 +39,27 @@ describe("a due time", () => {
 	});
 	it("runs once, late, after a while away, and is missed when that is too late; a reminder is always given", () => {
 		const every = automation({ trigger: { kind: "every", seconds: 300 } });
-		assert.deepEqual([dueAt(every, "a", NOW + LATE).running?.due, dueAt(every, "a", NOW + LATE).history], [NOW, []]);
-		assert.equal(dueAt(every, "a", NOW + LATE + 1).history[0]?.state, "missed");
+		assert.equal(dueAt(every, "a", NOW + LATE).running?.due, NOW);
+		const missed = dueAt(every, "a", NOW + LATE + 1);
+		assert.deepEqual([missed.running, missed.missed], [null, 1]);
+		const next = dueAt(missed, "b", missed.next!);
+		assert.deepEqual([next.running?.missed, next.missed], [1, 0], "told with the run after it");
 		const once = automation({ trigger: { kind: "once", at: "2026-12-25T16:00", zone: "UTC" } });
 		assert.equal(dueAt(once, "a", NOW + LATE + 1).running?.id, "a");
 	});
-	it("is skipped while the run before it is under way", () => {
-		const after = dueAt(byHand(automation(), "first", NOW - 1), "a", NOW);
-		assert.deepEqual([after.running?.id, after.history[0]?.state], ["first", "skipped"]);
+	it("is counted while a run is under way, and pushes no past run away", () => {
+		let now = settled(byHand(automation({ trigger: { kind: "every", seconds: 15 } }), "old", NOW), outcome(), NOW);
+		now = byHand(now, "slow", NOW);
+		for (let n = 1; n <= 24; n++) now = dueAt({ ...now, next: NOW + n }, `due${n}`, NOW + n);
+		now = settled(now, outcome({ state: "failed" }), NOW + 60_000);
+		assert.deepEqual(
+			now.history.map(({ id, skipped }) => [id, skipped]),
+			[
+				["slow", 24],
+				["old", 0],
+			],
+		);
+		assert.ok(isFailing(now));
 	});
 	it("is the last one before it expires", () => {
 		assert.equal(dueAt(automation({ expires: NOW + 3_600_000 }), "a", NOW).next, null);
@@ -74,24 +91,67 @@ describe("a run's end", () => {
 	});
 });
 
+describe("a time limit", () => {
+	const code = automation({ action: { kind: "code", code: "" }, timeout: 60 });
+	it("is an hour where none is set, and never there for the session's own agent", () => {
+		assert.equal(cutOff({ ...code, timeout: null }, byHand(code, "a", NOW).running!), NOW + LIMIT * 1000);
+		assert.equal(cutOff(automation(), byHand(automation(), "a", NOW).running!), null);
+	});
+	it("counts anew for a prompt code handed to a new agent, and not at all for one to the session", () => {
+		const later = NOW + 50_000;
+		const sent = (kind: "session" | "fresh") =>
+			settled(byHand(code, "a", NOW), outcome({ result: { send: { prompt: "x", to: { kind } } } }), later);
+		assert.equal(cutOff(sent("fresh"), sent("fresh").running!), later + 60_000);
+		assert.equal(cutOff(sent("session"), sent("session").running!), null);
+	});
+});
+
+it("needs someone when it paused itself, or was to run once and failed", () => {
+	const failed = outcome({ state: "failed" });
+	const last = byHand(automation({ failures: FAILURES_MAX - 1 }), "a", NOW);
+	assert.ok(needsSomeone(last, settled(last, failed, NOW)));
+	const once = byHand(
+		automation({ trigger: { kind: "once", at: "2026-12-25T16:00", zone: "UTC" }, next: null }),
+		"a",
+		NOW,
+	);
+	assert.ok(needsSomeone(once, settled(once, failed, NOW)));
+	assert.ok(!needsSomeone(once, settled(once, outcome(), NOW)));
+	const daily = byHand(automation(), "a", NOW);
+	assert.ok(!needsSomeone(daily, settled(daily, failed, NOW)));
+});
+
 it("gives a reminder late that was paused past its time, but not twice", () => {
 	const trigger = { kind: "once", at: "2026-12-25T15:00", zone: "UTC" } as const;
 	assert.equal(resumed(automation({ trigger }), NOW).next, NOW - 3_600_000);
-	assert.equal(resumed(automation({ trigger, runs: 1 }), NOW).next, null);
+	const ran = (manual: boolean) =>
+		settled(
+			{
+				...byHand(automation({ trigger }), "a", NOW),
+				running: { ...byHand(automation(), "a", NOW).running!, manual },
+			},
+			outcome(),
+			NOW,
+		);
+	assert.equal(resumed(ran(false), NOW).next, null);
+	assert.equal(resumed(ran(true), NOW).next, NOW - 3_600_000, "a run by hand is not it");
 });
 
 it("takes from code only what it knows", () => {
 	assert.deepEqual(resultOf(null), {});
 	assert.deepEqual(resultOf({ state: null, done: false }), { state: null, done: false });
 	assert.deepEqual(resultOf({ send: { prompt: "x" } }), { send: { prompt: "x", to: { kind: "session" } } });
+	const fresh = { send: { prompt: "x", to: { kind: "fresh", model: "m" } } };
+	assert.deepEqual(resultOf({ send: { prompt: "x", to: "fresh", model: "m" } }), fresh);
+	assert.deepEqual(resultOf(fresh), fresh, "as before 0.4");
 	for (const wrong of [3, { stat: 1 }, { done: "yes" }, { send: "x" }, { send: { prompt: "x", to: "me" } }])
 		assert.equal(typeof resultOf(wrong as never), "string", JSON.stringify(wrong));
 });
 
 it("finds what code returned among what it printed, whatever that looks like", () => {
-	const line = '{"automation-result":{"state":"a\\nb"}}';
-	const output = `==> text 1/2 <==\n{"automation-result":"mine"}\n==> text 2/2 <==\n${line}\n<console_output>\nhello\n</console_output>`;
-	assert.deepEqual(printed(output), { line, said: '{"automation-result":"mine"}\nhello' });
+	const line = '{"automation-result-7":{"state":"a\\nb"}}';
+	const output = `==> text 1/2 <==\n${line}\n<console_output>\n{"automation-result":"mine"}\n{"automation-result-8":1}\n</console_output>`;
+	assert.deepEqual(printed(output, "7"), { line, said: '{"automation-result":"mine"}\n{"automation-result-8":1}' });
 });
 
 it("tells the agent which automation, when it was due and how late it is", () => {

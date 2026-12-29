@@ -1,81 +1,97 @@
 // The Automations page: every automation of this Pi, by whether it runs, and the one chosen beside the list.
-import { Button } from "@earendil-works/elanor-react";
-import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { Button, Collapsible, Heading, IconButton, SegmentedControl, TextArea } from "@earendil-works/elanor-react";
 import {
 	AddIcon,
 	ArrowBackIcon,
 	ChatBubbleIcon,
 	CodeIcon,
+	ErrorLine,
+	ExpandMoreIcon,
+	plugin,
 	type RouteShape,
 	SearchField,
 	TerminalIcon,
+	useAction,
+	useHeld,
 	useLinks,
+	usePageSlot,
 	useThing,
 	useWorkspace,
 	type ViewRoute,
 } from "@earendil-works/pi-roam/v1/web";
-import { StartComposer } from "@earendil-works/pi-roam/v1/web/coding";
 import { SessionMark } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useState } from "react";
 import styles from "./automations.module.css";
-import type { BoardRow } from "./board.ts";
-import { RoutineKind } from "./contract.ts";
-import { Detail, IN_CODING, isDone, isFailing } from "./detail.tsx";
-import { useWords } from "./words.ts";
+import { type BoardRow, Desk } from "./board.ts";
+import { AutomationKind } from "./contract.ts";
+import { Detail } from "./detail.tsx";
+import { Drafts, NEW, NewForm } from "./form.tsx";
+import { IN_CODING } from "./places.ts";
+import { wakePlugin } from "./plugin.ts";
+import { useNow, useWords } from "./words.ts";
 
-/** What is open beside the list: an automation by id, or a new one's start. */
+/** What is open beside the list: an automation by id, or a new one. */
 export const boardRoute: RouteShape<string | undefined> = {
 	parse: ([chosen, ...inner]) => ({ value: chosen, inner }),
 	format: (chosen) => (chosen === undefined ? [] : [chosen]),
 };
-const NEW = "new";
 
-const bodyOf = ({ automation: { action } }: BoardRow) =>
-	action.kind === "prompt" ? action.prompt : action.kind === "code" ? action.code : action.command;
+export const isOver = ({ next, paused, running }: BoardRow) => next === null && !paused && running === null;
+export const isRed = ({ last, running }: BoardRow) => running === null && last?.failed === true;
 const GROUPS = [
-	["active", ({ automation }: BoardRow) => !automation.paused && !isDone(automation)],
-	["paused", ({ automation }: BoardRow) => automation.paused],
-	["completed", ({ automation }: BoardRow) => isDone(automation)],
+	["activeGroup", (row: BoardRow) => !row.paused && !isOver(row)],
+	["pausedGroup", (row: BoardRow) => row.paused],
+	["completedGroup", isOver],
 ] as const;
-/** The soonest first; without a next run, the one that ran last. */
+/** What failed first, then the soonest; without a next run, the one that ran last. */
 const inOrder = (a: BoardRow, b: BoardRow) =>
-	(a.automation.next ?? Number.MAX_SAFE_INTEGER) - (b.automation.next ?? Number.MAX_SAFE_INTEGER) ||
-	(b.automation.history[0]?.at ?? 0) - (a.automation.history[0]?.at ?? 0);
+	Number(isRed(b)) - Number(isRed(a)) ||
+	(a.next ?? Number.MAX_SAFE_INTEGER) - (b.next ?? Number.MAX_SAFE_INTEGER) ||
+	(b.last?.at ?? 0) - (a.last?.at ?? 0);
 
-export function AutomationsPage({
-	rows,
-	route,
-	pi,
-}: {
-	readonly rows: readonly BoardRow[];
-	readonly route: ViewRoute<string | undefined>;
-	readonly pi: WorkspaceId;
-}) {
+type Props = { readonly rows: readonly BoardRow[]; readonly route: ViewRoute<string | undefined> };
+
+export function AutomationsPage({ rows, route }: Props) {
 	const { t, trigger } = useWords();
-	const links = useLinks();
 	const [query, setQuery] = useState("");
 	const wanted = query.trim().toLowerCase();
 	const found = rows
-		.filter((row) => [row.name, bodyOf(row), trigger(row.automation)].join("\n").toLowerCase().includes(wanted))
+		.filter((row) => [row.name, row.text, trigger(row)].join("\n").toLowerCase().includes(wanted))
 		.sort(inOrder);
 	const chosen = route.value;
 	const open = rows.find(({ thing }) => thing === chosen);
-	// On a phone the list is a screen of its own, so nothing is chosen for the reader there.
-	const beside = open ?? (chosen === undefined ? GROUPS.flatMap(([, is]) => found.filter(is))[0] : undefined);
 	const starting = chosen === NEW || rows.length === 0;
+	// On a phone the list is a screen of its own, so nothing is chosen for the reader there.
+	const beside = open ?? (starting ? undefined : GROUPS.flatMap(([, is]) => found.filter(is))[0]);
+	const list = (shown: readonly BoardRow[]) => (
+		<ul className={styles.rows}>
+			{shown.map((row) => (
+				<Row
+					key={row.thing}
+					onChoose={() => (open === undefined ? route.go : route.replace)(row.thing)}
+					row={row}
+					selected={row.thing === beside?.thing}
+				/>
+			))}
+		</ul>
+	);
 	return (
 		<div className={styles.page} data-automations="" data-open={open !== undefined || starting || undefined}>
 			<nav aria-label={t("page")} className={styles.side}>
 				<div className={styles.sideHead}>
-					<h1 className={styles.title}>{t("page")}</h1>
-					<Button
+					<Heading className={styles.title} level={1} size={5}>
+						{t("page")}
+					</Heading>
+					<IconButton
 						aria-label={t("create")}
 						density="compact"
 						hierarchy="tertiary"
-						iconStart={<AddIcon />}
 						onClick={() => route.go(NEW)}
+						semantic="neutral"
 						data-automations-new=""
-					/>
+					>
+						<AddIcon />
+					</IconButton>
 				</div>
 				{rows.length === 0 ? null : (
 					<SearchField autoFocus={false} onChange={setQuery} placeholder={t("search")} value={query} />
@@ -83,19 +99,28 @@ export function AutomationsPage({
 				<div className={styles.list}>
 					{GROUPS.map(([group, is]) => {
 						const shown = found.filter(is);
-						return shown.length === 0 ? null : (
-							<section className={styles.group} data-automations-group={group} key={group}>
-								<h2 className={styles.label}>
-									{t(group)} <span className={styles.count}>{shown.length}</span>
-								</h2>
-								{shown.map((row) => (
-									<Row
-										key={row.thing}
-										onChoose={() => (open === undefined ? route.go : route.replace)(row.thing)}
-										row={row}
-										selected={!starting && row.thing === beside?.thing}
-									/>
-								))}
+						if (shown.length === 0) return null;
+						const head = (
+							<>
+								{t(group)} <span className={styles.count}>{shown.length}</span>
+							</>
+						);
+						return (
+							<section className={styles.listGroup} data-automations-group={group} key={group}>
+								{group === "completedGroup" ? (
+									<Collapsible.Root defaultOpen={wanted !== "" || shown.length === found.length} key={wanted}>
+										<Collapsible.Trigger className={styles.listLabel}>
+											{head}
+											<ExpandMoreIcon className={styles.chevron} />
+										</Collapsible.Trigger>
+										<Collapsible.Panel>{list(shown)}</Collapsible.Panel>
+									</Collapsible.Root>
+								) : (
+									<>
+										<h2 className={styles.listLabel}>{head}</h2>
+										{list(shown)}
+									</>
+								)}
 							</section>
 						);
 					})}
@@ -113,19 +138,92 @@ export function AutomationsPage({
 					{t("back")}
 				</Button>
 				{starting ? (
-					<div className={styles.start} data-automations-start="">
-						<h2 className={styles.title}>{t(rows.length === 0 ? "emptyTitle" : "create")}</h2>
-						<p className={styles.quiet}>{t("createHint")}</p>
-						<StartComposer
-							onStarted={(session) => links.open({ kind: "workspace", workspace: session }, IN_CODING)}
-							place={pi}
-						/>
-					</div>
+					<New
+						onCancel={rows.length === 0 ? undefined : () => route.replace(undefined)}
+						onMade={(thing) => route.replace(thing)}
+					/>
 				) : beside === undefined ? null : (
 					<Chosen key={beside.thing} onGone={() => route.replace(undefined)} row={beside} />
 				)}
 			</main>
 		</div>
+	);
+}
+
+const WAYS = { say: "byWords", form: "byForm" } as const;
+type Way = keyof typeof WAYS;
+/** The way to a new one a person took last, and what they were saying. */
+const wakeWeb = plugin(wakePlugin.name);
+const LastWay = wakeWeb.pageSlot<Way>("way", { initial: "say" });
+const Said = wakeWeb.pageSlot<string>("said", { initial: "" });
+
+function New(props: { readonly onMade: (thing: string) => void; readonly onCancel: (() => void) | undefined }) {
+	const { t } = useWords();
+	const [way, setWay] = usePageSlot(LastWay);
+	return (
+		<div className={styles.detail}>
+			<header className={styles.head}>
+				<Heading className={styles.title} level={2} size={4}>
+					{t("create")}
+				</Heading>
+				<SegmentedControl.Root
+					aria-label={t("create")}
+					density="compact"
+					onValueChange={([picked]) => picked !== undefined && setWay(picked as Way)}
+					value={[way]}
+				>
+					{(Object.entries(WAYS) as [Way, "byWords"][]).map(([each, word]) => (
+						<SegmentedControl.Item data-automations-way={each} key={each} value={each}>
+							{t(word)}
+						</SegmentedControl.Item>
+					))}
+				</SegmentedControl.Root>
+			</header>
+			{way === "say" ? <Say /> : <NewForm {...props} />}
+		</div>
+	);
+}
+
+/** The short way to a new one: said in words, and an agent sets it up. */
+function Say() {
+	const { t } = useWords();
+	const [text, setText] = usePageSlot(Said);
+	const ask = useAction();
+	const links = useLinks();
+	const desk = useHeld(Desk, {}, []);
+	return (
+		<section className={styles.say} data-automations-say="">
+			<label className={styles.fieldLabel} htmlFor="automations-say">
+				{t("sayLabel")}
+			</label>
+			<TextArea id="automations-say" onValueChange={(value) => setText(String(value))} rows={3} value={text} />
+			<div className={styles.examples}>
+				{(["sayOne", "sayTwo", "sayThree"] as const).map((each) => (
+					<button className={styles.example} key={each} onClick={() => setText(t(each))} type="button">
+						{t(each)}
+					</button>
+				))}
+			</div>
+			<div className={styles.sayFoot}>
+				<Button
+					disabled={text.trim() === "" || desk.kind !== "ready"}
+					hierarchy="primary"
+					onClick={() =>
+						void ask.run(async (ctx) => {
+							if (desk.kind !== "ready") return;
+							const { workspace } = await desk.held.plain.ask({ text: text.trim(), in: null }, ctx);
+							links.open({ kind: "workspace", workspace }, IN_CODING);
+						})
+					}
+					pending={ask.pending}
+					data-automations-ask=""
+				>
+					{t("sayAct")}
+				</Button>
+				<span className={styles.quiet}>{t("sayHint")}</span>
+			</div>
+			<ErrorLine text={ask.error} />
+		</section>
 	);
 }
 
@@ -140,45 +238,85 @@ function Row({
 	readonly selected: boolean;
 	readonly onChoose: () => void;
 }) {
-	const { t, trigger } = useWords();
-	const { name, automation } = row;
-	const Icon = ICONS[automation.action.kind];
-	const mark = automation.running !== null ? "running" : isFailing(automation) ? "failed" : undefined;
+	const { t, trigger, away, ago, lasted } = useWords();
+	const now = useNow(row.running === null ? 30_000 : 1_000);
+	const [drafts] = usePageSlot(Drafts);
+	const { name, running, last, next, archived, paused } = row;
+	const Icon = ICONS[row.does];
+	const red = isRed(row);
+	const stands =
+		drafts[row.thing] !== undefined
+			? t("unsaved")
+			: archived
+				? t("archived")
+				: running !== null
+					? t("runningFor", lasted(now - running))
+					: [
+							trigger(row),
+							...(red
+								? []
+								: next !== null
+									? [next <= now ? t("dueNow") : away(next, now)]
+									: last !== null && !paused
+										? [ago(last.at, now)]
+										: []),
+						].join(" · ");
 	return (
-		<button
-			aria-current={selected || undefined}
-			className={styles.row}
-			data-automation-row={row.thing}
-			data-name={name}
-			onClick={onChoose}
-			type="button"
-		>
-			<span aria-hidden className={styles.icon}>
-				<Icon />
-			</span>
-			<span className={styles.name}>{name}</span>
-			<span className={styles.sub}>{trigger(automation)}</span>
-			{mark === undefined ? null : (
-				<span className={styles.mark} title={t(mark)}>
-					<SessionMark status={mark === "running" ? "working" : "failed"} />
+		<li>
+			<button
+				aria-current={selected || undefined}
+				className={styles.row}
+				data-automation-row={row.thing}
+				data-name={name}
+				onClick={onChoose}
+				type="button"
+			>
+				<span aria-hidden className={styles.icon}>
+					<Icon />
 				</span>
-			)}
-		</button>
+				<span className={styles.name}>{name}</span>
+				<span className={styles.sub}>
+					{red && last !== null ? (
+						<span className={styles.red}>{t("failedAgo", 1, ago(last.at, now), 0)}</span>
+					) : null}
+					{stands}
+				</span>
+				{running !== null || red ? (
+					<span className={styles.mark}>
+						<SessionMark status={running === null ? "failed" : "working"} />
+					</span>
+				) : null}
+			</button>
+		</li>
 	);
 }
 
+const WHOLE = ["automation"] as const;
 const NOTHING = [] as const;
 
 function Chosen({ row, onGone }: { readonly row: BoardRow; readonly onGone: () => void }) {
-	const { thing, workspace, name, automation } = row;
-	const hold = useThing(RoutineKind, workspace, thing, NOTHING);
+	const { thing, workspace, name, archived } = row;
+	const hold = useThing(AutomationKind, workspace, thing, WHOLE);
 	const place = useWorkspace(workspace, NOTHING);
-	const move = place.kind === "ready" ? place.held.can.move : undefined;
+	const [editing, setEditing] = useState(false);
+	const [drafts] = usePageSlot(Drafts);
+	if (hold.kind !== "ready")
+		return hold.kind === "loading" ? null : (
+			<p className={styles.quiet}>{hold.kind === "failed" ? hold.error : hold.why}</p>
+		);
+	const { automation } = hold.held.data;
+	const can = place.kind === "ready" ? place.held.can : undefined;
+	const move = can?.move;
+	const rename = can?.rename;
+	if (automation === null) return null;
 	return (
 		<Detail
+			archived={archived}
 			automation={automation}
-			edit={hold.kind === "ready" ? hold.held.can.edit : undefined}
+			edit={hold.held.can.edit}
+			editing={editing || drafts[thing] !== undefined}
 			name={name}
+			onEditing={setEditing}
 			remove={
 				move === undefined
 					? undefined
@@ -187,6 +325,8 @@ function Chosen({ row, onGone }: { readonly row: BoardRow; readonly onGone: () =
 							onGone();
 						}
 			}
+			rename={rename === undefined ? undefined : (to, ctx) => rename.renameThing({ thing, name: to }, ctx)}
+			thing={thing}
 			workspace={workspace}
 		/>
 	);

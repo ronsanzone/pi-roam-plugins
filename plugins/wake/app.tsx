@@ -5,30 +5,27 @@ import { idOf, PI_WORKSPACE, ThingsList } from "@earendil-works/pi-roam/v1";
 import {
 	type AppProps,
 	type Command,
-	homePath,
 	navigate,
 	useCommand,
 	useHeld,
 	useLinkHref,
 	useThing,
-	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import type { HomeTileProps, PixelGlyph } from "@earendil-works/pi-roam/v1/web/home";
 import { SessionMark } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useLayoutEffect } from "react";
 import styles from "./automations.module.css";
-import { AutomationsPage } from "./automations.tsx";
-import { AutomationsApp, BoardKind, type BoardRow } from "./board.ts";
-import { isDone, isFailing } from "./detail.tsx";
+import { AutomationsPage, isRed } from "./automations.tsx";
+import { BoardKind, type BoardRow } from "./board.ts";
 import { WakeIcon } from "./icon.tsx";
 import { messages } from "./messages.ts";
+import { appPath } from "./places.ts";
 import { wakePlugin } from "./plugin.ts";
 import { useWords } from "./words.ts";
 
 const LIST = ["list"] as const;
 const ROWS = ["rows"] as const;
-const INFO = ["info"] as const;
-const APP = homePath([], AutomationsApp);
+const APP = appPath();
 
 /** Every automation of this Pi; `undefined` until they are here, `null` for a reader who may not see them. */
 function useRows(): readonly BoardRow[] | null | undefined {
@@ -42,16 +39,14 @@ function useRows(): readonly BoardRow[] | null | undefined {
 	return none ? null : undefined;
 }
 
-const failingIn = (rows: readonly BoardRow[]) =>
-	rows.filter(({ automation }) => !isDone(automation) && isFailing(automation)).length;
+const failingIn = (rows: readonly BoardRow[]) => rows.filter(isRed).length;
 
 export function AutomationsAppView({ route }: AppProps<string | undefined>) {
 	const { t } = useWords();
 	const rows = useRows();
-	const pi = useWorkspace(PI_WORKSPACE, INFO);
 	if (rows === null) return <p className={styles.refused}>{t("notYours")}</p>;
-	if (rows === undefined || pi.kind !== "ready") return null;
-	return <AutomationsPage pi={pi.held.data.info.workspace} route={route} rows={rows} />;
+	if (rows === undefined) return null;
+	return <AutomationsPage route={route} rows={rows} />;
 }
 
 /** A clock at three. */
@@ -105,7 +100,7 @@ export function RailButton() {
 		>
 			<span>{t("page")}</span>
 			{failing === 0 ? null : (
-				<span className={styles.railMark} title={t("failing", failing)}>
+				<span className={styles.railMark} title={t("failingCount", failing)}>
 					<SessionMark status="failed" />
 				</span>
 			)}

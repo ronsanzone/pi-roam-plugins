@@ -58,6 +58,13 @@ describe("cron", () => {
 			"Sun 2027-03-14 03:30",
 		]);
 	});
+	it("goes on through the hour the clocks repeat where any hour will do", () => {
+		const from = at("2026-11-01T00:45-07:00[America/Los_Angeles]");
+		const found = [];
+		for (let now = from; found.length < 5; found.push((now - from) / 60_000))
+			now = nextAfter(cron("*/30 * * * *"), now)!;
+		assert.deepEqual(found, [15, 45, 75, 105, 135]);
+	});
 	it("says what is wrong", () => {
 		const problem = (text: string, zone?: string) => problemOf(cron(text, zone), 0);
 		assert.match(problem("0 8 * *")!, /five fields/);
