@@ -1,6 +1,6 @@
 {
 	"name": "@ronsanzone/pi-roam-plugin-wake",
-	"version": "0.4.0",
+	"version": "0.4.1",
 	"description": "Ask an agent, run a command or run code at the times you choose, once or again and again, with a page that shows every run.",
 	"keywords": [
 		"pi-roam-plugin"
