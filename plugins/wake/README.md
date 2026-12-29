@@ -22,7 +22,7 @@ Schedules: once, at an interval, on weekdays, or by cron expression, with an opt
 ## Missed and failed runs
 
 - If Pi was off, a run starts up to four hours late; later than that, it counts as missed. Reminders are always delivered.
-- A run cut off by a restart continues. A code step that was cut off isn't repeated.
+- A prompt or code cut off by a restart continues; a step that was cut off isn't repeated. A command is stopped, counts as failed and isn't run again.
 - A due time that comes while the last run is still going is skipped and counted.
 - A run is stopped after an hour, or the time limit you set. A prompt to the session's agent isn't. What a command printed by then is kept; what code printed isn't.
 - Five failures in a row pause the automation. The session says so, and your phone too if you use Reach. The same goes for a one-time run that fails.
@@ -33,7 +33,7 @@ Schedules: once, at an interval, on weekdays, or by cron expression, with an opt
 - Clock only, no triggers from mail or other events.
 - Each code run stores about 4 KB for good: about 3 MB a day at one every 2 minutes.
 - A session with frequent runs stays in memory, about 100 MB.
-- All runs of an automation share one conversation, and **Open run** goes to that run in it.
+- All runs of an automation share one conversation, and **Open run** goes to an agent's run in it, and to the whole conversation for commands and code.
 - An automation in an archived session waits until you restore the session.
 - Moving an automation to another session stops it.
 

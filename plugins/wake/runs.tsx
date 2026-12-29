@@ -90,7 +90,7 @@ function RunRow({ run, automation, workspace, first }: Props & { readonly run: R
 							{conversation === null ? null : (
 								<OpenRun
 									conversation={conversation as ConversationKey}
-									entry={run.entry}
+									entry={byAgent ? run.entry : null}
 									workspace={workspace}
 								/>
 							)}
@@ -103,7 +103,7 @@ function RunRow({ run, automation, workspace, first }: Props & { readonly run: R
 	);
 }
 
-/** The way to the run itself: to where it begins in its conversation, once that is known. */
+/** The way to the run: to where an agent's begins; a call has no place of its own, so its conversation opens. */
 function OpenRun({
 	workspace,
 	conversation,

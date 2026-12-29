@@ -512,6 +512,7 @@ const shellEnd = ({ stopped, failed, texts }: Called): Ended => ({
 	state: stopped ? "stopped" : failed ? "failed" : "done",
 	said: plain(texts)
 		.replace(/^Tool bash was aborted$/m, "")
+		.replace(/^Tool bash was interrupted.*$/m, "Pi restarted while it ran. It isn't run again.")
 		.trim(),
 });
 

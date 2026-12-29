@@ -50,7 +50,7 @@ export const BoardKind = wakePlugin.thing("board", {
 });
 export type BoardId = IdOf<typeof BoardKind>;
 
-/** The session that holds the automations made on the page, unless another is chosen. */
+/** What the session that holds the automations made on the page is called when it is made. */
 export const SHARED_SESSION = "Automations";
 /** The session an automation is made in; `null`: the shared one. */
 const In = nullable(WorkspaceId);

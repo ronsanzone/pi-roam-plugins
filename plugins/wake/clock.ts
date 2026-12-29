@@ -58,6 +58,8 @@ export function serveClock(host: FacetHost<PiRoamPrincipal>): void {
 			clearTimeout(timer);
 			if (!over) timer = setTimeout(() => void look(), ms);
 		};
+		// On a timer of its own: it puts off no due time.
+		const again = (ms: number) => void setTimeout(() => void look(), ms);
 		const look = async () => {
 			if (over) return;
 			if (looking) {
@@ -68,7 +70,7 @@ export function serveClock(host: FacetHost<PiRoamPrincipal>): void {
 			changed = false;
 			const rows = stored.value?.rows ?? [];
 			try {
-				await asServer((root) => lookAt(rows, asked, asServer, sleep, root));
+				await asServer((root) => lookAt(rows, asked, asServer, again, root));
 			} catch (error) {
 				if (!over && (error as { code?: unknown }).code !== "released")
 					console.error("ronsanzone.wake: a look failed; the next one tries again", error);
@@ -93,8 +95,11 @@ export function serveClock(host: FacetHost<PiRoamPrincipal>): void {
 	});
 }
 
-/** The jobs workers were asked for since this server started: when first, how often it failed, and if one waits now. */
-type Asked = Map<string, { readonly since: number; failed: number; waiting: boolean }>;
+/**
+ * The jobs workers were asked for since this server started: until when each may take, since when it is known to be
+ * late, how often asking failed, and whether an answer is awaited now.
+ */
+type Asked = Map<string, { readonly until: number; late?: number; failed: number; waiting: boolean }>;
 
 /** One look at `rows`; one that fails doesn't hold up the others. */
 async function lookAt(
@@ -120,13 +125,17 @@ async function lookAt(
 			if (automation?.running == null) continue;
 			const { running } = automation;
 			const { id } = jobOf(automation, running);
-			const job = asked.get(id) ?? { since: now, failed: 0, waiting: false };
+			const job = asked.get(id) ?? {
+				until: cutOff(automation, running) ?? running.leg + PATIENCE,
+				failed: 0,
+				waiting: false,
+			};
 			asked.set(id, job);
-			const late = (cutOff(automation, running) ?? running.leg + PATIENCE) + GRACE;
-			if (now > late && now > job.since + GRACE) {
-				const said = "Its session didn't answer.";
-				await store.end({ thing, id: running.id, state: "failed", said, now }, root);
-				asked.delete(id);
+			// The worker stops it itself: only one that says nothing for a while after is given up.
+			if (now > job.until) job.late ??= now;
+			if (job.late !== undefined && now > job.late + GRACE) {
+				job.late = now;
+				void asServer((own) => giveUp(thing, workspace, running.id, id, own)).catch(() => {});
 				continue;
 			}
 			if (job.waiting) continue;
@@ -144,6 +153,14 @@ async function lookAt(
 			console.error(`ronsanzone.wake: automation ${thing} waits for the next look`, error);
 		}
 	}
+}
+
+/** Ends run `run` without its worker, which is told to stop its job in case it still listens. */
+async function giveUp(thing: AutomationId, workspace: WorkspaceId, run: string, job: string, root: Root) {
+	const stopped = root.get(Runner, { session: sessionOf(workspace) }).then((runner) => runner.stop({ id: job }, root));
+	await Promise.race([stopped, new Promise((resolve) => setTimeout(resolve, 3_000))]).catch(() => {});
+	const said = "Its session didn't answer.";
+	await (await root.get(Automations, {})).end({ thing, id: run, state: "failed", said, now: Date.now() }, root);
 }
 
 /** Has the session's worker do what is under way in `run`, and takes in what it came to. */

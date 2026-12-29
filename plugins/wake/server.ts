@@ -11,7 +11,6 @@ import {
 	sessionOf,
 	until,
 	uuidv7,
-	Workspace,
 } from "@earendil-works/pi-roam/v1";
 import {
 	admitOwner,
@@ -173,25 +172,28 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 				if (ctx.principal?.kind !== "person") throw forbidden("wake: the desk is the owner's");
 				return ctx.principal;
 			};
-			/** The session the desk's automations share, made by `by` when there is none. */
-			const shared = async (by: string, root: Scope) => {
+			/** The session the desk's automations share, made by `by` when there is none, or it is archived or gone. */
+			const share = async (by: string, root: Scope) => {
+				const store = await root.get(Automations, {});
 				const things = await root.get(Things, {});
-				const pi = await things.pi({}, root);
-				const children = await (await root.get(Workspace, { workspace: pi })).children.watch(root);
-				const there = children.value.rows.find(
-					(row) => row.kind === SessionWorkspace.name && row.name === SHARED_SESSION,
+				const kept = await store.shared({}, root);
+				if (kept !== null && (await things.factsOf({ rows: [kept] }, root)).length > 0) return kept;
+				const made = { workspace: await things.pi({}, root), name: SHARED_SESSION, input: {} };
+				const { workspace } = await makeWorkspace(
+					things,
+					SessionWorkspace,
+					{ ...made, by: { kind: "person", person: by as never } },
+					root,
 				);
-				await children.stop();
-				if (there !== undefined) return there.workspace;
-				const made = { workspace: pi, name: SHARED_SESSION, input: {} };
-				return (
-					await makeWorkspace(
-						things,
-						SessionWorkspace,
-						{ ...made, by: { kind: "person", person: by as never } },
-						root,
-					)
-				).workspace;
+				await store.share({ workspace }, root);
+				return workspace;
+			};
+			// One after another, so that two at once don't make two.
+			let turn: Promise<unknown> = Promise.resolve();
+			const shared = (by: string, root: Scope) => {
+				const mine = turn.then(() => share(by, root));
+				turn = mine.catch(() => {});
+				return mine;
 			};
 			return {
 				preview: async ({ trigger: given, does }) => {

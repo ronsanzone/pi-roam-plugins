@@ -241,7 +241,22 @@ describe("the Automations page", () => {
 		// The session says itself that one of its automations gave up.
 		await b.wait(says("body", "Automation “Mirror the photos”: paused: 5 runs failed in a row"));
 		await shot("session-light");
-		// A run opens in its session, in Coding.
+		// A run opens in its session, in Coding: a call's, and an agent's at where it begins.
+		for (const [name, seen] of [
+			["Nightly backup", "Ran a command"],
+			["PR checks", "Ran "],
+		] as const) {
+			await b.click(SIDEBAR);
+			await b.click(ROW(name));
+			await b.wait(says(DETAIL, "Runs"));
+			await b.evaluate(
+				`void (document.querySelector("[data-automation-open-run]") ?? document.querySelector("[data-automation-run-state] button").click())`,
+			);
+			await b.click("[data-automation-open-run]");
+			await b.wait(says("body", seen));
+			await shot(`open-run-${name === "PR checks" ? "code" : "command"}`);
+			assert.ok(!(await b.evaluate<boolean>(says("body", "This message is unavailable"))));
+		}
 		await b.click(SIDEBAR);
 		await b.click(ROW("Morning brief"));
 		await b.click("[data-automation-open-run]");

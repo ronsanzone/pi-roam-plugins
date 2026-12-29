@@ -7,7 +7,7 @@ import { ErrorLine, plugin, useAction, useHeld, usePageSlot, useWorkspace } from
 import { ModelPicker, useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import { type ReactNode, useEffect, useState } from "react";
 import styles from "./automations.module.css";
-import { Desk, SHARED_SESSION } from "./board.ts";
+import { Desk } from "./board.ts";
 import { Fold } from "./content.tsx";
 import type { Automation } from "./contract.ts";
 import type { Editing } from "./detail.tsx";
@@ -134,10 +134,7 @@ export function NewForm({
 					onChoose={(session) => set({ session: session === "" ? null : session })}
 					options={[
 						["", t("sharedSession")],
-						...sessions
-							.filter((row) => row.name !== SHARED_SESSION)
-							.slice(0, SESSIONS)
-							.map((row) => [row.workspace as string, row.name] as const),
+						...sessions.slice(0, SESSIONS).map((row) => [row.workspace as string, row.name] as const),
 					]}
 					value={now.session ?? ""}
 				>

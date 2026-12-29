@@ -32,6 +32,7 @@ import { SessionMark } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useState } from "react";
 import styles from "./automations.module.css";
 import { type BoardRow, Desk } from "./board.ts";
+import { Code } from "./content.tsx";
 import { AutomationKind } from "./contract.ts";
 import { Detail } from "./detail.tsx";
 import { Drafts, NEW, NewForm } from "./form.tsx";
@@ -376,7 +377,11 @@ function Away({ row }: ChosenProps) {
 				)}
 			</Notice.Root>
 			<ErrorLine text={restore.error} />
-			<p className={styles.prompt}>{row.text}</p>
+			{row.does === "prompt" ? (
+				<p className={styles.prompt}>{row.text}</p>
+			) : (
+				<Code code={row.text} language={row.does} />
+			)}
 		</article>
 	);
 }

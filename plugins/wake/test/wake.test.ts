@@ -298,6 +298,20 @@ describe("code", () => {
 });
 
 describe("a command", () => {
+	it("is stopped by a restart, and not run again", async () => {
+		const log = join(folder, "log");
+		const bot = await session("no");
+		const thing = await automation(bot, { kind: "shell", command: `echo begun; sleep 3; echo x >> ${log}` });
+		await due(thing);
+		await when(thing, ({ running }) => running?.conversation != null);
+		await pause(800);
+		t = await t.restart(context);
+		const { history } = await when(thing, runs(1));
+		assert.equal(history[0]?.state, "failed");
+		assert.match(history[0]!.said, /^begun\s+Pi restarted while it ran/);
+		await pause(3_000);
+		assert.equal(await lines(log), 0);
+	});
 	it("runs without a model, and says how it ended", async () => {
 		const bot = await session("no");
 		const thing = await automation(bot, { kind: "shell", command: "echo so far; exit 3" });

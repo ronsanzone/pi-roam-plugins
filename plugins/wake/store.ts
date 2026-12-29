@@ -38,6 +38,9 @@ export const Automations = wakePlugin.local("routines", {
 	params: {},
 	members: {
 		rows: queries(Row, { one: Of, every: obj({}) }),
+		/** The session that holds what is made on the page, once there is one. */
+		shared: method(obj({}), nullable(WorkspaceId)),
+		share: method(obj({ workspace: WorkspaceId })),
 		all: method(obj({}), arr(Row)),
 		read: method(Of, nullable(Row)),
 		put: method(Row),
@@ -85,9 +88,17 @@ const Rows = evolveTable(RowsV2, (t) =>
 	),
 );
 
+const Shared = wakePlugin.table("shared", {
+	version: 1,
+	columns: { key: str(), workspace: WorkspaceId },
+	key: ["key"],
+});
+const ONE = { key: "one" };
+
 export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 	host.serve(Automations, (_params, self) => {
 		const rows = self.table(Rows);
+		const sharedRow = self.table(Shared);
 		type Ctx = Parameters<typeof self.tx>[1];
 		/** Changes `thing`'s routine in one transaction; one that is gone, or unchanged, is left alone. */
 		const change = <T>(
@@ -113,6 +124,12 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				},
 			),
 			read: ({ thing }, ctx) => self.tx(async (tx) => (await tx.get(rows, { thing })) ?? null, ctx),
+			shared: (_args, ctx) => self.tx(async (tx) => (await tx.get(sharedRow, ONE))?.workspace ?? null, ctx),
+			share: ({ workspace }, ctx) =>
+				self.tx(async (tx) => {
+					tx.put(sharedRow, { ...ONE, workspace });
+					return null;
+				}, ctx),
 			all: (_args, ctx) =>
 				self.tx(async (tx) => {
 					const found = [];
