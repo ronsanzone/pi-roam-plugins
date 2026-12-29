@@ -28,6 +28,9 @@ no agent), `ask` (a message to the session's agent), `stop`, `result`, `model`; 
 that text; any other JSON value reaches it as compact JSON; if no `ok` is given the agent gets `done`. An `error` text
 reaches the agent as the tool's error. Answers are cut at 100 KB, with a note.
 
+A frame that cannot be used is answered with `{ "t": "failed", "id": …, "why": … }` (the id as a string, or `""`),
+saying what is wrong in one sentence; numeric ids are taken and given back as strings.
+
 `complete`'s optional `model` may be `{ provider, model }` or `"provider/model"`, and may be any model offered to the
 session; the worker loads its definition for the call without changing the session's model. `ask`'s `about` is
 appended to the sent message as `About: …`, so it is part of the transcript.

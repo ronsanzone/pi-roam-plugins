@@ -814,6 +814,47 @@ it("stop ends a complete and an ask", async () => {
 	socket.close();
 });
 
+it("answers unusable frames with failed, and takes numeric ids as strings", async () => {
+	const provider = await modelProvider(["Numeric."], "Numeric");
+	const token = await tokenFor("Sketch");
+	const socket = new AppSocket(token);
+	await socket.open();
+	socket.send({ t: "hello", app: "Sketch", version: "1.0.0", folder, tools: "not-an-array" });
+	const badHello = await socket.next((frame) => frame.t === "failed");
+	assert.equal(badHello.id, "");
+	assert.match(String(badHello.why), /tools array/i);
+
+	await hello(socket, "Sketch");
+	socket.send({ t: "bogus", id: 42 });
+	const unknown = await socket.next((frame) => frame.t === "failed" && frame.id === "42");
+	assert.match(String(unknown.why), /Unknown frame type/);
+	socket.send({ t: "complete", id: 7, system: "" });
+	const noContent = await socket.next((frame) => frame.t === "failed" && frame.id === "7");
+	assert.match(String(noContent.why), /content/);
+	socket.send({ t: "complete", id: "", system: "", content: "Hi." });
+	const noId = await socket.next((frame) => frame.t === "failed" && frame.id === "");
+	assert.match(String(noId.why), /id/);
+	socket.send({ t: "ask", id: 8, text: "" });
+	const noText = await socket.next((frame) => frame.t === "failed" && frame.id === "8");
+	assert.match(String(noText.why), /text/);
+	socket.send({ t: "stop" });
+	const noStop = await socket.next((frame) => frame.t === "failed" && frame.id === "");
+	assert.match(String(noStop.why), /stop.*id/i);
+
+	socket.send({
+		t: "complete",
+		id: 9,
+		system: "",
+		content: "Hi.",
+		model: { provider, model: "faux-1" },
+	});
+	const done = await socket.next((frame) => frame.id === "9" && (frame.t === "done" || frame.t === "failed"));
+	assert.equal(done.t, "done", JSON.stringify(done));
+	assert.equal(done.id, "9");
+	assert.equal(done.text, "Numeric.");
+	socket.close();
+});
+
 it("an ask whose socket drops keeps running in the session, and a new socket gets the same session", async () => {
 	const provider = await modelProvider(
 		[callAnswer("glow", { color: "amber" }), "Finished after the drop."],

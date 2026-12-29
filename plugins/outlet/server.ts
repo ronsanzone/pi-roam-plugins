@@ -444,6 +444,27 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 		}
 	};
 
+	/** A frame's usable id: a non-empty string, or a finite number as its string. */
+	const frameId = (raw: unknown): string | undefined => {
+		if (!isObject(raw)) return undefined;
+		if (typeof raw.id === "string" && raw.id.trim() !== "") return raw.id;
+		if (typeof raw.id === "number" && Number.isFinite(raw.id)) return String(raw.id);
+		return undefined;
+	};
+
+	/** The id a failed frame gives back: the frame's id as a string or number as a string, else "". */
+	const failedId = (raw: unknown): string => {
+		if (!isObject(raw)) return "";
+		if (typeof raw.id === "string") return raw.id;
+		if (typeof raw.id === "number" && Number.isFinite(raw.id)) return String(raw.id);
+		return "";
+	};
+
+	/** Answers a frame that cannot be used, saying what is wrong in one sentence. */
+	const failFrame = (socket: WebSocketHandle, raw: unknown, why: string): void => {
+		send(socket, { t: "failed", id: failedId(raw), why });
+	};
+
 	const clearPairTimer = (pair: Pair): void => {
 		if (pair.timer !== undefined) clearTimeout(pair.timer);
 		pair.timer = undefined;
@@ -834,11 +855,14 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 		ctx: Scope,
 		principal: Extract<PiRoamPrincipal, { kind: "person" }>,
 	): Promise<void> => {
-		const id = typeof msg.id === "string" && msg.id !== "" ? msg.id : undefined;
+		const id = frameId(msg);
+		if (id === undefined) {
+			failFrame(socket, msg, "ask needs a usable id.");
+			return;
+		}
 		const rawText = typeof msg.text === "string" ? msg.text : undefined;
-		if (id === undefined || rawText === undefined || rawText.trim() === "") {
-			const why = "ask needs an id and a non-empty text.";
-			if (id !== undefined) send(socket, { t: "failed", id, why });
+		if (rawText === undefined || rawText.trim() === "") {
+			send(socket, { t: "failed", id, why: "ask needs non-empty text." });
 			return;
 		}
 		const out = sessionOut(app.session);
@@ -1017,15 +1041,18 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 		app: SocketApp,
 		ctx: Scope,
 	): Promise<void> => {
-		const id = typeof msg.id === "string" && msg.id !== "" ? msg.id : undefined;
+		const id = frameId(msg);
 		const fail = (why: string): void => {
-			if (id !== undefined) send(socket, { t: "failed", id, why });
+			send(socket, { t: "failed", id: id ?? failedId(msg), why });
 		};
-		if (id === undefined) return;
+		if (id === undefined) {
+			fail("complete needs a usable id.");
+			return;
+		}
 		const content = typeof msg.content === "string" ? msg.content : undefined;
 		const system = typeof msg.system === "string" ? msg.system : "";
-		if (content === undefined) {
-			fail("complete needs content as a string.");
+		if (content === undefined || content.trim() === "") {
+			fail("complete needs non-empty content.");
 			return;
 		}
 		let tool: { name: string; description: string; parameters: JsonValue } | undefined;
@@ -1157,12 +1184,12 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 		const handleFrame = async (raw: unknown): Promise<void> => {
 			if (closed) return;
 			if (!isObject(raw) || typeof raw.t !== "string") {
-				socket.close(1008, "frames are JSON objects with t");
+				failFrame(socket, raw, "A frame must be a JSON object with a string t.");
 				return;
 			}
 			if (state.app === undefined) {
 				if (raw.t !== "hello") {
-					socket.close(1008, "hello first");
+					failFrame(socket, raw, "Send hello before any other frame.");
 					return;
 				}
 				if (
@@ -1172,13 +1199,13 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 					typeof raw.version !== "string" ||
 					typeof raw.folder !== "string" ||
 					raw.folder.trim() === "" ||
-					(raw.tools !== undefined && !Array.isArray(raw.tools))
+					!Array.isArray(raw.tools)
 				) {
-					socket.close(1008, "hello needs app, version, folder and tools");
+					failFrame(socket, raw, "hello needs a non-empty app, a version, a folder and a tools array.");
 					return;
 				}
 				const tools: { name: string; description: string; parameters: JsonValue }[] = [];
-				for (const tool of raw.tools ?? []) {
+				for (const tool of raw.tools) {
 					if (
 						!isObject(tool) ||
 						typeof tool.name !== "string" ||
@@ -1186,7 +1213,7 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 						typeof tool.description !== "string" ||
 						!isObject(tool.parameters)
 					) {
-						socket.close(1008, "each tool needs name, description and an object parameters");
+						failFrame(socket, raw, "Each hello tool needs a name, a description and an object parameters.");
 						return;
 					}
 					tools.push({
@@ -1226,6 +1253,9 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 			}
 			const app = state.app;
 			switch (raw.t) {
+				case "hello":
+					failFrame(socket, raw, "hello has already been accepted.");
+					return;
 				case "complete":
 					await handleComplete(raw, socket, app, ctx);
 					return;
@@ -1233,7 +1263,11 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 					await handleAsk(raw, socket, app, ctx, principal);
 					return;
 				case "stop": {
-					const id = typeof raw.id === "string" ? raw.id : "";
+					const id = frameId(raw);
+					if (id === undefined) {
+						failFrame(socket, raw, "stop needs a usable id.");
+						return;
+					}
 					const out = sessions.get(app.session);
 					const call = out?.calls.get(id);
 					if (call === undefined || call.socket !== socket || call.finished) return;
@@ -1253,7 +1287,11 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 					return;
 				}
 				case "result": {
-					const callId = typeof raw.call === "string" ? raw.call : "";
+					const callId = frameId({ id: raw.call });
+					if (callId === undefined) {
+						failFrame(socket, raw, "result needs a call id.");
+						return;
+					}
 					const pending = appCalls.get(callId);
 					if (pending === undefined || pending.socket !== socket) return;
 					appCalls.delete(callId);
@@ -1275,6 +1313,7 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 						raw.model === "" ||
 						!isThinkingLevel(raw.thinking)
 					) {
+						failFrame(socket, raw, "model needs a provider, a model and a thinking level.");
 						return;
 					}
 					try {
@@ -1290,10 +1329,12 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 						});
 					} catch (error) {
 						reportError("outlet: setting a session's model", error, ctx);
+						failFrame(socket, raw, errorMessage(error));
 					}
 					return;
 				}
 				default:
+					failFrame(socket, raw, `Unknown frame type ${JSON.stringify(raw.t)}.`);
 					return;
 			}
 		};
@@ -1306,7 +1347,7 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 					try {
 						parsed = JSON.parse(String(data));
 					} catch {
-						socket.close(1008, "invalid JSON");
+						send(socket, { t: "failed", id: "", why: "The frame is not valid JSON." });
 						return;
 					}
 					await handleFrame(parsed);
