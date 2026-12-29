@@ -25,6 +25,12 @@ function resolveNodeBin(): string {
 }
 
 const nodeBin = resolveNodeBin();
+// Without a browser the page tests skip themselves and the run is green with nothing tested.
+process.env.CHROMIUM_BIN ??= ["/usr/bin/google-chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find(existsSync);
+if (process.env.CHROMIUM_BIN === undefined) {
+	console.error("No Chrome found for the page tests. Install it or set CHROMIUM_BIN.");
+	process.exit(1);
+}
 const filterEnv = (process.env.SELECTED_PLUGINS ?? "")
 	.split(",")
 	.map((s) => s.trim())
@@ -56,7 +62,7 @@ for (const slug of slugs) {
 				"--test-timeout=120000",
 				...serverTests,
 			],
-			{ cwd: repoRoot, stdout: "inherit", stderr: "inherit" },
+			{ cwd: repoRoot, env: process.env, stdout: "inherit", stderr: "inherit" },
 		);
 		if ((await proc.exited) !== 0) process.exit(1);
 	}
@@ -74,7 +80,7 @@ for (const slug of slugs) {
 				"--test-force-exit",
 				...pageTests,
 			],
-			{ cwd: repoRoot, stdout: "inherit", stderr: "inherit" },
+			{ cwd: repoRoot, env: process.env, stdout: "inherit", stderr: "inherit" },
 		);
 		if ((await proc.exited) !== 0) process.exit(1);
 	}
