@@ -31,6 +31,13 @@ export const GROUPS: readonly PluginGroup[] = [
 				alt: "A coordinator's chat beside its Overview, which lists two questions for you, one failure and the goals in progress",
 			},
 			{
+				slug: "gneiss",
+				line: "Shows a large code change as a map: its layers, the flows through it, and the code behind each part.",
+				needs: "Node 22 or newer and git on the session's machine. Pull requests also need the GitHub command gh, signed in.",
+				shots: ["wide", "phone"],
+				alt: "A map beside a chat: a change that lets parcels go to lockers, in numbered steps from taking the order to delivering it",
+			},
+			{
 				slug: "wake",
 				line: "Runs prompts, shell commands or code on a schedule and lists past runs.",
 				shots: ["wide", "phone"],

@@ -91,6 +91,13 @@
       "summary": "A tldraw canvas beside a session, which its agents read and draw on."
     },
     {
+      "slug": "gneiss",
+      "title": "Gneiss",
+      "pluginName": "ronsanzone.gneiss",
+      "roamManifestIcon": "layers",
+      "summary": "A map of a large code change: its layers, flows, contracts and diffs, with notes and tours."
+    },
+    {
       "slug": "duo",
       "title": "Duo",
       "pluginName": "ronsanzone.duo",

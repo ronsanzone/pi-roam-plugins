@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "ronsanzone.gneiss",
+	"version": "0.1.0",
+	"title": "Gneiss",
+	"description": "Shows a large code change as a map of its architecture, with its flows, contracts and code, and lets the session's agent answer notes on it.",
+	"icon": "layers",
+	"default": "off"
+}

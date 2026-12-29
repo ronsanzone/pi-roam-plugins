@@ -1,0 +1,24 @@
+/* A map goes to the edges: Pi insets what is in a pane, except on a phone. */
+[data-coding-view]:has(> .gneiss) {
+	padding: 0;
+}
+/* The map in Pi's colors and type. */
+.gneiss {
+	flex: 1;
+	height: auto;
+	min-block-size: 0;
+	--field: var(--semantic-color-background-canvas);
+	--sheet: var(--semantic-color-background-canvas);
+	--card: var(--semantic-color-background-surface);
+	--ink: var(--semantic-color-text-primary);
+	--soft: var(--semantic-color-text-secondary);
+	--faint: var(--semantic-color-text-secondary);
+	--rule: var(--semantic-color-border-secondary);
+	--edge: var(--semantic-color-border-primary);
+	--add: var(--semantic-color-text-positive);
+	--del: var(--semantic-color-text-negative);
+	--way: var(--semantic-color-text-link);
+	--on-way: var(--semantic-color-background-canvas);
+	--sans: var(--semantic-font-family-ui);
+	--mono: var(--semantic-font-family-code);
+}

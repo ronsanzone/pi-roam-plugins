@@ -93,6 +93,8 @@ export const ICON_ITEMS: readonly IconItem[] = [
 		"How much of each subscription's allowance is left, and whether it will last."),
 	plugin("tldraw", "tldraw boards", "draw",
 		"A tldraw canvas beside a session, which its agents read and draw on."),
+	plugin("gneiss", "Gneiss", "layers",
+		"A map of a large code change: its layers, flows, contracts and diffs, with notes and tours."),
 	plugin("duo", "Duo", "dock_to_right",
 		"Fits Pi to the iPhone Duo, closed and open."),
 	plugin("panes", "Panes", "dock_to_right",
@@ -300,6 +302,17 @@ export const ICON_SPECS: Record<string, IconGeometrySpec> = {
 		groups: [
 			{ originX: 20.5, originY: 19, cellSize: 5, cells: [[0, 0, "yellow"], [0, 1, "blue"], [0, 2, "blue"], [1, 0, "cyan"], [1, 1, "cyan"]] },
 			{ originX: 20.5, originY: 33, cellSize: 5, cells: [[0, 0, "coral"]] },
+		],
+	},
+	gneiss: {
+		wire: [
+			`<path d="M21 13H41L52 27L48 47L36 51H19L12 38V24Z"/>`,
+			`<path d="M12.5 28C22 24 30 33 51.5 28M12.5 39C24 35 34 44 49 40"/>`,
+		],
+		groups: [
+			{ originX: 23, originY: 17.5, cellSize: 5, cells: [[0, 0, "blue"], [0, 1, "blue"], [0, 2, "cyan"]] },
+			{ originX: 19, originY: 31.5, cellSize: 5, cells: [[0, 0, "cyan"], [0, 3, "yellow"]] },
+			{ originX: 24, originY: 43, cellSize: 5, cells: [[0, 0, "coral"], [0, 1, "coral"]] },
 		],
 	},
 	duo: {
