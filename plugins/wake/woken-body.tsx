@@ -1,4 +1,4 @@
-// A run in the session's transcript, under the routine's name: that it was due, and what it asked, folded away.
+// A run in the session's transcript, under the automation's name: that it was due, and what it asked, folded away.
 import { Text } from "@earendil-works/elanor-react";
 import styles from "./automations.module.css";
 import type { Woken } from "./contract.ts";
@@ -9,9 +9,7 @@ export function WokenBody({ entry }: { readonly entry: { readonly data: Woken } 
 	const { t, moment } = useWords();
 	return (
 		<div className={styles.woken}>
-			<Text>
-				{[manual ? t("byHand") : moment(due), ...(late > 0 ? [t("ranLate", String(late))] : [])].join(" · ")}
-			</Text>
+			<Text>{[manual ? t("byHand") : moment(due), ...(late > 0 ? [t("ranLate", late)] : [])].join(" · ")}</Text>
 			<details>
 				<summary>{t("showInstruction")}</summary>
 				<p className={styles.instruction}>{instruction}</p>

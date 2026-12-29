@@ -1,12 +1,16 @@
-// The automation kind (`ronsanzone.wake.routine`): what to do, when, and what came of it. Its runs are the server's to
-// start and the session worker's to do. Data only.
+// The automation kind (`ronsanzone.wake.routine`, its name since version 0.1): what to do, when, and what came of it.
+// Its runs are the server's to start and the session worker's to do. Data only.
 import {
 	arr,
 	bool,
+	described,
+	editor,
 	type IdOf,
 	int,
 	type JsonValue,
+	method,
 	nullable,
+	num,
 	obj,
 	oneOf,
 	opt,
@@ -15,9 +19,10 @@ import {
 	str,
 	union,
 	unknown,
+	viewer,
 } from "@earendil-works/pi-roam/v1";
 import { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
-import { RoutineKindV1 } from "./contract-v1.ts";
+import { messages } from "./messages.ts";
 import { wakePlugin } from "./plugin.ts";
 import { Trigger } from "./trigger.ts";
 
@@ -45,29 +50,37 @@ export const Action = union([
 	obj({ kind: oneOf("code"), code: str({ min: 1, max: 60_000 }) }),
 ]);
 export type Action = Static<typeof Action>;
+/** The words of an action: its prompt, command or code. */
+export const bodyOf = (action: Action): string =>
+	action.kind === "prompt" ? action.prompt : action.kind === "code" ? action.code : action.command;
 
 /** What code may answer: state for its next run, that it is done for good, and a prompt to hand on. */
 export type CodeResult = { readonly state?: JsonValue; readonly done?: boolean; readonly send?: Prompt };
 
 /**
- * One time an automation came due, or was run by hand.
+ * One time an automation ran.
  * - `running`: under way, `send` the prompt its code handed on, once it did.
  * - `done`; `failed`, `stopped`: it ended without an answer (`said`: why).
- * - `unfinished`: no answer within the time a run is waited for.
- * - `missed`: it came due while nothing could run it, too long ago to be run late; `skipped`: while the run before it
- *   was still under way.
+ * - `unfinished`: it had no end within the time a run is waited for.
  */
 export const Run = obj({
 	id: str(),
 	due: int(),
 	at: int(),
+	/** When what is under way began: the run itself, or the prompt its code handed on. */
+	leg: int(),
 	manual: bool(),
-	state: oneOf("running", "done", "failed", "stopped", "unfinished", "missed", "skipped"),
+	state: oneOf("running", "done", "failed", "stopped", "unfinished"),
 	said: str(),
 	ended: nullable(int()),
-	/** The conversation it ran in, where that isn't the session's own. */
+	/** The conversation it runs in, where that isn't the session's own, and the entry it begins at. */
 	conversation: nullable(str()),
+	entry: nullable(int()),
 	send: nullable(Prompt),
+	/** Due times that passed while it was under way. */
+	skipped: int(),
+	/** Due times before it that nothing could run, too long ago to be run late. */
+	missed: int(),
 });
 export type Run = Static<typeof Run>;
 
@@ -77,10 +90,9 @@ export const Defined = {
 	trigger: Trigger,
 	/** When it stops for good. */
 	expires: nullable(int()),
-	/** The seconds a run may take. */
+	/** The seconds a run may take; `null`: `LIMIT` where there is one. */
 	timeout: nullable(int()),
 };
-
 export const Automation = obj({
 	...Defined,
 	paused: bool(),
@@ -91,6 +103,8 @@ export const Automation = obj({
 	runs: int(),
 	/** Runs failed in a row. */
 	failures: int(),
+	/** Due times missed since the last run. */
+	missed: int(),
 	/** When it is due next; `null`: never again, or paused. */
 	next: nullable(int()),
 	running: nullable(Run),
@@ -99,48 +113,80 @@ export const Automation = obj({
 });
 export type Automation = Static<typeof Automation>;
 
-const Wall = str({ pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]$" });
-const Zone = opt(str({ min: 1, max: 100 }));
-/** A trigger as it is given: without a zone, times are the server's; `in` counts from now. */
-export const TriggerInput = union([
-	obj({ kind: oneOf("in"), minutes: int({ min: 1, max: 366 * 24 * 60 }) }),
-	obj({ kind: oneOf("once"), at: Wall, zone: Zone }),
-	obj({ kind: oneOf("every"), seconds: int({ min: 15, max: 31 * 24 * 60 * 60 }) }),
-	obj({ kind: oneOf("cron"), cron: str({ min: 9, max: 200 }), zone: Zone }),
-]);
-export type TriggerInput = Static<typeof TriggerInput>;
-export const ActionInput = union([
-	obj({ kind: oneOf("prompt"), prompt: Text, to: opt(Target) }),
-	obj({ kind: oneOf("shell"), command: Text }),
-	obj({ kind: oneOf("code"), code: str({ min: 1, max: 60_000 }) }),
-]);
-export type ActionInput = Static<typeof ActionInput>;
-
-const Timeout = int({ min: 1, max: 6 * 60 * 60 });
-/** What a make takes; `expires` is a wall-clock time of the server's zone. */
-export const MakeFields = {
-	action: ActionInput,
-	trigger: TriggerInput,
-	expires: opt(Wall),
-	timeout: opt(Timeout),
-	state: opt(Json),
-};
-/** What a change takes: the fields given change, `null` takes one away. */
-export const ChangeFields = {
-	action: opt(ActionInput),
-	trigger: opt(TriggerInput),
-	expires: opt(nullable(Wall)),
-	timeout: opt(nullable(Timeout)),
-	state: opt(Json),
-};
-const ChangeOf = obj(ChangeFields);
-export type Change = Static<typeof ChangeOf>;
-
-export const RoutineKind = RoutineKindV1.evolve((e) => e.state("routine", Automation).args("change", ChangeOf), {
-	input: obj(MakeFields),
+const words = (max: number) => opt(str({ min: 1, max }));
+/**
+ * A trigger and an action as people and agents give them, read by `given.ts`, which says in words what is wrong: one
+ * plain object each, so that a slip in one field isn't told as another kind.
+ */
+export const TriggerGiven = obj({
+	kind: oneOf("in", "once", "every", "days", "cron"),
+	seconds: opt(num()),
+	minutes: opt(num()),
+	hours: opt(num()),
+	at: opt(described(str({ max: 40 }), 'once: a wall-clock time, "2027-01-31T17:00"')),
+	time: opt(described(str({ max: 10 }), 'days: "08:00"')),
+	days: opt(described(arr(str({ max: 12 }), { max: 7 }), 'days: ["mon", "fri"]; left out: every day')),
+	cron: opt(described(str({ max: 200 }), 'cron: "0 8 * * 1-5"')),
+	zone: opt(described(str({ max: 100 }), "once, days, cron: America/New_York; left out: this machine's")),
 });
-export type RoutineId = IdOf<typeof RoutineKind>;
-export const RoutineId = str<RoutineId>();
+export type TriggerGiven = Static<typeof TriggerGiven>;
+export const ActionGiven = obj({
+	kind: oneOf("prompt", "shell", "code"),
+	prompt: words(20_000),
+	command: words(20_000),
+	code: words(60_000),
+	to: opt(described(oneOf("session", "fresh"), "prompt: you (left out), or a new agent each time")),
+	model: opt(nullable(ModelChoice)),
+});
+export type ActionGiven = Static<typeof ActionGiven>;
+
+/** When it ends: a wall-clock time of the server's zone, as an agent gives it, or a moment, as the page does. */
+const Ends = opt(nullable(union([str({ max: 40 }), int()])));
+/** What a make takes; `timeout` is seconds. */
+export const MakeGiven = obj({
+	action: ActionGiven,
+	trigger: TriggerGiven,
+	expires: Ends,
+	timeout: opt(nullable(num())),
+	state: opt(Json),
+});
+export type MakeGiven = Static<typeof MakeGiven>;
+/** What a change takes: the fields given change, `null` takes one away. */
+export const ChangeGiven = obj({
+	action: opt(ActionGiven),
+	trigger: opt(TriggerGiven),
+	expires: Ends,
+	timeout: opt(nullable(num())),
+	state: opt(Json),
+});
+export type ChangeGiven = Static<typeof ChangeGiven>;
+
+export const AutomationKind = wakePlugin.thing("routine", {
+	version: 3,
+	// People make one on the Automations page or ask their agent; "+ New" has no form for it.
+	make: { atLeast: editor, for: "agents" },
+	/** `null` while it is on its way. */
+	state: { automation: nullable(Automation) },
+	methods: {
+		change: method(ChangeGiven),
+		setPaused: method(obj({ paused: bool() })),
+		/** Runs it now, beside its schedule. */
+		runNow: method(obj({})),
+		/** Stops the run under way; its schedule goes on. */
+		stop: method(obj({})),
+	},
+	ticks: {
+		read: { label: messages.message("tickRead"), gives: ["automation"], atLeast: viewer },
+		edit: {
+			label: messages.message("tickEdit"),
+			gives: ["read", "change", "setPaused", "runNow", "stop"],
+			atLeast: editor,
+		},
+	},
+	input: MakeGiven,
+});
+export type AutomationId = IdOf<typeof AutomationKind>;
+export const AutomationId = str<AutomationId>();
 
 /** A run as the session's transcript shows it. */
 export type Woken = {
@@ -150,3 +196,11 @@ export type Woken = {
 	readonly manual: boolean;
 };
 export const WokenEntry = wakePlugin.entry<Woken>("woken");
+/** What the transcript shows, starting nothing, when an automation needs someone. */
+export type Trouble = {
+	readonly automation: string;
+	readonly name: string;
+	readonly why: string;
+	readonly said: string;
+};
+export const TroubleEntry = wakePlugin.entry<Trouble>("trouble");

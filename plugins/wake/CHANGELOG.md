@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.4.0]
+
+### Added
+
+- **Stop** ends a run under way.
+- **Edit** changes everything: the name, who answers and on which model, the end and the time limit. It shows the next runs as you type, says what is wrong before you save, and keeps what you haven't saved while you look at something else.
+- **New automation** has a form beside the sentence. What you make there shares one session, Automations, instead of a new session each.
+- An automation whose session is archived says so, and restores the session.
+- When an automation pauses itself, or a one-time run fails, its session says so. With Reach, so does your phone.
+- An agent can rename, stop and delete its automations, look at one whole, and choose a model by its name.
+
+### Changed
+
+- A failure comes first, with the end of what it said. Answers read as in a chat, code has colors and line numbers, and what is cut says so.
+- One line tells how an automation stands. Runs are one line each, with how long they took, and open in place.
+- A run can be opened while it is under way.
+- The list says when each one runs next and shows failures first. Completed ones are folded.
+- A run is stopped after an hour unless you set another limit. It used to go on unseen after six.
+- All runs of an automation share one conversation, so Pi starts faster and stores less.
+
+### Fixed
+
+- Code with a time limit that asked an agent counted as failed when the answer took longer than the limit.
+- Skipped runs pushed real ones out of the history. They are counted now.
+- A long run beside many short ones couldn't be stopped, and could start again after a restart.
+- `*/30 * * * *` paused for an hour and a half when the clocks went back.
+
+## [0.3.0]
+
+### Changed
+
+- Automations is an app of its own: open it from its tile on Home, the button below Search in the sidebar, or the command menu (Open Automations). It no longer sits among your chats.
+- What an automation does and its runs stand side by side where there is room.
+- Long commands and code wrap.
+
 ## [0.2.2]
 
 ### Changed

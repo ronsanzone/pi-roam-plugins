@@ -1,11 +1,11 @@
-// Runs on a session's worker, through Durable, so each survives a restart of the worker or the server in the middle.
-// Three ways, one rule: what a run started is written down under its id in the commit that starts it, so asking again
-// finds it.
+// Jobs on a session's worker, through Durable, so each survives a restart of the worker or the server in the middle.
+// One rule: what a job started is written down under its id in the commit that starts it, so asking again finds it.
 // - A prompt to the session's agent is an input of the main conversation.
-// - A prompt to a fresh agent is a subagent's first input; the subagent is registered as the session's agents may, and
-//   put away once it answered.
-// - Shell and code are a tool call without a model: an assistant entry holding the call, and Durable's own tool task on
-//   it. So they have the agent's tools, hooks and stops, and people read them as any other call.
+// - Everything else runs in one conversation per automation, listed as a subagent so that people can read it. One for
+//   each run would be simpler, but Pi writes about 14 KB per subagent, archived or not, whenever a worker starts.
+//   - A prompt to a new agent resets that conversation first: the agent sees nothing from before.
+//   - Shell and code are a tool call without a model: an assistant entry holding the call, and Durable's own tool task
+//     on it. So they have the agent's tools, hooks and stops, and people read them as any other call.
 import {
 	allow,
 	awaitWithContext,
@@ -21,6 +21,7 @@ import {
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import {
+	type ConversationKey,
 	conversationId,
 	conversationKey,
 	type InputAuthor,
@@ -35,8 +36,10 @@ import {
 	defineExtension,
 	defineTask,
 	type EntryId,
-	type Submission,
+	LiveDoc,
+	ResetEntry,
 	type SubmissionId,
+	type SubmissionRecord,
 	type TaskId,
 	ToolTask,
 	type ToolTaskResult,
@@ -49,25 +52,30 @@ import {
 	SessionSettings,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { stopConversation } from "@earendil-works/pi-roam/v1/worker/sessions";
-import { WokenEntry } from "./contract.ts";
-import { type Ended, type Job, Runner } from "./own.ts";
+import { type AutomationId, type CodeResult, TroubleEntry, WokenEntry } from "./contract.ts";
+import { modelOf } from "./models.ts";
+import { type Begun, type Ended, type Job, Runner } from "./own.ts";
 import { wakePlugin } from "./plugin.ts";
-import { resultOf } from "./rules.ts";
+import { isOwn, resultOf } from "./rules.ts";
 
 type Scope = Ctx<PiRoamPrincipal>;
-/** What a run started: a tool call's task, or a fresh agent's conversation. */
-type Started = { conversation: number; task?: number };
-/** The runs written down; the newest are kept, long after the server heard what they came to. */
-const RUNS_KEPT = 50;
-const RunsDoc = defineDoc<{ runs: Record<string, Started>; order: string[]; scripts: Record<string, number> }>({
+/** What a job started: a tool call's task, or an agent's input, in the automation's conversation at `entry`. */
+type Started = { conversation: number; task?: number; entry?: number };
+type Kept = { runs: Record<string, Started>; talks: Record<string, number> };
+/** The jobs the server hasn't heard the end of, and each automation's conversation. */
+const JobsDoc = defineDoc<Kept>({
 	kind: wakePlugin.id("runs"),
-	version: 1,
+	version: 2,
 	scope: "session",
-	initial: () => ({ runs: {}, order: [], scripts: {} }),
+	initial: () => ({ runs: {}, talks: {} }),
+	migrate: (old) => ({
+		runs: { ...((old.runs ?? {}) as Kept["runs"]) },
+		talks: { ...((old.scripts ?? {}) as Kept["talks"]) },
+	}),
 	checkpointWhen: () => true,
 });
 
-/** Owns a run's conversation, in the background of the main one: a Stop there never reaches it. */
+/** Owns an automation's conversation, in the background of the main one: a Stop there never reaches it. */
 const Anchor = defineTask<null, { phase: "done" }, null>({
 	name: wakePlugin.id("anchor"),
 	version: 1,
@@ -79,7 +87,7 @@ const Anchor = defineTask<null, { phase: "done" }, null>({
 	abort: (_anchor, runtime, context) =>
 		runtime.commit(() => ({ status: "terminal", outcome: { status: "aborted" } }), context),
 });
-/** What the runs need in every conversation. */
+/** What the jobs need in every conversation. */
 export const runnerExtension = defineExtension({ name: wakePlugin.id("runs"), tasks: [Anchor] });
 
 const FREE = {
@@ -89,6 +97,13 @@ const FREE = {
 	cacheWrite: 0,
 	totalTokens: 0,
 	cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+};
+
+/** Where a call works: the session's harness, what its people chose, and its main conversation. */
+type Place = {
+	readonly open: OpenHarness;
+	readonly settings: RegistryValue<unknown>;
+	readonly main: ConversationId;
 };
 
 export function serveRunner(host: FacetHost<PiRoamPrincipal>): void {
@@ -103,185 +118,348 @@ export function serveRunner(host: FacetHost<PiRoamPrincipal>): void {
 				const known = (await until(settings, (value) => value?.known === true, ctx)) as KnownSettings;
 				return { open, settings, main: conversationId(known.main) };
 			};
+			/** `work`, whose failure is what the job came to; one cut off from outside is asked for again. */
+			const tried = async <T>(ctx: Scope, work: (place: Place) => Promise<T>, failed: (why: string) => T) => {
+				const place = await at(ctx);
+				try {
+					return await work(place);
+				} catch (error) {
+					if (ctx.abortSignal?.aborted === true || place.open.closing) throw error;
+					return failed(error instanceof Error ? error.message : String(error));
+				}
+			};
 			return {
-				run: async (job, ctx) => {
-					const place = await at(ctx);
-					try {
-						return await limited(job, place, ctx, () => runJob(job, place, ctx));
-					} catch (error) {
-						// Cut off from outside: the server asks again. Anything else is what the run came to.
-						if (ctx.abortSignal?.aborted === true || place.open.closing) throw error;
-						return failed(error instanceof Error ? error.message : String(error), null);
-					}
+				start: (job, ctx) =>
+					tried(
+						ctx,
+						(place) => begin(job, place, ctx),
+						// `finish` meets it again and says it.
+						() => ELSEWHERE,
+					),
+				finish: (job, ctx) => tried(ctx, (place) => limited(job, place, ctx), failed),
+				stop: async ({ id }, ctx) => stopJob(id, await at(ctx), ctx),
+				forget: async ({ id }, ctx) => {
+					await keep(await at(ctx), (doc) => void delete doc.runs[id], ctx);
+					return null;
 				},
-				stop: async ({ id }, ctx) => {
-					await stopRun(id, await at(ctx), ctx);
+				tell: async (trouble, ctx) => {
+					await tell(trouble, await at(ctx), ctx);
+					return null;
+				},
+				gone: async ({ automation }, ctx) => {
+					await keep(await at(ctx), (doc) => void delete doc.talks[automation], ctx);
 					return null;
 				},
 			};
 		},
 		{
 			admit: (_params, principal) =>
-				constant(principal.kind === "server" ? allow({}) : deny("wake: a run is the server's")),
+				constant(principal.kind === "server" ? allow({}) : deny("wake: a job is the server's")),
 		},
 	);
 }
 
-type Place = {
-	readonly open: OpenHarness;
-	readonly settings: RegistryValue<unknown>;
-	readonly main: ConversationId;
-};
-const failed = (said: string, conversation: string | null): Ended => ({ state: "failed", said, conversation });
+const ELSEWHERE: Begun = { conversation: null, entry: null };
+const failed = (said: string): Ended => ({ state: "failed", said });
+const keep = <T>({ open }: Place, change: (doc: Kept) => T, ctx: Scope): Promise<T> =>
+	open.durable.commit(async (tx) => change(await tx.doc(JobsDoc)), ctx);
 
-function runJob(job: Job, place: Place, ctx: Scope): Promise<Ended> {
-	const { action } = job;
-	switch (action.kind) {
-		case "prompt":
-			return action.to.kind === "session" ? ask(job, place, ctx) : askFresh(job, action.to.model, place, ctx);
-		case "shell":
-			return shell(job, action.command, place, ctx);
-		case "code":
-			return code(job, action.code, place, ctx);
+/** Starts `job` unless it is started: where it runs. */
+async function begin(job: Job, place: Place, ctx: Scope): Promise<Begun> {
+	if (isOwn(job.action)) {
+		await askOwn(job, place, ctx);
+		return ELSEWHERE;
 	}
+	const { conversation, entry } = await started(job, place, ctx);
+	return { conversation: conversationKey(conversation as ConversationId), entry: entry ?? null };
 }
 
-/** `work`, cut off once `job`'s time is up. */
-async function limited(job: Job, place: Place, ctx: Scope, work: () => Promise<Ended>): Promise<Ended> {
-	if (job.until === null) return work();
+/** What `job` comes to, stopped once its time is up. */
+async function limited(job: Job, place: Place, ctx: Scope): Promise<Ended> {
+	if (job.until === null) return finish(job, place, ctx);
 	let timer: ReturnType<typeof setTimeout> | undefined;
-	let late = false;
-	const over = new Promise<void>((resolve) => {
-		timer = setTimeout(
-			() => {
-				late = true;
-				stopRun(job.id, place, ctx).then(resolve, resolve);
-			},
-			Math.max(0, job.until! - Date.now()),
-		);
-	});
+	let cut = false;
+	let over = false;
+	/** Tried again until it holds: what is just being started can't be stopped yet. */
+	const stop = async () => {
+		cut = (await stopJob(job.id, place, ctx).catch(() => false)) || cut;
+		if (!over) timer = setTimeout(stop, 2_000);
+	};
+	timer = setTimeout(stop, Math.max(0, job.until - Date.now()));
 	try {
-		const ended = work();
-		await Promise.race([ended.catch(() => {}), over]);
-		const { said, conversation } = await ended;
-		return late ? failed(`It took longer than it may.${said === "" ? "" : `\n${said}`}`, conversation) : await ended;
+		const ended = await finish(job, place, ctx);
+		return cut ? failed([ended.said, "It took longer than it may."].filter(Boolean).join("\n")) : ended;
 	} finally {
+		over = true;
 		clearTimeout(timer);
 	}
 }
 
-/** Stops run `id`, if it runs in a conversation of its own; a prompt to the session's agent is a person's to stop. */
-async function stopRun(id: string, { open }: Place, ctx: Scope): Promise<void> {
-	const run = await open.durable.commit(async (tx) => {
-		const found = (await tx.doc(RunsDoc)).runs[id];
-		return found === undefined ? undefined : { ...found };
-	}, ctx);
-	if (run === undefined) return;
-	if (run.task !== undefined) await open.durable.abortTask(run.task as TaskId, ctx);
-	else await stopConversation(open, conversationKey(run.conversation as ConversationId), ctx);
+async function finish(job: Job, place: Place, ctx: Scope): Promise<Ended> {
+	const { open, main } = place;
+	const { action } = job;
+	if (isOwn(action)) return answerTo(open, main, await askOwn(job, place, ctx), ctx);
+	const run = await started(job, place, ctx);
+	const conversation = run.conversation as ConversationId;
+	if (action.kind === "prompt") {
+		const ended = await answerTo(open, conversation, (await inputOf(job, conversation, place, ctx))!.id, ctx);
+		// One that failed stays in sight, until the next that doesn't.
+		if (ended.state === "done") await shelve(place, conversation, true, ctx);
+		return ended;
+	}
+	const called = await resultOfCall(run, place, ctx);
+	return action.kind === "shell" ? shellEnd(called) : named(codeEnd(job.id, called), place, ctx);
 }
 
-/** What `id` started, started now by `start` if it isn't written down yet. */
-const once = ({ open }: Place, id: string, start: (tx: Tx) => Promise<Started>, ctx: Scope): Promise<Started> =>
-	open.durable.commit(async (tx) => {
-		const doc = await tx.doc(RunsDoc);
-		const there = doc.runs[id];
-		if (there !== undefined) return { ...there };
-		const started = await start(tx);
-		doc.runs[id] = { ...started };
-		doc.order.push(id);
-		while (doc.order.length > RUNS_KEPT) delete doc.runs[doc.order.shift()!];
-		return started;
-	}, ctx);
-
-async function newConversation(tx: Tx, main: ConversationId): Promise<ConversationId> {
-	const ownership = { kind: "conversation" } as const;
-	const anchor = await tx.createTask(Anchor, null, { ownership, conversationId: main, background: true });
-	return (await tx.createConversation({ ownership: { kind: "task", taskId: anchor } })).id;
+/** What code came to, a model it named by its id found. */
+async function named(ended: Ended, { open }: Place, ctx: Scope): Promise<Ended> {
+	const result = ended.result as CodeResult | undefined;
+	const to = result?.send?.to;
+	if (to?.kind !== "fresh" || to.model === undefined) return ended;
+	const model = await modelOf(to.model, open.objects!.here, ctx);
+	return { ...ended, result: { ...result, send: { ...result!.send, to: { ...to, model } } } as JsonValue };
 }
 
-/** Lists `conversation` as a subagent of the session named `name`, or as near to it as is free. */
-async function listed(
-	{ open, settings }: Place,
+/** Stops job `id`: what it started, or a prompt to the session's agent that waits or is being answered. */
+async function stopJob(id: string, place: Place, ctx: Scope): Promise<boolean> {
+	const { open, main } = place;
+	const run = await keep(place, ({ runs }) => (runs[id] === undefined ? undefined : { ...runs[id] }), ctx);
+	if (run?.task !== undefined) {
+		await open.durable.abortTask(run.task as TaskId, ctx);
+		return true;
+	}
+	const conversation = run === undefined ? main : (run.conversation as ConversationId);
+	const input = await inputOf({ id }, conversation, place, ctx);
+	if (input === undefined || input.status === "done" || input.status === "unanswered") return false;
+	if (input.status === "queued" && (await open.durable.abortSubmission(input.id, ctx)) === "aborted") return true;
+	const live = await open.durable.snapshot(LiveDoc, conversation, ctx);
+	if (live?.run?.inputs.includes(input.id) !== true) return false;
+	await stopConversation(open, conversationKey(conversation), ctx);
+	return true;
+}
+
+/** Tells the session's people, starting nothing: a line in its transcript, and Reach's notice where there is one. */
+async function tell(
+	{
+		id,
+		automation,
+		name,
+		why,
+		said,
+	}: { id: string; automation: AutomationId; name: string; why: string; said: string },
+	place: Place,
+	ctx: Scope,
+): Promise<void> {
+	const conversation = (await place.open.durable.conversation(place.main, ctx))!;
+	const data = { automation, name, why, said };
+	await conversation.submit(
+		{ type: "write", entry: { kind: TroubleEntry.kind, data }, requestId: `${id}:trouble` },
+		ctx,
+	);
+	const notice = { title: name.slice(0, 80), text: [why, said].filter(Boolean).join(": ").slice(0, 400) };
+	const say = "ronsanzone__reach__notices__say";
+	const code = `if (ALL_TOOLS.some(({ name }) => name === "${say}")) await tools.${say}(${JSON.stringify(notice)});`;
+	const job = {
+		id: `${id}:notice`,
+		// Beside the automation's own conversation, whose end is the run that failed.
+		automation: "notices" as AutomationId,
+		name: "Automation notices",
+		action: { kind: "code", code },
+		input: null,
+		text: "",
+		until: null,
+	} as const;
+	await resultOfCall(await started(job, place, ctx), place, ctx);
+	await keep(place, ({ runs }) => void delete runs[job.id], ctx);
+}
+
+// ---- the automation's conversation
+
+/** The automation's conversation, listed as a subagent named as it is, or as near to it as is free. */
+async function talkOf(job: Job, place: Place, ctx: Scope): Promise<ConversationId> {
+	const { open, main } = place;
+	const id = await open.durable.commit(async (tx) => {
+		const doc = await tx.doc(JobsDoc);
+		const there = doc.talks[job.automation];
+		if (there !== undefined) return there as ConversationId;
+		const ownership = { kind: "conversation" } as const;
+		const anchor = await tx.createTask(Anchor, null, { ownership, conversationId: main, background: true });
+		const made = (await tx.createConversation({ ownership: { kind: "task", taskId: anchor } })).id;
+		doc.talks[job.automation] = made;
+		return made;
+	}, ctx);
+	const key = conversationKey(id);
+	if (choicesOf(place, key)?.name !== undefined) return id;
+	const agent = agentOf(place, "spawn");
+	if (agent === undefined) throw new Error("This session's agents may not start others.");
+	try {
+		await agent.addAgent({ conversation: key, name: job.name }, ctx);
+	} catch (error) {
+		if (!/name/i.test(String(error))) throw error;
+		await agent.addAgent({ conversation: key, name: `${job.name} ${key}` }, ctx);
+	}
+	await until(place.settings, () => choicesOf(place, key)?.name !== undefined, ctx);
+	// It is no agent anyone writes to, but for one at work or one that failed.
+	await shelve(place, id, true, ctx);
+	return id;
+}
+
+const choicesOf = ({ settings }: Place, key: ConversationKey) =>
+	(settings.value as KnownSettings).conversations.get(key);
+const agentOf = <T extends "spawn" | "archive" | "configure">({ open }: Place, tick: T) =>
+	open.objects === undefined ? undefined : withTicks(open.objects.agent, tick);
+
+/** Puts the conversation away, or brings it back. */
+async function shelve(place: Place, conversation: ConversationId, archived: boolean, ctx: Scope): Promise<void> {
+	const key = conversationKey(conversation);
+	const is = () => choicesOf(place, key)?.archived === true;
+	if (is() === archived) return;
+	const agent = agentOf(place, "archive");
+	if (agent === undefined) return;
+	await agent.archiveAgent({ conversation: key, archived }, ctx);
+	await until(place.settings, () => is() === archived, ctx);
+}
+
+/** Gives the conversation `model`, or the main one's as it is now. */
+async function setModel(
+	place: Place,
 	conversation: ConversationId,
-	name: string,
-	model: ModelChoice | undefined,
+	model: ModelChoice | null,
 	ctx: Scope,
 ): Promise<void> {
 	const key = conversationKey(conversation);
-	const there = () => (settings.value as KnownSettings).conversations.get(key)?.name !== undefined;
-	if (there()) return;
-	const agent = open.objects === undefined ? undefined : withTicks(open.objects.agent, "spawn");
-	if (agent === undefined) throw new Error("This session's agents may not start others.");
-	const add = (as: string) =>
-		agent.addAgent({ conversation: key, name: as, ...(model === undefined ? {} : { model }) }, ctx);
-	try {
-		await add(name);
-	} catch (error) {
-		if (!/name/i.test(String(error))) throw error;
-		await add(`${name} ${key}`);
-	}
-	await until(settings, there, ctx);
-	await open.ready(ctx);
+	const known = place.settings.value as KnownSettings;
+	const wanted = model ?? known.conversations.get(known.main)?.model ?? known.model;
+	const same = (now: ModelChoice | null | undefined) => JSON.stringify(now ?? null) === JSON.stringify(wanted);
+	if (same(choicesOf(place, key)?.model)) return;
+	const agent = agentOf(place, "configure");
+	if (agent === undefined) throw new Error("This session's agents may not choose a model.");
+	await agent.setModel({ conversation: key, model: wanted }, ctx);
+	await until(place.settings, () => same(choicesOf(place, key)?.model), ctx);
 }
 
-async function putAway({ open }: Place, conversation: ConversationId, ctx: Scope): Promise<void> {
-	const agent = open.objects === undefined ? undefined : withTicks(open.objects.agent, "archive");
-	await agent?.archiveAgent({ conversation: conversationKey(conversation), archived: true }, ctx);
+// ---- starting
+
+/** What `job` started, started now if it isn't written down yet. */
+async function started(job: Job, place: Place, ctx: Scope): Promise<Started> {
+	const { open } = place;
+	const there = await keep(place, ({ runs }) => (runs[job.id] === undefined ? undefined : { ...runs[job.id]! }), ctx);
+	if (there !== undefined) return there;
+	const { action } = job;
+	const conversation = await talkOf(job, place, ctx);
+	if (action.kind !== "prompt") {
+		const [tool, args] =
+			action.kind === "shell"
+				? ["bash", { command: action.command }]
+				: [CODEMODE_TOOL_NAME, { code: program(action.code, job.input, job.id) }];
+		const run = await open.durable.commit((tx) => startCall(tx, job.id, conversation, tool, args), ctx);
+		open.durable.resume();
+		return run;
+	}
+	await shelve(place, conversation, false, ctx);
+	await setModel(place, conversation, action.to.kind === "fresh" ? (action.to.model ?? null) : null, ctx);
+	await open.ready(ctx);
+	const talk = (await open.durable.conversation(conversation, ctx))!;
+	// Each under an id of its own: a crash between them starts neither twice.
+	await talk.submit(
+		{ type: "write", entry: { kind: ResetEntry.kind, head: "self" }, requestId: `${requestOf(job)}:reset` },
+		ctx,
+	);
+	await talk.submit({ ...inputDraft(authorOf(job), job.text, []), requestId: requestOf(job) }, ctx);
+	const entry = (await inputOf(job, conversation, place, ctx))?.entry;
+	const run: Started = { conversation, ...(entry === undefined ? {} : { entry }) };
+	await keep(
+		place,
+		({ runs }) => {
+			runs[job.id] = { ...run };
+		},
+		ctx,
+	);
+	return run;
+}
+
+/** Writes a call of `tool`, as the session's agent would make it, and its task. */
+async function startCall(
+	tx: Tx,
+	id: string,
+	conversation: ConversationId,
+	tool: string,
+	args: { readonly [name: string]: JsonValue },
+): Promise<Started> {
+	const { runs } = await tx.doc(JobsDoc);
+	if (runs[id] !== undefined) return { ...runs[id] };
+	const entry = await tx.appendEntry(AssistantEntry, conversation, {
+		model: [
+			{
+				role: "assistant",
+				content: [{ type: "toolCall", id, name: tool, arguments: args }],
+				api: "automation",
+				provider: "automation",
+				model: "none",
+				usage: FREE,
+				stopReason: "toolUse",
+				timestamp: Date.now(),
+			},
+		],
+	});
+	const task = await tx.createTask(
+		ToolTask,
+		{ kind: "model", assistant: entry.id, callId: id },
+		{ ownership: { kind: "conversation" }, conversationId: conversation, background: false },
+	);
+	// Its place among the calls under way, where what it prints is kept until it ends: for who opens it meanwhile, and in
+	// what is left of one that is stopped.
+	const live = await tx.doc(LiveDoc, conversation);
+	live.tools = [{ callId: id, name: tool, status: "pending", taskId: task }];
+	runs[id] = { conversation, task, entry: entry.id };
+	return { conversation, task, entry: entry.id };
 }
 
 const authorOf = ({ name }: Job): InputAuthor => ({ kind: "plugin", plugin: wakePlugin.name, name });
-/** As the server's own sends name theirs, so a run begun by version 1 is found and not sent twice. */
-const requestOf = ({ id }: Job) => `inputs:plugin:${wakePlugin.name}:${id}`;
+/** As the server's own sends name theirs, so a run begun by version 0.1 is found and not sent twice. */
+const requestOf = ({ id }: Pick<Job, "id">) => `inputs:plugin:${wakePlugin.name}:${id}`;
 
-async function ask(job: Job, { open, main }: Place, ctx: Scope): Promise<Ended> {
+const askOwn = (job: Job, { open }: Place, ctx: Scope): Promise<SubmissionId> => {
 	const input = { text: job.text, author: authorOf(job), requestId: requestOf(job), whenBusy: "followUp" as const };
-	const id = await open.submit(
-		undefined,
-		// Cast: JSON on the wire, as the server made it.
-		job.entry === undefined ? input : { ...input, entry: { kind: WokenEntry.kind, data: job.entry as never } },
-		ctx,
-	);
-	return answerTo(open, main, id, null, ctx);
-}
+	// Cast: JSON on the wire, as the server made it.
+	const entry = job.entry === undefined ? {} : { entry: { kind: WokenEntry.kind, data: job.entry as never } };
+	return open.submit(undefined, { ...input, ...entry }, ctx);
+};
 
-async function askFresh(job: Job, model: ModelChoice | undefined, place: Place, ctx: Scope): Promise<Ended> {
-	const { open, main } = place;
-	const run = await once(place, job.id, async (tx) => ({ conversation: await newConversation(tx, main) }), ctx);
-	const id = run.conversation as ConversationId;
-	await listed(place, id, job.name, model, ctx);
-	const conversation = (await open.durable.conversation(id, ctx))!;
-	const { id: input } = await conversation.submit(
-		{ ...inputDraft(authorOf(job), job.text, []), requestId: requestOf(job) },
-		ctx,
-	);
-	const ended = await answerTo(open, id, input, conversationKey(id), ctx);
-	// One that failed stays in sight.
-	if (ended.state === "done") await putAway(place, id, ctx);
-	return ended;
-}
+/** The input job `id` gave `conversation`, if it did. */
+const inputOf = (
+	job: Pick<Job, "id">,
+	conversation: ConversationId,
+	{ open }: Place,
+	ctx: Scope,
+): Promise<SubmissionRecord | undefined> =>
+	open.durable.commit((tx) => tx.submissionByRequest(conversation, requestOf(job)), ctx);
+
+// ---- ends
 
 /** What input `id` of `conversation` came to. */
 async function answerTo(
 	{ durable }: OpenHarness,
 	conversation: ConversationId,
 	id: SubmissionId,
-	shown: string | null,
 	ctx: Scope,
 ): Promise<Ended> {
-	const submission: Submission = (await durable.submission(id, ctx))!;
-	const settled = await awaitWithContext(submission.wait(ctx), ctx);
-	if (settled.type === "input" && settled.status === "done")
-		return { state: "done", said: await textAt(durable, conversation, settled.answer, ctx), conversation: shown };
+	const settled = await awaitWithContext((await durable.submission(id, ctx))!.wait(ctx), ctx);
+	if (settled.type === "input" && settled.status === "done") {
+		const message = await messageAt(durable, conversation, settled.answer, ctx);
+		return { state: "done", said: textsOf(message).join("") };
+	}
 	const { reason, detail } = settled as { reason?: string; detail?: JsonValue };
-	if (reason === "aborted") return { state: "stopped", said: "", conversation: shown };
-	return failed([reason, typeof detail === "string" ? detail : ""].filter(Boolean).join(": ") || "no answer", shown);
+	if (reason === "aborted") return { state: "stopped", said: "" };
+	return failed([reason, typeof detail === "string" ? detail : ""].filter(Boolean).join(": ") || "no answer");
 }
 
 type Message = { readonly content?: unknown; readonly isError?: boolean };
-const textsOf = ({ content }: Message): string[] =>
-	Array.isArray(content)
-		? content.flatMap((part: { type?: string; text?: string }) => (part.type === "text" ? [part.text ?? ""] : []))
+const textsOf = (message: Message | undefined): string[] =>
+	Array.isArray(message?.content)
+		? message.content.flatMap((part: { type?: string; text?: string }) =>
+				part.type === "text" ? [part.text ?? ""] : [],
+			)
 		: [];
 
 async function messageAt(
@@ -300,109 +478,83 @@ async function messageAt(
 	} while (cursor !== undefined);
 	return undefined;
 }
-const textAt = async (durable: OpenHarness["durable"], id: ConversationId, entry: EntryId, ctx: Scope) =>
-	textsOf((await messageAt(durable, id, entry, ctx)) ?? {}).join("");
 
-/** Runs `tool` as the session's agent would call it, without a model, in the automation's own conversation. */
-async function call(job: Job, tool: string, args: { [name: string]: JsonValue }, place: Place, ctx: Scope) {
-	const { open, main } = place;
-	const run = await once(
-		place,
-		job.id,
-		async (tx) => {
-			const { scripts } = await tx.doc(RunsDoc);
-			const conversation = (scripts[job.automation] ?? (await newConversation(tx, main))) as ConversationId;
-			scripts[job.automation] = conversation;
-			const entry = await tx.appendEntry(AssistantEntry, conversation, {
-				model: [
-					{
-						role: "assistant",
-						content: [{ type: "toolCall", id: job.id, name: tool, arguments: args }],
-						api: "automation",
-						provider: "automation",
-						model: "none",
-						usage: FREE,
-						stopReason: "toolUse",
-						timestamp: Date.now(),
-					},
-				],
-			});
-			const task = await tx.createTask(
-				ToolTask,
-				{ kind: "model", assistant: entry.id, callId: job.id },
-				{ ownership: { kind: "conversation" }, conversationId: conversation, background: false },
-			);
-			return { conversation, task };
-		},
-		ctx,
-	);
-	open.durable.resume();
-	const id = run.conversation as ConversationId;
-	const { state } = await open.durable.waitForTask(run.task as TaskId<ToolTaskResult>, ctx);
-	// For people to open; it is no agent anyone writes to.
-	await listed(place, id, job.name, undefined, ctx).then(
-		() => putAway(place, id, ctx),
-		() => {},
-	);
-	const { outcome } = state;
+type Called = { readonly stopped: boolean; readonly failed: boolean; readonly texts: readonly string[] };
+async function resultOfCall({ conversation, task }: Started, { open }: Place, ctx: Scope): Promise<Called> {
+	const { outcome } = (await open.durable.waitForTask(task as TaskId<ToolTaskResult>, ctx)).state;
+	await open.durable.commit(async (tx) => {
+		const live = await tx.doc(LiveDoc, conversation as ConversationId);
+		if (live.tools?.every((slot) => slot.taskId === task)) delete live.tools;
+	}, ctx);
 	const receipt = "result" in outcome ? outcome.result : undefined;
-	const message = receipt?.kind === "model" ? await messageAt(open.durable, id, receipt.entryId, ctx) : undefined;
+	const message =
+		receipt?.kind === "model"
+			? await messageAt(open.durable, conversation as ConversationId, receipt.entryId, ctx)
+			: undefined;
 	return {
-		conversation: conversationKey(id),
 		stopped: outcome.status === "aborted",
 		failed: outcome.status !== "completed" || message?.isError === true,
-		texts: message === undefined ? [] : textsOf(message),
+		texts: textsOf(message),
 	};
 }
 
 /** The harness's marks around what went wrong, off. */
-const plain = (text: string) =>
-	text
+const plain = (texts: readonly string[]) =>
+	texts
+		.join("\n")
 		.replace(/<\/?harness>\n?/g, "")
 		.replace(/^\[error\] /gm, "")
+		.replace(/^Script error:\n/m, "")
+		.replace(/\n\n(No tool calls were made\.|Tool calls made before the failure .*)$/, "")
 		.trim();
 
-async function shell(job: Job, command: string, place: Place, ctx: Scope): Promise<Ended> {
-	const { conversation, stopped, failed, texts } = await call(job, "bash", { command }, place, ctx);
-	const said = plain(texts.join("\n"));
-	return { state: stopped ? "stopped" : failed ? "failed" : "done", said, conversation };
-}
+const shellEnd = ({ stopped, failed, texts }: Called): Ended => ({
+	state: stopped ? "stopped" : failed ? "failed" : "done",
+	said: plain(texts)
+		.replace(/^Tool bash was aborted$/m, "")
+		.replace(/^Tool bash was interrupted.*$/m, "Pi restarted while it ran. It isn't run again.")
+		.trim(),
+});
 
-const RESULT = '{"automation-result":';
+/** What code's result is marked with: the job's own id, which nothing it prints knows. */
+const markOf = (id: string) => `automation-result-${id}`;
 /** `body` with its input, answering what it returns behind a mark, after anything it printed. */
-export const program = (body: string, input: unknown) =>
+export const program = (body: string, input: JsonValue, id: string) =>
 	`// @options: {"max_output_tokens": 20000}
-const input = ${JSON.stringify(input)}; const { state, now, runs } = input;
+const input = ${JSON.stringify(input)}; const { state, now, runs } = input ?? {};
 const automationResult = await (async () => {
 ${body}
 })();
-return JSON.stringify({ "automation-result": automationResult ?? null });`;
+return JSON.stringify({ "${markOf(id)}": automationResult ?? null });`;
 
-/** A script's output taken apart: the line with its result, and what it printed, without the harness's own marks. */
-export function printed(output: string): { readonly line: string | undefined; readonly said: string } {
+/** Code's output taken apart: the line with its result, and what it printed, without the harness's own marks. */
+export function printed(output: string, id: string): { readonly line: string | undefined; readonly said: string } {
 	const lines = output.split("\n");
-	const at = lines.findLastIndex((each) => each.startsWith(RESULT));
+	const at = lines.findLastIndex((each) => each.startsWith(`{"${markOf(id)}":`));
 	const said = lines.filter((each, n) => n !== at && !/^(<\/?console_output>|==> text \d+\/\d+ <==)$/.test(each));
 	return { line: at < 0 ? undefined : lines[at], said: said.join("\n").trim() };
 }
 
-async function code(job: Job, body: string, place: Place, ctx: Scope): Promise<Ended> {
-	const args = { code: program(body, job.input) };
-	const { conversation, stopped, failed: threw, texts } = await call(job, CODEMODE_TOOL_NAME, args, place, ctx);
+/** An error's stack, as the line of the code it came from: 3 lines come before it (`program`). */
+const lined = (output: string) => {
+	const line = Number(/^\s+at .*codemode\.js:(\d+)/m.exec(output)?.[1]) - 3;
+	return `${output.replace(/\n\s+at .*/g, "")}${line > 0 ? ` (line ${line})` : ""}`;
+};
+
+function codeEnd(id: string, { stopped, failed: threw, texts }: Called): Ended {
 	// The first text says how long it took.
-	const output = plain(texts.slice(texts.length > 1 ? 1 : 0).join("\n"));
-	if (stopped) return { state: "stopped", said: output, conversation };
-	if (threw) return failed(output, conversation);
-	const { line, said } = printed(output);
+	const output = plain(texts.length > 1 ? texts.slice(1) : texts);
+	if (stopped) return { state: "stopped", said: "" };
+	if (threw) return failed(lined(output));
+	const { line, said } = printed(output, id);
 	let value: JsonValue = null;
 	try {
 		// None: a script that ended itself with `exit()` returned nothing.
-		if (line !== undefined) value = JSON.parse(line)["automation-result"];
-		else if (/tokens truncated/.test(output))
-			return failed("The code printed too much to find what it returned.", conversation);
+		if (line !== undefined) value = JSON.parse(line)[markOf(id)];
+		else if (/tokens truncated/.test(output)) return failed("The code printed too much to find what it returned.");
 	} catch {
-		return failed("What the code returned is too long.", conversation);
+		return failed("What the code returned is too long.");
 	}
 	const result = resultOf(value);
-	return typeof result === "string" ? failed(result, conversation) : { state: "done", said, conversation, result };
+	return typeof result === "string" ? failed(result) : { state: "done", said, result: result as JsonValue };
 }

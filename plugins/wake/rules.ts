@@ -1,21 +1,18 @@
 // What becomes of an automation as time passes, pure: what a due time does, what a run's end does, what the agent reads.
 import type { JsonValue } from "@earendil-works/pi-roam/v1";
 import { type Action, type Automation, type CodeResult, HISTORY, type Prompt, type Run } from "./contract.ts";
-import type { RoutineV1, RunV1, ScheduleInput } from "./contract-v1.ts";
 import { AGENT_EVERY_MIN, nextAfter, stamp, type Trigger, zoneOf } from "./trigger.ts";
 
 const MINUTE = 60_000;
 /** How late a repeating automation still runs; one asked for once always does. */
 export const LATE = 4 * 60 * MINUTE;
-/** How long a run is waited for, so one that hangs doesn't hold up every later one. */
+/** The seconds a run may take where none are set, so that none goes on unseen. */
+export const LIMIT = 60 * 60;
+/** How long a prompt to the session's own agent is waited for: it isn't cut off, as its work may be the person's too. */
 export const PATIENCE = 6 * 60 * MINUTE;
 /** Failures in a row after which an automation pauses itself. */
 export const FAILURES_MAX = 5;
 
-const kept = (automation: Automation, run: Run): Automation => ({
-	...automation,
-	history: [run, ...automation.history].slice(0, HISTORY),
-});
 /** `next`, unless `automation` has expired by then. */
 const within = ({ expires }: Automation, next: number | null) =>
 	next === null || (expires !== null && next > expires) ? null : next;
@@ -25,43 +22,47 @@ export const made = (
 	given: Pick<Automation, "action" | "trigger" | "expires" | "timeout" | "state">,
 	now: number,
 ): Automation =>
-	resumed({ ...given, paused: false, why: "", runs: 0, failures: 0, next: null, running: null, history: [] }, now);
+	resumed(
+		{ ...given, paused: false, why: "", runs: 0, failures: 0, missed: 0, next: null, running: null, history: [] },
+		now,
+	);
 
-const started = (id: string, due: number, now: number, manual: boolean): Run => ({
-	id,
-	due,
-	at: now,
-	manual,
-	state: "running",
-	said: "",
-	ended: null,
-	conversation: null,
-	send: null,
+const started = (automation: Automation, run: Pick<Run, "id" | "due" | "manual">, now: number): Automation => ({
+	...automation,
+	missed: 0,
+	running: {
+		...run,
+		at: now,
+		leg: now,
+		state: "running",
+		said: "",
+		ended: null,
+		conversation: null,
+		entry: null,
+		send: null,
+		skipped: 0,
+		missed: automation.missed,
+	},
 });
 
-/** `automation` once `now` is past its next time: a run under way, or one it did not make noted. */
+/** `automation` once `now` is past its next time: a run under way, or the time counted that made none. */
 export function dueAt(automation: Automation, id: string, now: number): Automation {
 	const due = automation.next;
 	if (automation.paused || due === null || due > now) return automation;
-	const next = within(automation, nextAfter(automation.trigger, now, due));
-	const run = started(id, due, now, false);
-	if (automation.running !== null) return kept({ ...automation, next }, { ...run, state: "skipped", ended: now });
-	if (automation.trigger.kind !== "once" && now - due > LATE)
-		return kept({ ...automation, next }, { ...run, state: "missed", ended: now });
-	return { ...automation, next, running: run };
+	const on = { ...automation, next: within(automation, nextAfter(automation.trigger, now, due)) };
+	if (on.running !== null) return { ...on, running: { ...on.running, skipped: on.running.skipped + 1 } };
+	if (on.trigger.kind !== "once" && now - due > LATE) return { ...on, missed: on.missed + 1 };
+	return started(on, { id, due, manual: false }, now);
 }
 
 /** `automation` with a run started by hand. */
-export const byHand = (automation: Automation, id: string, now: number): Automation => ({
-	...automation,
-	running: started(id, now, now, true),
-});
+export const byHand = (automation: Automation, id: string, now: number): Automation =>
+	started(automation, { id, due: now, manual: true }, now);
 
 /** What a run came to. */
 export type Outcome = {
-	readonly state: "done" | "failed" | "stopped" | "unfinished";
+	readonly state: Exclude<Run["state"], "running">;
 	readonly said: string;
-	readonly conversation: string | null;
 	readonly result?: CodeResult | undefined;
 };
 
@@ -69,34 +70,29 @@ export type Outcome = {
  * `automation` with what the run under way came to. Code that hands a prompt on isn't over: its state is kept in the
  * same write as the prompt, so a crash after it neither runs the code again nor loses the prompt.
  */
-export function settled(automation: Automation, outcome: Outcome, now: number): Automation {
+export function settled(automation: Automation, { state, said, result }: Outcome, now: number): Automation {
 	const { running } = automation;
 	if (running === null) return automation;
-	const { result, state } = outcome;
 	const told: Automation = {
 		...automation,
 		...(result?.state === undefined ? {} : { state: result.state }),
 		...(result?.done === true ? { next: null, expires: Math.min(automation.expires ?? now, now) } : {}),
 	};
-	if (result?.send !== undefined) return { ...told, running: { ...running, said: outcome.said, send: result.send } };
-	const failures = state === "failed" || state === "unfinished" ? automation.failures + 1 : 0;
+	if (result?.send !== undefined)
+		return { ...told, running: { ...running, said, send: result.send, leg: now, conversation: null, entry: null } };
+	const failures = isBad(state) ? automation.failures + 1 : state === "stopped" ? automation.failures : 0;
 	const gaveUp = failures >= FAILURES_MAX && !automation.paused;
-	return kept(
-		{
-			...told,
-			running: null,
-			runs: automation.runs + 1,
-			failures,
-			...(gaveUp ? { paused: true, next: null, why: `${failures} runs failed in a row` } : {}),
-		},
-		{
-			...running,
-			state,
-			said: outcome.said === "" ? running.said : outcome.said,
-			conversation: outcome.conversation ?? running.conversation,
-			ended: now,
-		},
-	);
+	return {
+		...told,
+		running: null,
+		runs: automation.runs + 1,
+		failures,
+		...(gaveUp ? { paused: true, next: null, why: `${failures} runs failed in a row` } : {}),
+		history: [
+			{ ...running, state, said: said === "" ? running.said : said, ended: now },
+			...automation.history,
+		].slice(0, HISTORY),
+	};
 }
 
 /** `automation` on or off, or with another trigger: due next as counted from `now`. */
@@ -107,18 +103,38 @@ export const resumed = (automation: Automation, now: number): Automation => ({
 });
 
 /** When a reminder that was paused past its time was due: it is given late, not lost. */
-const forgotten = ({ trigger, runs }: Automation) =>
-	trigger.kind === "once" && runs === 0 ? nextAfter(trigger, 0) : null;
+const forgotten = ({ trigger, history }: Automation) =>
+	trigger.kind === "once" && history.every(({ manual }) => manual) ? nextAfter(trigger, 0) : null;
+
+const isBad = (state: Run["state"]) => state === "failed" || state === "unfinished";
+/** Whether nothing makes it run any more. */
+export const isDone = ({ next, paused, running }: Pick<Automation, "next" | "paused" | "running">) =>
+	next === null && !paused && running === null;
+/** Whether its newest run failed. */
+export const isFailing = ({ history: [last] }: Pick<Automation, "history">) => last !== undefined && isBad(last.state);
+
+/** Whether someone should hear of what `after` came to: it paused itself, or was to run once and failed. */
+export const needsSomeone = (before: Automation, after: Automation): boolean =>
+	(after.why !== "" && before.why === "") ||
+	(before.running !== null && after.running === null && isDone(after) && isFailing(after));
 
 /** Why `action` can't be run by `trigger`; `undefined`: it can. */
-export function tooOften(action: Action, trigger: Trigger): string | undefined {
-	return action.kind === "prompt" && trigger.kind === "every" && trigger.seconds < AGENT_EVERY_MIN
+export const tooOften = (action: Action, trigger: Trigger): string | undefined =>
+	action.kind === "prompt" && trigger.kind === "every" && trigger.seconds < AGENT_EVERY_MIN
 		? "a prompt runs at most once a minute: use code to look more often, and let it send the prompt"
 		: undefined;
-}
+
+/** What is under way: the action, or the prompt its code handed on; each a job of its own for the worker. */
+export const jobOf = ({ action }: Automation, { id, send }: Run): { readonly id: string; readonly action: Action } =>
+	send === null ? { id, action } : { id: `${id}:send`, action: { kind: "prompt", ...send } };
+/** Whether `action` runs in the session's own conversation. */
+export const isOwn = (action: Action) => action.kind === "prompt" && action.to.kind === "session";
+/** When what is under way is cut off; `null`: a prompt to the session's own agent never is. */
+export const cutOff = (automation: Automation, run: Run): number | null =>
+	isOwn(jobOf(automation, run).action) ? null : run.leg + (automation.timeout ?? LIMIT) * 1000;
 
 /** Whole minutes from when `run` was due to when it started. */
-export const lateBy = (run: Run) => Math.floor((run.at - run.due) / MINUTE);
+export const lateBy = (run: Pick<Run, "at" | "due">) => Math.floor((run.at - run.due) / MINUTE);
 
 /** What an agent reads. */
 export function wakeText(name: string, { prompt, to }: Prompt, trigger: Trigger, run: Run): string {
@@ -142,7 +158,7 @@ export function wakeText(name: string, { prompt, to }: Prompt, trigger: Trigger,
 
 /** What came back from code, checked; a text says what is wrong with it. */
 export function resultOf(value: JsonValue): CodeResult | string {
-	const wrong = "code must return nothing or { state?, done?, send?: { prompt, to? } }";
+	const wrong = "code must return nothing or { state?, done?, send?: { prompt, to?, model? } }";
 	if (value === null) return {};
 	if (typeof value !== "object" || Array.isArray(value)) return `${wrong}, not ${JSON.stringify(value).slice(0, 200)}`;
 	const { state, done, send, ...rest } = value as { [key: string]: JsonValue | undefined };
@@ -151,66 +167,16 @@ export function resultOf(value: JsonValue): CodeResult | string {
 	if (done !== undefined && typeof done !== "boolean") return `${wrong}: done is true or false`;
 	const answer: CodeResult = { ...(state === undefined ? {} : { state }), ...(done === undefined ? {} : { done }) };
 	if (send === undefined || send === null) return answer;
-	const { prompt, to = { kind: "session" } } = send as { prompt?: JsonValue; to?: JsonValue };
+	const { prompt, to = "session", model } = send as { prompt?: JsonValue; to?: JsonValue; model?: JsonValue };
 	if (typeof prompt !== "string" || prompt.trim() === "") return `${wrong}: send needs a prompt`;
-	const kind = (to as { kind?: JsonValue } | null)?.kind;
-	if (kind !== "session" && kind !== "fresh")
-		return `${wrong}: to is { kind: "session" } or { kind: "fresh", model? }`;
-	return { ...answer, send: { prompt, to: to as Prompt["to"] } };
-}
-
-const WEEK = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-/** A version 1 schedule as a trigger; one as a request gave it may lack its zone. */
-export function triggerFromV1<Z extends string | undefined>(
-	schedule: ScheduleInput,
-):
-	| { kind: "every"; seconds: number }
-	| { kind: "once"; at: string; zone: Z }
-	| { kind: "cron"; cron: string; zone: Z } {
-	if (schedule.kind === "every") return { kind: "every", seconds: schedule.minutes * 60 };
-	const zone = schedule.zone as Z;
-	if (schedule.kind === "once") return { kind: "once", at: schedule.at, zone };
-	const [hour, minute] = schedule.time.split(":").map(Number);
-	const days = [...new Set(schedule.days.map((day) => WEEK.indexOf(day)))].sort((a, b) => a - b);
-	return { kind: "cron", cron: `${minute} ${hour} * * ${days.length === 7 ? "*" : days.join(",")}`, zone };
-}
-
-/** What a holder of version 1 sees until it is on this one: that it is there, and its runs. */
-export function toV1({ action, trigger, paused, next, running, history }: Automation): RoutineV1 {
-	const run = ({ id, due, at, manual, state, said, ended }: Run): RunV1 => ({
-		...{ id, due, at, manual, said, ended, sent: at },
-		state: state === "running" ? "waiting" : state,
-	});
+	// Before 0.4 `to` was an object holding the kind and the model.
+	const old = typeof to === "object" && to !== null && !Array.isArray(to) ? to : undefined;
+	const kind = old === undefined ? to : old.kind;
+	const chosen = model ?? old?.model;
+	if (kind !== "session" && kind !== "fresh") return `${wrong}: to is "session" or "fresh"`;
+	if (kind === "session") return { ...answer, send: { prompt, to: { kind } } };
 	return {
-		instruction: action.kind === "prompt" ? action.prompt : action.kind === "shell" ? action.command : action.code,
-		schedule: trigger.kind === "once" ? trigger : { kind: "every", minutes: 60 },
-		paused,
-		next,
-		running: running === null ? null : run(running),
-		history: history.map(run),
-	};
-}
-
-/** A version 1 routine as it is now. */
-export function fromV1(old: RoutineV1): Automation {
-	const run = ({ id, due, at, manual, state, said, ended }: RunV1): Run => ({
-		...started(id, due, at, manual),
-		state: state === "sending" || state === "waiting" ? "running" : state,
-		said,
-		ended,
-	});
-	return {
-		action: { kind: "prompt", prompt: old.instruction, to: { kind: "session" } },
-		trigger: triggerFromV1<string>(old.schedule),
-		paused: old.paused,
-		why: "",
-		expires: null,
-		timeout: null,
-		state: null,
-		runs: old.history.filter(({ state }) => state !== "missed" && state !== "skipped").length,
-		failures: 0,
-		next: old.next,
-		running: old.running === null ? null : run(old.running),
-		history: old.history.map(run),
+		...answer,
+		send: { prompt, to: { kind, ...(chosen == null ? {} : { model: chosen as never }) } },
 	};
 }
