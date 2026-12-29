@@ -397,7 +397,7 @@ it("is stopped by hand, whatever it does", async () => {
 	const log = join(folder, "log");
 	const bot = await session(callAnswer("bash", { command: `sleep 4; echo x >> ${log}` }), "Never said.");
 	const actions: ActionGiven[] = [
-		{ kind: "shell", command: `echo begun; sleep 4; echo x >> ${log}` },
+		{ kind: "shell", command: `echo begun; touch ${join(folder, "begun")}; sleep 4; echo x >> ${log}` },
 		script(`await tools.bash({ command: "sleep 4; echo x >> ${log}" });`),
 		{ ...PROMPT, to: "fresh" },
 		PROMPT,
@@ -406,6 +406,8 @@ it("is stopped by hand, whatever it does", async () => {
 		const thing = await automation(bot, action);
 		await asEditor(bot, thing, (ref, ctx) => ref.runNow({}, ctx));
 		await when(thing, ({ running }) => running !== null);
+		// The first one waits for the session's worker to start, which may take a while.
+		while (!(await readdir(folder)).includes("begun")) await pause(50);
 		await pause(1_200);
 		await asEditor(bot, thing, (ref, ctx) => ref.stop({}, ctx));
 		const { history, failures, running } = await read(thing);
