@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.2]
+
+### Fixed
+
+- You can go on writing as a view opens or closes beside you, by an agent for example: the caret and a selection stay where they were, in the message box, a document or a terminal, and no letter is lost. Before, Pi took the focus away and the rest of the word went nowhere.
+
 ## [0.3.1]
 
 ### Fixed
