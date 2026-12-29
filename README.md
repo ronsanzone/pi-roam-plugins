@@ -2,7 +2,7 @@
 
 # Plugins for Pi Roam
 
-12 plugins for [Pi Roam](https://pi.dev/roam). All are off until you turn them on. [Site](https://ronsanzone.github.io/pi-roam-plugins/)
+13 plugins for [Pi Roam](https://pi.dev/roam). All are off until you turn them on. [Site](https://ronsanzone.github.io/pi-roam-plugins/)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/projects-wide-dark.webp" />
@@ -40,6 +40,7 @@ Or in `pi.json`:
 |---|---|
 | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icons/dark/projects.svg" /><img src="assets/icons/light/projects.svg" width="44" height="44" alt="" /></picture> | **[Project coordinator](plugins/projects/README.md)**<br />A session that starts worker sessions for a project's goals and is woken when one finishes, fails or stops. |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icons/dark/gneiss.svg" /><img src="assets/icons/light/gneiss.svg" width="44" height="44" alt="" /></picture> | **[Gneiss](plugins/gneiss/README.md)**<br />Shows a large code change as a map: its layers, the flows through it, and the code behind each part.<br /><sub>Needs Node 22 or newer and git on the session's machine. Pull requests also need the GitHub command gh, signed in.</sub> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icons/dark/outlet.svg" /><img src="assets/icons/light/outlet.svg" width="44" height="44" alt="" /></picture> | **[Outlet](plugins/outlet/README.md)**<br />Lets programs on this machine pair with this Pi and use its models and agents. |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icons/dark/wake.svg" /><img src="assets/icons/light/wake.svg" width="44" height="44" alt="" /></picture> | **[Automations](plugins/wake/README.md)**<br />Runs prompts, shell commands or code on a schedule and lists past runs. |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icons/dark/reach.svg" /><img src="assets/icons/light/reach.svg" width="44" height="44" alt="" /></picture> | **[Reach](plugins/reach/README.md)**<br />Sends messages from agents to your phone by notification, iMessage or Hark.<br /><sub>Needs a device that allows notifications. iMessage needs a Mac and a separate Apple Account.</sub> |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icons/dark/bots.svg" /><img src="assets/icons/light/bots.svg" width="44" height="44" alt="" /></picture> | **[Bots](plugins/bots/README.md)**<br />Shows a project in the sidebar as a figure with its status and the latest line it wrote. |

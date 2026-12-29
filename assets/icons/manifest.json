@@ -117,6 +117,13 @@
       "pluginName": "ronsanzone.homescreen",
       "roamManifestIcon": "key",
       "summary": "A box to paste a sign-in link into, for Pi on a phone's home screen."
+    },
+    {
+      "slug": "outlet",
+      "title": "Outlet",
+      "pluginName": "ronsanzone.outlet",
+      "roamManifestIcon": "plug_connect",
+      "summary": "Lets programs on this machine pair with this Pi and use its models and agents."
     }
   ]
 }
