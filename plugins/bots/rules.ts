@@ -144,3 +144,25 @@ export function answerOf(entries: readonly EntryRecord[]): string {
 	const message = newestMessage(entries);
 	return message === undefined ? "" : opening(textOf(message));
 }
+
+/** The bot's own width in the line over the message box (px). */
+export const STAND_WIDTH = 44;
+/** What the subagents' chip keeps when the bot comes to stand in its line (px): enough to know it by. */
+const CHIP = 160;
+
+/**
+ * The width left beside the bot in the line over the message box, `undefined` where it can't stand there itself. A long
+ * subagents' chip (`start.chip`: as wide as its words) may be cut for the bot, down to `CHIP`, never for what the bot
+ * says; its slot gives way no further than `basis`, or the line would break in two.
+ */
+export function roomOf(line: {
+	readonly line: number;
+	readonly start: { readonly basis: number; readonly chip: number };
+	readonly end: number;
+	readonly gaps: number;
+}): number | undefined {
+	const { basis, chip } = line.start;
+	const free = line.line - line.end - line.gaps - STAND_WIDTH;
+	if (free < Math.max(basis, Math.min(chip, CHIP))) return undefined;
+	return Math.max(0, Math.floor(free - Math.max(basis, chip)));
+}
