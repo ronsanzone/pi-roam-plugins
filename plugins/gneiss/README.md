@@ -1,0 +1,41 @@
+# Gneiss
+
+Shows a large code change as a map: its layers, the flows through it, and the code behind each part.
+
+Needs: Node 22 or newer and git on the session's machine. Pull requests also need the GitHub command `gh`, signed in.
+
+Gneiss is a rock you know by its layers. It is said "nice".
+
+## Use
+
+Open **+ → Map** beside a session's chat. It shows the uncommitted work in the session's folder, or the branch when there is none. Press `/` in it for a commit, `a..b` or a pull request's address.
+
+- **The map.** The first one is made of folders and calls, without a model. **Have a model draw the real one** asks the session's model once for layers, parts, links and flows. New, changed and gone come from git; a link that no call in the code shows is dotted.
+- **The code.** A part opens its contracts, before and after, and its diffs. A function on a card opens at its lines.
+- **Flows.** Walk one step by step with the arrow keys.
+- **Notes.** Point at a part, a link, a step, a function or lines. Keep a note, ask the session's agent about it, or have it change the code. It answers in the note.
+- **Tours and explainers.** The session's agent reads the repository and writes a tour for someone new to it, or a short animated explainer.
+
+Functions and calls are read from TypeScript, JavaScript, Python, Go, Rust and Java. Files in other languages are on the map without them. Calls are found by name, not by running the code.
+
+## What goes where
+
+- Nothing calls a model until you press a button. Drawing a map sends up to 300,000 characters of the change to the session's model, new files that git does not ignore included. A question, a tour or an explainer goes to the session's agent as your message, with what comes from the change marked as quoted.
+- Maps, tours and what was read from the code are in `~/.cache/gneiss` on the session's machine. What can be read again goes after a week unused; clones of pull requests' repositories stay.
+- Notes and read marks are in Pi's database, one set per branch or pull request. Everyone who may use the machine shares them.
+
+## Limits
+
+- A file name with a quote, a backslash or a line break shows as "unknown".
+- Only tried on a Mac so far.
+
+## Work on it
+
+Pi's own build can't make the page, its worker and the engine, so `dist/`, `engine-version.ts` and `THIRD-PARTY.md` are in git, written by `bun run build` in this folder. Run it after a change in `src/`, `view.tsx` or `sheets.ts`. A test fails when they are out of date.
+
+## Installation
+
+```sh
+pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes
+pi-roam plugin on ronsanzone.gneiss
+```

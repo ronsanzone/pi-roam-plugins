@@ -1,0 +1,16 @@
+{
+	"root": false,
+	"extends": ["@earendil-works/pi-roam/biome.plugin.json"],
+	"files": { "includes": ["**", "!dist", "!engine-version.ts"] },
+	"linter": {
+		"rules": {
+			"a11y": { "noAutofocus": "off", "noStaticElementInteractions": "off", "useKeyWithClickEvents": "off" },
+			"complexity": { "noImportantStyles": "off" },
+			"suspicious": {
+				"noAssignInExpressions": "off",
+				"useIterableCallbackReturn": "off",
+				"noTemplateCurlyInString": "off"
+			}
+		}
+	}
+}

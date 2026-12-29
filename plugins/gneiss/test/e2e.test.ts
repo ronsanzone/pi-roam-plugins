@@ -1,0 +1,544 @@
+// The whole way in a real Pi of its own: git, the engine, the map, the model's drawing, a question and its answer, a
+// change by the agent, a push to a place, the theme. Pi's test model stands in for the model.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { cp, mkdir, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import { BACKGROUND_CONTEXT as context, type SessionId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { Project } from "@earendil-works/pi-roam/v1/coding";
+import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import {
+	callAnswer,
+	ids,
+	type OpenedPage,
+	openPage,
+	owner,
+	TEST_MODEL_PROVIDER,
+	testModelProvider,
+} from "@earendil-works/pi-roam/v1/testing";
+import { MarksStore } from "../notes.ts";
+import { placeOf, readPlace } from "../place.ts";
+import type { Marks } from "../src/model/marks.ts";
+
+const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const SHOTS = "/tmp/gneiss-shots";
+let page: OpenedPage;
+let folder: string;
+let place: string;
+let told: string;
+let session: SessionId;
+let home: WorkspaceId;
+let pi: WorkspaceId;
+const see = <T>(e: string) => page.browser.evaluate<T>(e);
+async function when(what: string, e: string, tries = 300) {
+	for (let n = 0; n < tries; n++) {
+		if (await see<boolean>(`Boolean(${e})`)) return;
+		await new Promise((r) => setTimeout(r, 50));
+	}
+	await page.browser.screenshot(`${SHOTS}/failed.png`);
+	const text = await see<string>(`document.querySelector(".gneiss")?.innerText.slice(0, 600) ?? "no map"`);
+	throw new Error(
+		`never: ${what}\non the map: ${text}\nerrors: ${JSON.stringify(page.browser.errors).slice(0, 2000)}\ncsp: ${await see(`JSON.stringify(window.__csp ?? [])`)}`,
+	);
+}
+const has = (text: string) => `document.querySelector(".gneiss")?.innerText.includes(${JSON.stringify(text)})`;
+const press = (text: string, within = ".gneiss") =>
+	see(
+		`[...document.querySelectorAll(${JSON.stringify(`${within} button`)})].find((b) => b.innerText.includes(${JSON.stringify(text)})).click()`,
+	);
+const shot = async (name: string) => {
+	await new Promise((r) => setTimeout(r, 900));
+	await page.browser.screenshot(`${SHOTS}/${name}.png`);
+};
+
+const ATLAS = {
+	explain: "Someone is greeted by name.",
+	title: "Greetings learn a second name",
+	thesis: "A greeting took one name. Now it takes two.",
+	layers: [
+		{ id: "top", name: "Entry", about: "what callers see" },
+		{ id: "base", name: "Base", about: "types" },
+	],
+	parts: [
+		{
+			id: "greet",
+			name: "Greeter",
+			layer: "top",
+			role: "Says hello.",
+			summary: "Takes a last name too.",
+			files: ["greet.ts"],
+			show: [],
+			watch: "What if the last name is empty?",
+		},
+		{
+			id: "types",
+			name: "Person type",
+			layer: "base",
+			role: "Who is greeted.",
+			summary: "Gains a field.",
+			files: ["person.ts"],
+			show: [],
+		},
+	],
+	links: [{ from: "greet", to: "types", label: "a person", change: "same" }],
+	flows: [
+		{
+			id: "hello",
+			name: "Say hello",
+			trigger: "someone arrives",
+			steps: [
+				{ part: "greet", symbol: "greet", text: "Joins the names.", change: "modified" },
+				{ part: "types", symbol: "Person", text: "Has the last name.", change: "modified" },
+			],
+		},
+	],
+};
+
+const FILM = {
+	idea: "A greeting now knows both names.",
+	parts: ["greet"],
+	scenes: [
+		{
+			kind: "path",
+			title: "Before",
+			line: "One name went in.",
+			sources: ["greet.ts#greet"],
+			stops: [
+				{ name: "greet", does: "takes the first name", change: "same" },
+				{ name: "Hello", does: "says it", change: "same" },
+			],
+			say: "One name, one greeting.",
+		},
+		{
+			kind: "become",
+			title: "Now",
+			line: "Two names go in.",
+			sources: ["person.ts#Person"],
+			from: [
+				{ name: "first", into: 0 },
+				{ name: "last", into: 0 },
+			],
+			to: ["Hello first last"],
+			say: "Both are said.",
+		},
+	],
+	look: [{ part: "greet", ask: "What if the last name is empty?" }],
+};
+
+const TOUR = {
+	title: "Greets people by both names",
+	background: "A greeter says hello to a **person**, a record of who someone is.",
+	change: "`greet` now says Ada Lovelace where it said Ada.",
+	terms: [{ term: "person", means: "The record of who is greeted." }],
+	chapters: [
+		{
+			title: "How a greeting is put together",
+			text: "The greeter takes a person and joins the names.\n\n| Name | Said |\n|---|---|\n| first | always |\n| last | since this change |",
+			code: [
+				{ file: "greet.ts", symbol: "greeting", lead: "This joins the names." },
+				{ file: "person.ts", symbol: "Person", line: "last: string;", lead: "The new field." },
+			],
+			concern: { ask: "What if `last` is empty?", why: "The greeting then ends in a space." },
+		},
+	],
+	skim: [{ what: "The Go server", why: "It does not greet." }],
+};
+
+before(async () => {
+	await mkdir(SHOTS, { recursive: true });
+	folder = await realpath(await mkdtemp(join(tmpdir(), "gneiss-")));
+	const git = (...a: string[]) =>
+		execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: folder });
+	git("init", "-q");
+	await writeFile(join(folder, "person.ts"), "export interface Person {\n\tfirst: string;\n}\n");
+	await writeFile(
+		join(folder, "greet.ts"),
+		'import type { Person } from "./person.ts";\n\nexport function greet(p: Person): string {\n\treturn "Hello " + p.first;\n}\n',
+	);
+	await writeFile(join(folder, "serve.go"), 'package main\n\nfunc serve(port int) string {\n\treturn "up"\n}\n');
+	git("add", ".");
+	git("commit", "-qm", "first");
+	await writeFile(
+		join(folder, "serve.go"),
+		'package main\n\n// serve says so.\nfunc serve(port int, tls bool) string {\n\tif tls {\n\t\treturn "up, safely"\n\t}\n\treturn "up"\n}\n' +
+			"\n// more\n".repeat(80) +
+			"// the end\n",
+	);
+	await writeFile(join(folder, "person.ts"), "export interface Person {\n\tfirst: string;\n\tlast: string;\n}\n");
+	await writeFile(
+		join(folder, "greet.ts"),
+		'import type { Person } from "./person.ts";\n\nexport function greet(p: Person, loud = false): string {\n\treturn `Hello ${p.first} ${p.last}` + (loud ? "!" : "");\n}\n',
+	);
+
+	// A note from when the engine kept them, as a file. The engine Pi runs looks in the same cache, which is this test's.
+	process.env.GNEISS_CACHE = await mkdtemp(join(tmpdir(), "gneiss-cache-"));
+	const { mark, open } = await import("../src/engine/desk.ts");
+	const { review } = await open(folder, "");
+	place = review.place;
+	await mark(place, {
+		do: "say",
+		note: "old",
+		anchor: {
+			kind: "lines",
+			part: "unplaced",
+			path: "serve.go",
+			side: "new",
+			line: 171,
+			endLine: 171,
+			quote: "// the end\n",
+		},
+		message: { by: "me", text: "Written before notes moved." },
+	});
+	told = join(await mkdtemp(join(tmpdir(), "gneiss-told-")), "note");
+
+	// As Pi installs it: without what only builds and tests need.
+	const copy = await realpath(await mkdtemp(join(tmpdir(), "gneiss-plugin-")));
+	const plugin = join(copy, "pi");
+	await mkdir(plugin);
+	for (const name of await readdir(ROOT))
+		if (/\.(tsx?|json|css)$|^(dist|src)$/.test(name) && name !== "package-lock.json")
+			await cp(join(ROOT, name), join(plugin, name), { recursive: true });
+	page = await openPage(
+		{
+			plugins: [plugin, TEST_MODEL_PROVIDER],
+			viewport: { width: 1600, height: 950, phone: false },
+			colorScheme: "light",
+			as: owner,
+			ownServer: "gneiss",
+			allowWarnings: "CSP reports are read",
+		} as never,
+		context,
+	);
+	pi = (await page.server.host.root(async (ctx) => (await ctx.get(Things, {})).pi({}, ctx), context)) as WorkspaceId;
+	const by = { kind: "person", person: page.as.person } as const;
+	const make = <T>(kind: never, input: object, workspace: WorkspaceId, name: string) =>
+		page.server.host.root(
+			async (ctx) =>
+				(await makeWorkspace(await ctx.get(Things, {}), kind, { workspace, name, input, by } as never, ctx))
+					.workspace as T,
+			context,
+		);
+	home = await make<WorkspaceId>(Project as never, { folder: ids.folder(folder) }, pi, "Home");
+	const provider = await testModelProvider(
+		page.server,
+		{
+			workspace: home,
+			by: page.as,
+			script: [
+				callAnswer("draw_map", ATLAS as never),
+				// The agent answers with its tools. A script can't read the message it is sent: the test tells it the note.
+				callAnswer("codemode", {
+					code: `const { output } = await tools.bash({ command: "until [ -f ${told} ]; do sleep 0.1; done; cat ${told}" });
+const place = "${place}", note = output.trim();
+await tools.ronsanzone__gneiss__tools__reply({ place, note, text: "It leaves a space at the end: greet joins both names." });
+await tools.ronsanzone__gneiss__tools__show({ at: "person.ts#Person" });
+return place;`,
+				}),
+				"Answered on the map.",
+				// The explainer: a script that does not hold first, then one that does.
+				callAnswer("codemode", {
+					code: `const review = "${review.id}";
+const film = ${JSON.stringify(FILM)};
+const first = await tools.ronsanzone__gneiss__tools__explain({ review, film: { ...film, parts: ["nobody"] } });
+const second = await tools.ronsanzone__gneiss__tools__explain({ review, film });
+return { first, second };`,
+				}),
+				"The explainer is there.",
+				callAnswer("codemode", {
+					code: `const review = "${review.id}";
+const first = await tools.ronsanzone__gneiss__tools__tour({ review, tour: ${JSON.stringify(TOUR)} });
+if (first.wrong.length !== 1) throw new Error(JSON.stringify(first));
+return await tools.ronsanzone__gneiss__tools__tour({ review, places: [{ chapter: 0, place: 0, file: "greet.ts", symbol: "greet", lead: "This joins the names." }] });`,
+				}),
+				"The tour is there.",
+			],
+		},
+		context,
+	);
+	session = await make<SessionId>(
+		SessionWorkspace as never,
+		{ model: { provider, model: ids.model("faux-1"), thinking: "off" } },
+		home,
+		"Review",
+	);
+});
+after(async () => {
+	await page?.close(context);
+	await rm(folder, { recursive: true, force: true });
+});
+
+it("reads the work in the session's folder and shows it, before any model", { timeout: 90_000 }, async () => {
+	await page.browser.call("Page.addScriptToEvaluateOnNewDocument", {
+		source: `window.__csp=[];document.addEventListener("securitypolicyviolation",(e)=>window.__csp.push([e.effectiveDirective,e.blockedURI,e.sample].join(" ")));`,
+	});
+	await page.open(`/w/${pi}/${home}/${session}/-/~side/ronsanzone.gneiss.map?app=pi.coding.app`);
+	await when("the map of files", `document.querySelectorAll(".gneiss .card").length === 3`);
+	await when("the offer to draw", has("Have a model draw the real one"));
+	await shot("1-files");
+});
+
+it(
+	"takes over the notes the engine kept, and loses none of those written at the same time",
+	{ timeout: 30_000 },
+	async () => {
+		await when(
+			"the old note",
+			`[...document.querySelectorAll(".gneiss .tools button")].some((b) => b.textContent.trim() === "Notes 1")`,
+		);
+		const marks = await page.server.host.root(async (ctx) => {
+			const store = await ctx.get(MarksStore, {});
+			const at = { machine: "m", place: "p" };
+			const say = (id: string) =>
+				store.change(
+					{
+						...at,
+						op: { do: "say", note: id, anchor: { kind: "part", part: "x" }, message: { by: "me", text: id } },
+					},
+					ctx,
+				);
+			await Promise.all(Array.from({ length: 40 }, (_, n) => say(`n${n}`)));
+			// Taken over a second time, it changes nothing.
+			await store.adopt({ ...at, marks: { read: [], notes: [] } }, ctx);
+			return (await store.of(at, ctx)).marks as unknown as Marks;
+		}, context);
+		assert.equal(marks.notes.length, 40);
+	},
+);
+
+it("has the session's model draw the map", { timeout: 60_000 }, async () => {
+	for (let n = 0; n < 40 && !(await see(has(ATLAS.title))); n++) {
+		await see(
+			`[...document.querySelectorAll(".gneiss button")].find((b) => /Have a model|Try again/.test(b.innerText))?.click()`,
+		);
+		await new Promise((r) => setTimeout(r, 500));
+	}
+	await when("the model's map", has(ATLAS.title));
+	await when(
+		"its parts",
+		`[...document.querySelectorAll(".gneiss .card .name")].map((e) => e.textContent).sort().join() === "Greeter,Not placed,Person type"`,
+	);
+	const room = await see<{ w: number; h: number; cards: number }>(
+		`(() => { const m = document.querySelector(".gneiss .map").getBoundingClientRect(); return { w: m.width, h: m.height, cards: [...document.querySelectorAll(".gneiss .card")].filter((c) => { const r = c.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(".card") === c; }).length }; })()`,
+	);
+	assert.ok(room.w > 300 && room.h > 300 && room.cards === 3, JSON.stringify(room));
+	await shot("2-drawn");
+});
+
+it("opens a part's code, colored in workers, with nothing blocked", { timeout: 60_000 }, async () => {
+	await press("Greeter", ".gneiss .card");
+	await when("its question", has("What if the last name is empty?"));
+	await press("Code", ".gneiss nav");
+	const spans = `[...document.querySelectorAll(".gneiss diffs-container")].flatMap((e) => [...e.shadowRoot.querySelectorAll("[data-line] span")])`;
+	await when("colors", `new Set(${spans}.map((e) => getComputedStyle(e).color)).size > 3`);
+	await shot("3-code");
+	assert.deepEqual(await see(`window.__csp`), []);
+	assert.match(await see<string>("location.pathname"), /~side\/ronsanzone\.gneiss\.map\/-\/greet/);
+});
+
+const CODE = `[...document.querySelectorAll(".gneiss diffs-container")].flatMap((e) => [...e.shadowRoot.querySelectorAll("[data-line] span")])`;
+it("colors Go too, under Pi's own rules for styles", { timeout: 30_000 }, async () => {
+	await press("Close", ".gneiss .reader .title");
+	await press("Not placed", ".gneiss .card");
+	await press("Code", ".gneiss nav");
+	await when("Go's colors", `new Set(${CODE}.map((e) => getComputedStyle(e).color)).size > 4`);
+	await shot("3b-go");
+	// The exception this plugin once asked for is gone, and nothing misses it.
+	const policy = (await fetch(await see<string>("location.origin"))).headers.get("content-security-policy") ?? "";
+	assert.doesNotMatch(policy, /style-src-(attr|elem)/);
+	assert.deepEqual(await see(`window.__csp`), []);
+	await press("Close", ".gneiss .reader .title");
+	await press("Greeter", ".gneiss .card");
+});
+
+it("opens a note from the list at its line", { timeout: 30_000 }, async () => {
+	await press("Close", ".gneiss .reader .title");
+	await press("Notes 1", ".gneiss .tools");
+	await press("Written before notes moved", ".gneiss .tray");
+	await when(
+		"the note in sight",
+		`(() => { const t = document.querySelector(".gneiss .code .thread"); const c = document.querySelector(".gneiss .code"); if (!t) return false; const [a, b] = [t.getBoundingClientRect(), c.getBoundingClientRect()]; return a.top > b.top && a.bottom <= b.bottom + 1; })()`,
+	);
+	await press("Close", ".gneiss .reader .title");
+	await press("Greeter", ".gneiss .card");
+});
+
+it(
+	"puts a question to the session's agent, who answers in the note and moves the map",
+	{ timeout: 60_000 },
+	async () => {
+		await see(
+			`(() => { const make = crypto.randomUUID.bind(crypto); window.__made = []; crypto.randomUUID = () => (window.__made.push(make()), window.__made.at(-1)); })()`,
+		);
+		await press("Ask this");
+		await writeFile(told, await see<string>("window.__made[0]"));
+		await when("the message in the chat", `document.querySelector("[data-gneiss-sent]")`);
+		await when("the answer in the note", has("It leaves a space at the end"));
+		await when(
+			"the map where the agent showed it",
+			`document.querySelector(".gneiss .reader h2").textContent === "Person type"`,
+		);
+		await when("the address there", `location.pathname.endsWith("/person.ts~2Person")`);
+		await shot("4-answered");
+		// In a narrow pane a note must never be a trap: its way out is in reach, and it goes with its part.
+		const out = `(() => { const b = [...document.querySelectorAll(".gneiss .float .thread .head button")].at(-1); const r = b.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b; })()`;
+		assert.ok(
+			await see(`(document.querySelector(".gneiss .float .said").scrollTop = 1e6, ${out})`),
+			"the note's Close is out of reach",
+		);
+		await press("Close", ".gneiss .reader .title");
+		await when("the note gone with its part", `!document.querySelector(".gneiss .float")`);
+		await see(`document.querySelectorAll(".gneiss .card .face")[0].click()`);
+		await when("a part again", `document.querySelector(".gneiss .reader")`);
+	},
+);
+
+it("comes back to the same place after a reload", { timeout: 60_000 }, async () => {
+	for (const [review, at] of [
+		["", undefined],
+		["a..b", "x"],
+		["https://github.com/o/r/pull/1", "src/a~b/c.ts#D.e"],
+	] as const) {
+		const value = placeOf(review, at);
+		assert.deepEqual(readPlace(value), { review, at });
+		assert.doesNotMatch(value, /%2F|%23/);
+	}
+	await page.open(
+		`/w/${pi}/${home}/${session}/-/~side/ronsanzone.gneiss.map/${placeOf("", "greet.ts#greet")}?app=pi.coding.app`,
+	);
+	await when("the function's part", `document.querySelector(".gneiss .reader h2")?.textContent === "Greeter"`);
+	await when("the function", `document.querySelector(".gneiss .inside [data-on]")?.textContent === "greet"`);
+	await when(
+		"both notes",
+		`[...document.querySelectorAll(".gneiss .tools button")].some((b) => b.textContent.trim() === "Notes 2")`,
+	);
+});
+
+it("has the agent write an explainer, which plays and leads into the code", { timeout: 60_000 }, async () => {
+	await press("Close", ".gneiss .reader .title");
+	await press("Make an explainer");
+	await when("the ask in the chat", `document.body.innerText.includes("Make an explainer of this change.")`);
+	await when(
+		"the explainer",
+		`[...document.querySelectorAll(".gneiss button")].some((b) => b.textContent === "Watch the explainer")`,
+	);
+	await press("Watch the explainer");
+	await when(
+		"the last scene",
+		`(document.querySelectorAll(".gneiss .track button")[4] ?? { click() {} }, document.querySelector(".gneiss .player h2")?.textContent)`,
+	);
+	await see(
+		`(() => { const b = document.querySelectorAll(".gneiss .track button")[4]; const r = b.getBoundingClientRect(); b.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: r.right - 2, clientY: r.y + 4 })); })()`,
+	);
+	await when("where to look", has("What if the last name is empty?"));
+	const drawn = `(() => { const c = document.querySelector(".gneiss .player canvas"); const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; })()`;
+	await when("a picture", `${drawn} > 500`);
+	await shot("5-explainer");
+	await press("What if the last name is empty?", ".gneiss .player");
+	await when("its part", `document.querySelector(".gneiss .reader h2")?.textContent === "Greeter"`);
+	assert.deepEqual(await see(`window.__csp`), []);
+});
+
+it("has the agent write a tour, which explains with the code beside it", { timeout: 15_000 }, async () => {
+	await press("Close", ".gneiss .reader .title");
+	await press("Write a tour");
+	await when("the ask in the chat", `document.body.innerText.includes("Write a tour of this change.")`);
+	await when(
+		"the tour",
+		`[...document.querySelectorAll(".gneiss button")].some((b) => b.textContent === "Take the tour")`,
+	);
+	await press("Take the tour");
+	await when("the opening", has("where it said Ada"));
+	await press("Next", ".gneiss .onward");
+	await when("the mended code and the other", `document.querySelectorAll(".gneiss .sight").length === 2`);
+	await when(
+		"the line to find",
+		`[...document.querySelectorAll(".gneiss diffs-container")].some((e) => e.shadowRoot.querySelector("[data-look]")?.textContent.includes("last"))`,
+	);
+	assert.equal(await see(`document.querySelectorAll(".gneiss .said-here td, .gneiss .inwords td").length >= 4`), true);
+	await shot("8-tour");
+	assert.deepEqual(await see(`window.__csp`), []);
+	await press("Next", ".gneiss .onward");
+	await when("what is left", has("It does not greet"));
+	await press("Done", ".gneiss .onward");
+	await when("the map again", `document.querySelector(".gneiss .story")?.offsetParent`);
+});
+
+it("follows the page's colors, not the device's", { timeout: 30_000 }, async () => {
+	await press("Greeter", ".gneiss .card");
+	await press("Code", ".gneiss nav");
+	await when("code", `${CODE}.length > 0`);
+	const back = () => see<string>(`getComputedStyle(document.querySelector(".gneiss")).backgroundColor`);
+	const scheme = () =>
+		see<string>(
+			`getComputedStyle(document.querySelector(".gneiss diffs-container").shadowRoot.querySelector("pre")).colorScheme`,
+		);
+	const light = await back();
+	assert.equal(await scheme(), "light");
+	await page.browser.colorScheme("dark");
+	await shot("6-dark");
+	assert.notEqual(await back(), light);
+	assert.equal(await scheme(), "dark");
+	// A person who chose light, on a device that is dark.
+	await see(`(document.documentElement.dataset.colorScheme = "light", 1)`);
+	await shot("7-light-on-dark");
+	assert.equal(await back(), light);
+	assert.equal(await scheme(), "light");
+});
+
+// GNEISS_BIG="<folder> <change>": a large change, for the eye and the clock.
+const [bigFolder, bigSpec] = (process.env.GNEISS_BIG ?? "").split(" ");
+it("holds a large change", { timeout: 120_000, skip: !bigFolder }, async () => {
+	const big = (await page.server.host.root(
+		async (ctx) =>
+			(
+				await makeWorkspace(
+					await ctx.get(Things, {}),
+					Project,
+					{
+						workspace: pi,
+						name: "Big",
+						input: { folder: ids.folder(bigFolder!) },
+						by: { kind: "person", person: page.as.person },
+					} as never,
+					ctx,
+				)
+			).workspace,
+		context,
+	)) as WorkspaceId;
+	const other = (await page.server.host.root(
+		async (ctx) =>
+			(
+				await makeWorkspace(
+					await ctx.get(Things, {}),
+					SessionWorkspace,
+					{
+						workspace: big,
+						name: "Big review",
+						input: {},
+						by: { kind: "person", person: page.as.person },
+					} as never,
+					ctx,
+				)
+			).workspace,
+		context,
+	)) as unknown as SessionId;
+	if (process.env.GNEISS_LIGHT) await page.browser.colorScheme("light");
+	const start = Date.now();
+	await page.open(
+		`/w/${pi}/${big}/${other}/-/~side/ronsanzone.gneiss.map/${placeOf(bigSpec === "-" ? "" : (bigSpec ?? ""), process.env.GNEISS_AT)}?app=pi.coding.app`,
+	);
+	await when("the large map", `document.querySelectorAll(".gneiss .card").length > 5`, 1200);
+	console.log("map after", Date.now() - start, "ms");
+	await shot("6-big");
+	await see(`document.querySelectorAll(".gneiss .card .face")[3].click()`);
+	await when("its reader", `document.querySelector(".gneiss .reader")`);
+	await press("Code", ".gneiss nav");
+	const from = Date.now();
+	await when("code", `document.querySelector(".gneiss .reader diffs-container")`);
+	console.log("code after", Date.now() - from, "ms");
+	await shot("7-big-code");
+});
