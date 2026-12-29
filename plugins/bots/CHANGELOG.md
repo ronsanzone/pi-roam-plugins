@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.1]
+
+### Fixed
+
+- With the sidebar out of view, the bot no longer covers the subagents' button or anything else over the message box. It
+  stands beside the lock and the people, and speaks in one line, only where there is room.
+- On the closed iPhone Duo, what the bot says no longer covers the subagents' button.
+
 ## [0.5.0]
 
 ### Added

@@ -1,6 +1,7 @@
 // The title bar while the sidebar is out of view (a phone, a collapsed sidebar): a bot's own chat is titled with its
 // face, and every other chat has the bot's face at the bar's end, one press away. With an answer or a failure it comes
-// down from there, says for a moment what it is, and stands on the message box until that is read.
+// down from there into the line over the message box (stand.ts), says for a moment what it is, and stands there until
+// that is read. Where that line isn't there or has no room, it waits in the bar and says nothing: it covers nothing.
 //
 // A page with a place of its own for the bot (an element with `data-bot-place`: Duo's, beside an iPhone Duo's clock) has
 // it there instead, in every chat and on every page, and it speaks from there.
@@ -16,12 +17,16 @@ import { Bubble } from "./bubble.tsx";
 import { Face } from "./face.tsx";
 import { messages } from "./messages.ts";
 import { botsPlugin } from "./plugin.ts";
+import type { Standing } from "./rules.ts";
+import { useBeside, useStand } from "./stand.ts";
 import { type Bot, isBot, useBot, useNoteRoot, useRootSeen, useSeen } from "./use-bot.ts";
 
 const CHILDREN = ["children"] as const;
 const FACE_ITEM = botsPlugin.id("face");
 /** How long the bot speaks before it only stands there. */
 const PEEK = 8_000;
+/** The least room for its words (px): in less it stands there and says nothing. */
+const SPEAKS = 112;
 
 /** The children of `workspace`, none while they aren't in. */
 function useChildren(workspace: WorkspaceId | undefined): readonly ChildRow[] {
@@ -55,14 +60,7 @@ export function PlacedBot() {
 }
 
 function Placed({ bot }: { readonly bot: ChildRow }) {
-	return (
-		<BarFace
-			bot={useBot(bot.name, useChildren(bot.workspace))}
-			name={bot.name}
-			placed={true}
-			project={bot.workspace}
-		/>
-	);
+	return <BarFace bot={useBot(bot.name, useChildren(bot.workspace))} name={bot.name} project={bot.workspace} />;
 }
 
 /** The title of what the coding app shows (see the file's head); the built-in's wherever no bot is concerned. */
@@ -121,7 +119,7 @@ function WithBot({
 		<>
 			{builtIn}
 			<TitleBarItem id={FACE_ITEM}>
-				<BarFace bot={bot} name={row.name} project={row.workspace} />
+				<BarFace bot={bot} name={row.name} project={row.workspace} session={shown} />
 			</TitleBarItem>
 		</>
 	);
@@ -131,12 +129,13 @@ function BarFace({
 	bot,
 	name,
 	project,
-	placed = false,
+	session,
 }: {
 	readonly bot: Bot;
 	readonly name: string;
 	readonly project: WorkspaceId;
-	readonly placed?: boolean;
+	/** The chat shown, whose message box it comes to with news; none where the page has a place for it. */
+	readonly session?: string;
 }) {
 	const { t } = useMessages(messages);
 	const links = useLinks();
@@ -144,13 +143,11 @@ function BarFace({
 	// Its figure says these: a lifted hat, or a red face. The mark is for an answer in one chat while it works in another.
 	const news = standing.mood === "answer" || standing.mood === "failed";
 	const at = news ? `${standing.mood}:${standing.chat?.workspace}:${standing.chat?.touchedAt}` : undefined;
-	const peeks = usePeek(at);
-	return (
-		<span
-			className={styles.bar}
-			data-bot-bar=""
-			data-bot-news={placed ? undefined : peeks ? "speaking" : news ? "standing" : undefined}
-		>
+	const stand = useStand(session, at);
+	const heard = session === undefined || (stand !== undefined && stand.room >= SPEAKS);
+	const peeks = usePeek(at, heard);
+	const face = (
+		<span className={styles.bar} data-bot-bar="">
 			<a
 				aria-label={
 					news ? `${t("goTo", name)}. ${t(standing.mood === "failed" ? "failed" : "answer")}` : t("goTo", name)
@@ -165,20 +162,44 @@ function BarFace({
 					</span>
 				) : null}
 			</a>
-			{peeks ? <Bubble peek standing={standing} /> : null}
+			{peeks && heard ? (
+				session === undefined ? (
+					<PlacedBubble standing={standing} />
+				) : (
+					<Bubble peek standing={standing} />
+				)
+			) : null}
 		</span>
+	);
+	if (stand === undefined) return face;
+	stand.element.style.setProperty("--bot-room", `${stand.room}px`);
+	return createPortal(face, stand.element);
+}
+
+/** What it says from the page's own place: beside the subagents' summary where it would lie on it, else nothing. */
+function PlacedBubble({ standing }: { readonly standing: Standing }) {
+	const [element, setElement] = useState<HTMLElement | null>(null);
+	const beside = useBeside(element);
+	return (
+		<Bubble
+			beside={beside}
+			hidden={beside !== undefined && beside < SPEAKS}
+			peek
+			place={setElement}
+			standing={standing}
+		/>
 	);
 }
 
-/** Whether news `at` is fresh: for a moment after it came in, not what already stood when the page opened. */
-function usePeek(at: string | undefined): boolean {
+/** Whether news `at` is fresh: for a moment once it is `heard`, not what already stood when the page opened. */
+function usePeek(at: string | undefined, heard: boolean): boolean {
 	const [first] = useState(at);
 	const [over, setOver] = useState<string>();
 	useEffect(() => {
-		if (at === undefined || at === first) return;
+		if (at === undefined || at === first || !heard) return;
 		const timer = setTimeout(() => setOver(at), PEEK);
 		return () => clearTimeout(timer);
-	}, [at, first]);
+	}, [at, first, heard]);
 	return at !== undefined && at !== first && at !== over;
 }
 

@@ -4,7 +4,7 @@ import { it } from "node:test";
 import type { ChildRow, EpochMs } from "@earendil-works/pi-roam/v1";
 import { ids } from "@earendil-works/pi-roam/v1/testing";
 import type { EntryRecord, LiveState } from "@earendil-works/pi-roam/v1/web";
-import { answerOf, type Chat, latestThought, mainOf, opening, sayingOf, standingOf } from "../rules.ts";
+import { answerOf, type Chat, latestThought, mainOf, opening, roomOf, sayingOf, standingOf } from "../rules.ts";
 
 const NOW = 1_800_000_000_000;
 const HOUR = 3_600_000;
@@ -98,4 +98,16 @@ it("speaks its newest words, else the step it is on, never those of an earlier r
 		answerOf([...said, entry("assistant", text("All done. Two files changed."))]),
 		"All done. Two files changed.",
 	);
+});
+
+it("stands in the line over the message box only beside what is there, and speaks in what is free", () => {
+	const line = (width: number, chip: number, basis = 112) =>
+		roomOf({ line: width, start: { basis, chip }, end: 40, gaps: 16 });
+	assert.equal(line(378, 0, 0), 278);
+	assert.equal(line(378, 190), 88);
+	// A long chip gives way for the bot, not for its words, and only so far.
+	assert.equal(line(378, 400), 0);
+	assert.equal(line(250, 400), undefined);
+	// A short one keeps its slot, or the line would break.
+	assert.equal(line(200, 60), undefined);
 });

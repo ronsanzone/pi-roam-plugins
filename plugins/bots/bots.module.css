@@ -487,57 +487,58 @@ section[data-coding-section="ronsanzone.bots.chats"] ~ section[data-coding-secti
 	display: inline-flex;
 }
 
-/* What it says hangs from its face in the bar, in a browser that can't place it on the message box (below). */
-.bubble[data-peek] {
-	position: absolute;
-	z-index: 1;
-	inset-block-start: calc(100% + 2px);
-	inset-inline-end: 0;
-	inline-size: max-content;
-	max-inline-size: 260px;
-	margin: 0;
-	box-shadow: 0 4px 14px rgb(0 0 0 / 0.14);
+/* With news it stands in the line over the message box (stand.ts), before the lock and the people at its end, its feet
+ * on the box: the line's end is 8px above that. The line is as tall as it was. */
+[data-bot-stand] {
+	display: flex;
+	flex: none;
+	order: 1;
+	align-self: end;
+	block-size: 28px;
+	margin-block-end: calc(-1 * var(--semantic-dimension-space-gap-small));
+	animation: arrive 0.3s ease-out;
+
+	&:empty {
+		display: none;
+	}
+
+	& .bar {
+		align-items: end;
+		block-size: 100%;
+	}
+
+	/* The press is as tall as Pi's own in this line, and reaches up a little; never down onto the box. */
+	& .barFace {
+		align-items: end;
+		inline-size: 44px;
+		block-size: 36px;
+	}
+
+	/* One line, in what the line has free: beside it, over nothing. */
+	& .bubble[data-peek] {
+		order: -1;
+		flex: none;
+		max-inline-size: min(360px, var(--bot-room) - 8px);
+		margin: 0 8px 8px 0;
+	}
+
+	& .bubble[data-peek]::before {
+		inset-block: calc(50% - 4px) auto;
+		inset-inline: auto -5px;
+		rotate: 135deg;
+	}
 }
 
-.bubble[data-peek]::before {
-	inset-inline: auto 15px;
+/* One line, cut where the room ends. */
+:is([data-bot-stand], [data-beside]) .line {
+	display: block;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
-/* With news the bot stands on the message box, its left end, and speaks beside its head. Where a view has the chat's
- * place there is no message box: it speaks at the page's foot, and is back in the bar then. */
-@supports (bottom: anchor(--bots-message-box top)) {
-	[data-main-foot] {
-		anchor-name: --bots-message-box;
-	}
-
-	.bar[data-bot-news="speaking"],
-	:where(:root:has([data-coding-area="transcript"])) .bar[data-bot-news] {
-		position: fixed;
-		z-index: 2;
-		inset-block: auto anchor(--bots-message-box top, calc(env(safe-area-inset-bottom, 0px) + 12px));
-		inset-inline: anchor(--bots-message-box start, 12px) auto;
-		align-items: end;
-		animation: arrive 0.3s ease-out;
-	}
-
-	/* On its feet: the press stays 44px tall, the face ends where the box begins. */
-	.bar[data-bot-news="speaking"] .barFace,
-	:where(:root:has([data-coding-area="transcript"])) .bar[data-bot-news] .barFace {
-		align-items: end;
-		inline-size: 48px;
-		block-size: 44px;
-	}
-
-	.bubble[data-peek] {
-		inset: auto auto 10px calc(100% + 6px);
-		max-inline-size: min(280px, 100vw - 120px);
-	}
-
-	.bubble[data-peek]::before {
-		inset-block: auto 9px;
-		inset-inline: -5px auto;
-		rotate: -45deg;
-	}
+/* The lock and the people come after it, whenever they came to the page. */
+:has(> [data-bot-stand]) > :not(:first-child, [data-bot-stand]) {
+	order: 2;
 }
 
 /* In a place of the page's own (title-bar.tsx) the face fills it, and speaks beside it toward the page. */
@@ -554,7 +555,12 @@ section[data-coding-section="ronsanzone.bots.chats"] ~ section[data-coding-secti
 	}
 
 	& .bubble[data-peek] {
+		position: absolute;
+		z-index: 1;
 		inset: 50% calc(100% + 8px) auto auto;
+		inline-size: max-content;
+		margin: 0;
+		box-shadow: 0 4px 14px rgb(0 0 0 / 0.14);
 		max-inline-size: min(280px, 100vw - 120px);
 		translate: 0 -50%;
 	}
@@ -576,7 +582,7 @@ section[data-coding-section="ronsanzone.bots.chats"] ~ section[data-coding-secti
 @media (prefers-reduced-motion: reduce) {
 	.face g,
 	.line,
-	.bar {
+	[data-bot-stand] {
 		animation: none;
 	}
 
