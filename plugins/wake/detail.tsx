@@ -1,268 +1,334 @@
-// One automation whole: what it does and when, the last run and those before it, and what a person may do with it. The
-// page's right side, and the thing's own Settings.
-import { Button, CodeSnippet } from "@earendil-works/elanor-react";
-import { type Context, type JsonValue, sessionOf, uuidv7, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+// One automation whole: how it stands, what it does, what came of it, and what a person may do with it. The page's
+// right side, and the thing's own Settings.
+import { Button, Heading, IconButton, Link, Notice } from "@earendil-works/elanor-react";
+import { type Context, sessionOf, uuidv7, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { AgentConversation, ROOT_MAIN } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	type Access,
-	ConfirmPopover,
+	ConfirmSheet,
+	DeleteIcon,
+	DescriptionIcon,
 	ErrorLine,
+	ForumIcon,
+	Menu,
+	MoreHorizIcon,
 	useAction,
 	useHeld,
 	useLinks,
+	useNarrowViewport,
+	usePageSlot,
+	usePopup,
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
-import { SubagentPane } from "@earendil-works/pi-roam/v1/web/subagents";
-import { useEffect, useState } from "react";
+import { SessionMark } from "@earendil-works/pi-roam/v1/web/sessions";
+import { type ReactNode, useState } from "react";
 import styles from "./automations.module.css";
-import type { Automation, RoutineKind, Run } from "./contract.ts";
-import { EditForm } from "./edit.tsx";
-import { useWords } from "./words.ts";
+import { Code, Fold, Output } from "./content.tsx";
+import { type Automation, type AutomationKind, bodyOf } from "./contract.ts";
+import { Drafts, EditForm } from "./form.tsx";
+import { IN_CODING } from "./places.ts";
+import { FAILURES_MAX, isDone, isFailing, isOwn, LIMIT } from "./rules.ts";
+import { Runs } from "./runs.tsx";
+import { useNow, useWords } from "./words.ts";
 
-export type Editing = Access<typeof RoutineKind.contract, "edit">;
+export type Editing = Access<typeof AutomationKind.contract, "edit">;
+type Act = ((ctx: Context) => Promise<unknown>) | undefined;
 const INFO = ["info"] as const;
 const NO_READ = [] as const;
 
-/** The time, again every half minute. */
-export function useNow(): number {
-	const [now, setNow] = useState(Date.now);
-	useEffect(() => {
-		const timer = setInterval(() => setNow(Date.now()), 30_000);
-		return () => clearInterval(timer);
-	}, []);
-	return now;
-}
-
-export const isDone = ({ next, paused, running }: Automation) => next === null && !paused && running === null;
-/** Whether the newest run that ran failed. */
-export const isFailing = ({ history }: Automation) => {
-	const last = history.find(({ state }) => state !== "skipped" && state !== "missed");
-	return last?.state === "failed" || last?.state === "unfinished";
-};
-
 type Props = {
+	readonly thing: string;
 	readonly workspace: WorkspaceId;
 	readonly name: string;
 	readonly automation: Automation;
 	readonly edit: Editing | undefined;
-	readonly remove?: ((ctx: Context) => Promise<void>) | undefined;
+	readonly rename?: ((name: string, ctx: Context) => Promise<unknown>) | undefined;
+	readonly remove?: Act;
+	/** Whether its form is open, and how to open and close it. */
+	readonly editing: boolean;
+	readonly onEditing: (editing: boolean) => void;
 };
 
-export function Detail({ workspace, name, automation, edit, remove }: Props) {
+export function Detail(props: Props) {
+	const { thing, workspace, name, automation, edit, editing, onEditing } = props;
+	const { running, state } = automation;
 	const { t } = useWords();
-	const action = useAction();
-	const [editing, setEditing] = useState(false);
-	const { running, paused, action: does, history } = automation;
-	const [last, ...earlier] = running === null ? history : [running, ...history];
+	const [drafts, setDrafts] = usePageSlot(Drafts);
+	/** Whether the form was open just now: the focus goes back to the button that opened it. */
+	const [back, setBack] = useState(false);
+	const close = () => {
+		setBack(true);
+		onEditing(false);
+	};
+	if (editing && edit !== undefined) return <EditForm {...props} edit={edit} onClose={close} />;
+	const needs = running === null && (automation.why !== "" || isFailing(automation));
 	return (
 		<article className={styles.detail} data-automation-detail="">
-			<header className={styles.head}>
-				<h2 className={styles.title}>{name}</h2>
-				{edit === undefined || editing ? null : (
-					<div className={styles.acts}>
-						<Button
-							disabled={action.pending || running !== null}
-							hierarchy="secondary"
-							onClick={() => void action.run((ctx) => edit.runNow({}, ctx))}
-							data-automation-run=""
-						>
-							{t(running === null ? "runNow" : "running")}
-						</Button>
-						{isDone(automation) ? null : (
-							<Button
-								disabled={action.pending}
-								hierarchy="secondary"
-								onClick={() => void action.run((ctx) => edit.setPaused({ paused: !paused }, ctx))}
-								data-automation-pause=""
-							>
-								{t(paused ? "resume" : "pause")}
-							</Button>
-						)}
-						<Button hierarchy="tertiary" onClick={() => setEditing(true)} data-automation-edit="">
-							{t("edit")}
-						</Button>
-						{remove === undefined ? null : (
-							<ConfirmPopover
-								act={t("remove")}
-								onConfirm={remove}
-								text={t("removeText")}
-								title={t("removeTitle", name)}
-								trigger={
-									<Button hierarchy="tertiary" semantic="negative" data-automation-remove="">
-										{t("remove")}
-									</Button>
-								}
-							/>
-						)}
-					</div>
-				)}
-			</header>
-			<ErrorLine text={action.error} />
-			{editing && edit !== undefined ? (
-				<EditForm automation={automation} edit={edit} onClose={() => setEditing(false)} />
-			) : (
-				<>
-					<Facts automation={automation} workspace={workspace} />
-					{last === undefined ? (
-						<p className={styles.quiet}>{t("noRuns")}</p>
-					) : (
-						<section className={styles.part}>
-							<h3 className={styles.label}>{t("lastRun")}</h3>
-							<RunRow first name={name} run={last} workspace={workspace} />
-						</section>
-					)}
-					<Does does={does} />
-					{automation.state === null ? null : (
-						<section className={styles.part}>
-							<h3 className={styles.label}>{t("state")}</h3>
-							<CodeSnippet className={styles.code}>{shown(automation.state)}</CodeSnippet>
-						</section>
-					)}
-					{earlier.length === 0 ? null : (
-						<section className={styles.part}>
-							<h3 className={styles.label}>{t("history")}</h3>
-							{earlier.map((run) => (
-								<RunRow key={run.id} name={name} run={run} workspace={workspace} />
-							))}
-						</section>
-					)}
-				</>
+			<Head {...props} back={back} />
+			<Status automation={automation} workspace={workspace} />
+			{drafts[thing] === undefined || edit === undefined ? null : (
+				<Notice.Root live={false} data-automation-draft="">
+					<Notice.Icon />
+					<Notice.Title>{t("draftWaits")}</Notice.Title>
+					<Notice.Actions>
+						<Notice.Action onClick={() => onEditing(true)}>{t("goOn")}</Notice.Action>
+						<Notice.Action onClick={() => setDrafts(({ [thing]: _gone, ...others }) => others)}>
+							{t("discard")}
+						</Notice.Action>
+					</Notice.Actions>
+				</Notice.Root>
 			)}
+			{needs ? <Trouble automation={automation} name={name} workspace={workspace} /> : null}
+			<section className={styles.part}>
+				<h3 className={styles.label}>
+					<How automation={automation} />
+				</h3>
+				{automation.action.kind === "prompt" ? (
+					<p className={styles.prompt}>{automation.action.prompt}</p>
+				) : (
+					<Code code={bodyOf(automation.action)} language={automation.action.kind} />
+				)}
+				{state === null ? null : (
+					<Fold data="data-automation-state" label={t("state")}>
+						<Code code={typeof state === "string" ? state : JSON.stringify(state, null, 2)} language="json" />
+					</Fold>
+				)}
+			</section>
+			<Runs automation={automation} workspace={workspace} />
 		</article>
 	);
 }
 
-const shown = (value: JsonValue) => (typeof value === "string" ? value : JSON.stringify(value, null, 2));
-
-function Facts({ automation, workspace }: { readonly automation: Automation; readonly workspace: WorkspaceId }) {
-	const { t, moment, away, trigger } = useWords();
-	const now = useNow();
+function Head({ name, workspace, automation, edit, remove, onEditing, back }: Props & { readonly back: boolean }) {
+	const { t } = useWords();
+	const narrow = useNarrowViewport();
+	const action = useAction();
+	const popup = usePopup();
 	const links = useLinks();
-	const place = useWorkspace(workspace, INFO);
-	const { next, paused, why, expires, timeout, runs, trigger: when } = automation;
-	const zone = when.kind === "every" ? undefined : when.zone;
-	const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
-	const facts: [string, React.ReactNode][] = [
-		[
-			t("when"),
-			`${trigger(automation)}${zone === undefined || zone === here ? "" : ` (${zone.replaceAll("_", " ")})`}`,
-		],
-		...(next === null ? [] : [[t("next"), `${away(next, now)}, ${moment(next)}`] as [string, string]]),
-		...(expires === null ? [] : [[t("expires"), moment(expires)] as [string, string]]),
-		...(timeout === null ? [] : [[t("timeout"), t("seconds", timeout)] as [string, string]]),
-		[t("runCount"), String(runs)],
-		[
-			t("inSession"),
-			<a className={styles.link} href={links.href({ kind: "workspace", workspace })} key="session">
-				{place.kind === "ready" ? place.held.data.info.name : "…"}
-			</a>,
-		],
-	];
+	const [asking, setAsking] = useState(false);
+	const { running, paused } = automation;
+	const press = (call: Act) => () => void (call === undefined ? undefined : action.run(call));
 	return (
 		<>
-			{paused ? (
-				<p className={styles.notice} data-tone={why === "" ? undefined : "failed"}>
-					{why === "" ? t("paused") : t("pausedItself", why)}
-				</p>
+			<header className={styles.head}>
+				<Heading className={styles.title} level={2} size={narrow ? 5 : 4}>
+					{name}
+				</Heading>
+				<div className={styles.acts}>
+					{edit === undefined ? null : (
+						<>
+							{running === null ? (
+								<Button
+									disabled={action.pending}
+									hierarchy="secondary"
+									onClick={press((ctx) => edit.runNow({}, ctx))}
+									semantic="neutral"
+									data-automation-run=""
+								>
+									{t("runNow")}
+								</Button>
+							) : (
+								<Button
+									hierarchy="secondary"
+									onClick={press((ctx) => edit.stop({}, ctx))}
+									pending={action.pending}
+									semantic="neutral"
+									data-automation-stop=""
+								>
+									{t("stop")}
+								</Button>
+							)}
+							{isDone(automation) ? null : (
+								<Button
+									disabled={action.pending}
+									hierarchy="tertiary"
+									onClick={press((ctx) => edit.setPaused({ paused: !paused }, ctx))}
+									semantic="neutral"
+									data-automation-pause=""
+								>
+									{t(paused ? "resume" : "pause")}
+								</Button>
+							)}
+							<Button
+								autoFocus={back}
+								hierarchy="tertiary"
+								onClick={() => onEditing(true)}
+								semantic="neutral"
+								data-automation-edit=""
+							>
+								{t("edit")}
+							</Button>
+						</>
+					)}
+					<Menu.Root popup={popup}>
+						<Menu.Trigger
+							render={
+								<IconButton
+									aria-label={t("more")}
+									hierarchy="tertiary"
+									semantic="neutral"
+									data-automation-more=""
+								>
+									<MoreHorizIcon />
+								</IconButton>
+							}
+						/>
+						<Menu.Portal>
+							<Menu.Positioner align="end" sideOffset={4}>
+								<Menu.Popup>
+									<Menu.Item
+										icon={<ForumIcon />}
+										onClick={() => links.open({ kind: "workspace", workspace }, IN_CODING)}
+									>
+										{t("openSession")}
+									</Menu.Item>
+									<Menu.Item
+										icon={<DescriptionIcon />}
+										onClick={() => void navigator.clipboard.writeText(bodyOf(automation.action))}
+									>
+										{t("copyBody")}
+									</Menu.Item>
+									{remove === undefined ? null : (
+										<Menu.Item
+											icon={<DeleteIcon />}
+											onClick={() => setAsking(true)}
+											data-automation-remove=""
+										>
+											{t("remove")}
+										</Menu.Item>
+									)}
+								</Menu.Popup>
+							</Menu.Positioner>
+						</Menu.Portal>
+					</Menu.Root>
+				</div>
+			</header>
+			<ErrorLine text={action.error} />
+			{asking && remove !== undefined ? (
+				<ConfirmSheet
+					act={t("remove")}
+					onClose={() => setAsking(false)}
+					onConfirm={remove}
+					text={t("removeText")}
+					title={t("removeTitle", name)}
+				/>
 			) : null}
-			<dl className={styles.facts}>
-				{facts.map(([label, value]) => (
-					<div className={styles.fact} key={label}>
-						<dt>{label}</dt>
-						<dd>{value}</dd>
-					</div>
-				))}
-			</dl>
 		</>
 	);
 }
 
-function Does({ does }: { readonly does: Automation["action"] }) {
-	const { t } = useWords();
-	const label =
-		does.kind !== "prompt"
-			? t(does.kind)
-			: does.to.kind === "session"
-				? t("promptOwn")
-				: does.to.model === undefined
-					? t("promptFresh")
-					: t("promptModel", does.to.model.model);
-	return (
-		<section className={styles.part}>
-			<h3 className={styles.label}>{label}</h3>
-			{does.kind === "prompt" ? (
-				<p className={styles.prompt}>{does.prompt}</p>
-			) : (
-				<CodeSnippet className={styles.code}>{does.kind === "code" ? does.code : does.command}</CodeSnippet>
-			)}
-		</section>
-	);
-}
-
-const WHY = { missed: "missedWhy", skipped: "skippedWhy", unfinished: "unfinishedWhy" } as const;
-
-function RunRow({
-	run,
-	name,
-	workspace,
-	first = false,
-}: {
-	readonly run: Run;
-	readonly name: string;
-	readonly workspace: WorkspaceId;
-	readonly first?: boolean;
-}) {
-	const { t, moment } = useWords();
+/** How it stands, in a line: its state, when it runs, when next, and where. */
+function Status({ automation, workspace }: { readonly automation: Automation; readonly workspace: WorkspaceId }) {
+	const { t, moment, away, trigger, lasted } = useWords();
+	const { next, paused, why, running, expires, timeout, trigger: when, action } = automation;
+	const near = running !== null || (next !== null && next - Date.now() < 90_000);
+	const now = useNow(near ? 1_000 : 30_000);
 	const links = useLinks();
-	const { state, said, at, due, manual, conversation, send } = run;
-	const late = Math.floor((at - due) / 60_000);
-	const ran = state !== "missed" && state !== "skipped";
-	const notes = [
-		moment(due),
-		...(manual ? [t("byHand")] : []),
-		...(late > 0 && ran ? [t("ranLate", String(late))] : []),
-		...(send === null ? [] : [t("handedOn")]),
+	const place = useWorkspace(workspace, INFO);
+	const zone = when.kind === "every" ? undefined : when.zone;
+	const elsewhere = zone !== undefined && zone !== Intl.DateTimeFormat().resolvedOptions().timeZone;
+	const failing = why !== "" || isFailing(automation);
+	const over = isDone(automation);
+	const word =
+		running !== null
+			? t("runningFor", lasted(now - running.leg))
+			: why !== ""
+				? t("pausedItself")
+				: paused
+					? t("paused")
+					: failing
+						? t(over ? "failedOnce" : "failing")
+						: t(over ? "completed" : "active");
+	const parts: [string, ReactNode][] = [
+		["when", `${trigger(automation)}${elsewhere ? ` (${zone.replaceAll("_", " ")})` : ""}`],
+		...(next === null
+			? []
+			: [
+					[
+						"next",
+						<span key="next" title={moment(next)}>
+							{next <= now ? t("dueNow") : t("nextIn", away(next, now))}
+						</span>,
+					] as [string, ReactNode],
+				]),
+		...(expires === null || over ? [] : [["ends", t("endsAt", moment(expires))] as [string, string]]),
+		...(isOwn(action) || timeout === null || timeout === LIMIT
+			? []
+			: [["limit", t("limitOf", lasted(timeout * 1000))] as [string, string]]),
+		[
+			"session",
+			<Link href={links.href({ kind: "workspace", workspace }, IN_CODING)} key="session" variant="inherit">
+				{place.kind === "ready" ? place.held.data.info.name : t("openSession")}
+			</Link>,
+		],
 	];
-	const text = state in WHY ? t(WHY[state as keyof typeof WHY]) : said;
-	const bad = state === "failed" || state === "unfinished";
 	return (
-		<div className={styles.run} data-automation-run-state={state} data-first={first || undefined}>
-			<div className={styles.runHead}>
-				<span className={styles.state} data-state={state}>
-					{t(state)}
+		<div className={styles.status} data-automation-status="">
+			<p className={styles.facts}>
+				<span className={styles.stand}>
+					{running !== null ? (
+						<SessionMark status="working" />
+					) : failing ? (
+						<SessionMark status="failed" />
+					) : (
+						<span aria-hidden className={styles.dot} data-on={!paused && next !== null ? "" : undefined} />
+					)}
+					{word}
 				</span>
-				<span className={styles.quiet}>{notes.join(" · ")}</span>
-				{conversation === null ? null : (
-					<a
-						className={styles.link}
-						href={links.href(
-							{ kind: "workspace", workspace },
-							{ kind: "piece", piece: ["~side", SubagentPane.part, conversation] },
-						)}
-					>
-						{t("openRun")}
-					</a>
-				)}
-			</div>
-			{text === "" ? null : <p className={styles.said}>{text}</p>}
-			{first && bad ? <Fix name={name} said={text} workspace={workspace} /> : null}
+				{parts.map(([key, part]) => (
+					<span className={styles.fact} key={key}>
+						{part}
+					</span>
+				))}
+			</p>
 		</div>
 	);
 }
 
-/** Has the session's agent look into it, and goes there. */
-function Fix({
-	name,
-	said,
-	workspace,
-}: {
-	readonly name: string;
-	readonly said: string;
-	readonly workspace: WorkspaceId;
-}) {
+/** Who does it, or that no model does. */
+function How({ automation: { action } }: { readonly automation: Automation }) {
 	const { t } = useWords();
-	const action = useAction();
+	if (action.kind !== "prompt") return t(action.kind);
+	if (action.to.kind === "session") return t("promptOwn");
+	return action.to.model === undefined ? t("promptFresh") : t("promptModel", action.to.model.model);
+}
+
+/** What went wrong last, first of all: the end of what it said, and the way on. */
+function Trouble({ automation, name, workspace }: Pick<Props, "automation" | "name" | "workspace">) {
+	const { t, ago } = useWords();
+	const now = useNow();
+	const { why, failures, history } = automation;
+	const last = history[0];
+	const said = last === undefined ? "" : last.state === "unfinished" ? t("unfinishedWhy") : last.said;
+	const fix = useFix(name, said, workspace);
+	const title =
+		why !== ""
+			? t("pausedAfter", failures)
+			: t("failedAgo", failures, last === undefined ? "" : ago(last.ended ?? last.at, now), FAILURES_MAX);
+	return (
+		<section className={styles.trouble} data-automation-trouble="">
+			<Notice.Root live={false} semantic="negative">
+				<Notice.Icon />
+				<Notice.Title>{title}</Notice.Title>
+				<Notice.Actions>
+					{fix.run === undefined ? null : (
+						<Notice.Action disabled={fix.pending} onClick={fix.run} data-automation-fix="">
+							{t("fix")}
+						</Notice.Action>
+					)}
+				</Notice.Actions>
+			</Notice.Root>
+			{said === "" ? null : <Output text={said} />}
+			<ErrorLine text={fix.error} />
+		</section>
+	);
+}
+
+/** Has the session's agent look into it, and goes there. */
+function useFix(name: string, said: string, workspace: WorkspaceId) {
+	const { t } = useWords();
+	const { run, pending, error } = useAction();
 	const links = useLinks();
 	const hold = useHeld(
 		AgentConversation,
@@ -270,27 +336,10 @@ function Fix({
 		NO_READ,
 	);
 	const send = hold.kind === "ready" ? hold.held.can.send : undefined;
-	if (send === undefined) return null;
-	return (
-		<div>
-			<Button
-				density="compact"
-				hierarchy="primary"
-				pending={action.pending}
-				onClick={() =>
-					void action.run(async (ctx) => {
-						await send.submit(
-							{ parts: [t("fixPrompt", name, said)], whenBusy: "followUp", requestId: uuidv7() },
-							ctx,
-						);
-						links.open({ kind: "workspace", workspace });
-					})
-				}
-				data-automation-fix=""
-			>
-				{t("fix")}
-			</Button>
-			<ErrorLine text={action.error} />
-		</div>
-	);
+	const fix = () =>
+		void run(async (ctx) => {
+			await send!.submit({ parts: [t("fixPrompt", name, said)], whenBusy: "followUp", requestId: uuidv7() }, ctx);
+			links.open({ kind: "workspace", workspace }, IN_CODING);
+		});
+	return { run: send === undefined ? undefined : fix, pending, error };
 }

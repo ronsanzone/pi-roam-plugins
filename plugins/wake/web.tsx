@@ -1,47 +1,72 @@
-// Automations on the page: their own page, a single one's Settings part, and in the transcript the runs
+// Automations on the page: their own app and the ways there, a single one's Settings part, and in the transcript the runs
 // and the agent's calls.
 import { agentTool, defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { thingPage } from "@earendil-works/pi-roam/v1/web";
-import { CodingRailRows } from "@earendil-works/pi-roam/v1/web/coding";
+import { appView, command, pageHold, thingPage } from "@earendil-works/pi-roam/v1/web";
+import { CodingRailSections } from "@earendil-works/pi-roam/v1/web/coding";
+import { homePart } from "@earendil-works/pi-roam/v1/web/home";
 import { entryRenderer, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
-import { AutomationsPage, BOARD_READ, boardRoute, RowMark } from "./automations.tsx";
-import { BoardKind, BoardView } from "./board.ts";
-import { RoutineKind, WokenEntry } from "./contract.ts";
+import {
+	AutomationsAppView,
+	AutomationsTile,
+	BoardSettings,
+	CommandHold,
+	OpenAutomations,
+	RailButton,
+} from "./app.tsx";
+import { boardRoute } from "./automations.tsx";
+import { AutomationsApp, BoardKind } from "./board.ts";
+import { AutomationKind, TroubleEntry, WokenEntry } from "./contract.ts";
 import { WakeIcon } from "./icon.tsx";
 import { messages } from "./messages.ts";
-import { RoutineSettings, SETTINGS_READ } from "./routine-settings.tsx";
+import { wakePlugin } from "./plugin.ts";
+import { AutomationSettings, SETTINGS_READ } from "./settings.tsx";
+import { TroubleBody } from "./trouble-body.tsx";
 import { WokenBody } from "./woken-body.tsx";
 
-const CARDS = { make: "cardMade", list: "cardListed", change: "cardChanged", run: "cardRan" } as const;
+const CARDS = {
+	make: "cardMade",
+	list: "cardListed",
+	get: "cardGot",
+	change: "cardChanged",
+	run: "cardRan",
+	stop: "cardStopped",
+	remove: "cardRemoved",
+} as const;
 
 export default defineFacet((_host, self) => {
-	thingPage(self, RoutineKind, {
+	thingPage(self, AutomationKind, {
 		title: messages.message("kindTitle"),
 		icon: WakeIcon,
 		configuration: true,
 		views: [],
-		settings: { component: RoutineSettings, read: SETTINGS_READ },
+		settings: { component: AutomationSettings, read: SETTINGS_READ },
 	});
 	thingPage(self, BoardKind, {
 		title: messages.message("page"),
 		icon: WakeIcon,
-		views: [
-			{
-				id: BoardView,
-				title: messages.message("view"),
-				area: "main",
-				component: AutomationsPage,
-				read: BOARD_READ,
-				route: boardRoute,
-			},
-		],
+		configuration: true,
+		views: [],
+		settings: { component: BoardSettings, read: [] },
 	});
-	self.contribute(CodingRailRows, [{ kind: BoardKind.name, mark: RowMark }]);
+	appView(self, {
+		id: AutomationsApp,
+		title: messages.message("page"),
+		icon: WakeIcon,
+		component: AutomationsAppView,
+		route: boardRoute,
+	});
+	homePart(self, { slot: "tile", part: wakePlugin.id("tile"), component: AutomationsTile });
+	self.contribute(CodingRailSections, [
+		{ slot: "header", part: wakePlugin.id("open"), order: 3, component: RailButton },
+	]);
+	command(self, OpenAutomations);
+	pageHold(self, CommandHold);
 	entryRenderer(self, WokenEntry, WokenBody);
+	entryRenderer(self, TroubleEntry, TroubleBody);
 	for (const [verb, text] of Object.entries(CARDS)) {
-		toolCard(self, agentTool(RoutineKind.name, verb), {
+		toolCard(self, agentTool(AutomationKind.name, verb), {
 			describe: () => ({
-				kind: verb === "list" ? "read" : "edit",
+				kind: verb === "list" || verb === "get" ? "read" : "edit",
 				verb: messages.message(text),
 				object: undefined,
 			}),

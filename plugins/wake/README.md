@@ -6,7 +6,7 @@ Commands and code run without asking first, with the permissions of the session'
 
 ## Use
 
-Ask an agent, for example "every night at 2:30, run the backup script and tell me if it fails", or press **+** on the Automations page.
+Ask an agent, for example "every night at 2:30, run the backup script and tell me if it fails". Or press **+** in the Automations app: say it there, or fill in a form. What you make there goes into one session named Automations, or another you choose.
 
 | Action | Uses a model |
 |---|---|
@@ -17,14 +17,15 @@ Ask an agent, for example "every night at 2:30, run the backup script and tell m
 
 Schedules: once, at an interval, on weekdays, or by cron expression, with an optional end and time limit.
 
-The **Automations** page shows each one's next run and last 20 runs, with **Run now**, **Pause**, **Edit** and **Delete**. After a failure, **Fix in session** asks the agent to look into it.
+**Automations** is an app of its own: a tile on Home, a button below Search in the sidebar, and **Open Automations** in the command menu. It shows each one's next run and last 20 runs. You can run, stop, pause, edit and delete them there. After a failure, **Fix in session** asks the agent to look into it. While something fails, the tile says so and the button has a red mark. Only admins of Pi see the app.
 
 ## Missed and failed runs
 
-- If Pi was off, a run starts up to four hours late, then counts as **Missed**. Reminders are always delivered.
-- A run cut off by a restart continues. A code step that was cut off isn't repeated.
-- If the last run is still going, the new one is **Skipped**. Runs end after six hours.
-- Five failures in a row pause the automation.
+- If Pi was off, a run starts up to four hours late; later than that, it counts as missed. Reminders are always delivered.
+- A prompt or code cut off by a restart continues; a step that was cut off isn't repeated. A command is stopped, counts as failed and isn't run again.
+- A due time that comes while the last run is still going is skipped and counted.
+- A run is stopped after an hour, or the time limit you set. A prompt to the session's agent isn't. What a command printed by then is kept; what code printed isn't.
+- Five failures in a row pause the automation. The session says so, and your phone too if you use Reach. The same goes for a one-time run that fails.
 
 ## Limits
 
@@ -32,7 +33,8 @@ The **Automations** page shows each one's next run and last 20 runs, with **Run 
 - Clock only, no triggers from mail or other events.
 - Each code run stores about 4 KB for good: about 3 MB a day at one every 2 minutes.
 - A session with frequent runs stays in memory, about 100 MB.
-- No notifications of its own.
+- All runs of an automation share one conversation, and **Open run** goes to an agent's run in it, and to the whole conversation for commands and code.
+- An automation in an archived session waits until you restore the session.
 - Moving an automation to another session stops it.
 
 ## Credits

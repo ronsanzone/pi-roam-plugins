@@ -1,6 +1,7 @@
-// Between the server and a session's worker: one run, done there. A run is asked for under its id, as often as it takes
-// to hear what it came to: the worker does it once.
+// Between the server and a session's worker: a job, done there. It is asked for under its id, as often as it takes to
+// hear what it came to: the worker does it once.
 import {
+	bool,
 	int,
 	method,
 	nullable,
@@ -12,12 +13,12 @@ import {
 	type Static,
 	str,
 } from "@earendil-works/pi-roam/v1";
-import { Action, Json, RoutineId } from "./contract.ts";
+import { Action, AutomationId, Json } from "./contract.ts";
 import { wakePlugin } from "./plugin.ts";
 
 export const Job = obj({
 	id: str(),
-	automation: RoutineId,
+	automation: AutomationId,
 	name: str(),
 	action: Action,
 	/** A prompt as the agent reads it. */
@@ -31,19 +32,35 @@ export const Job = obj({
 });
 export type Job = Static<typeof Job>;
 
+/** Where a run runs, where that isn't the session's own conversation, and the entry it begins at. */
+export const Begun = obj({ conversation: nullable(str()), entry: nullable(int()) });
+export type Begun = Static<typeof Begun>;
 export const Ended = obj({
 	state: oneOf("done", "failed", "stopped"),
 	said: str(),
-	conversation: nullable(str()),
 	/** What code answered (`CodeResult`). */
 	result: opt(Json),
 });
 export type Ended = Static<typeof Ended>;
 
+const One = obj({ id: str() });
 export const Runner = wakePlugin.remote("runner", {
-	version: 1,
+	version: 2,
 	params: { session: SessionId },
 	hostAddress: ({ session }) => Session({ session }),
 	admission: obj({}),
-	methods: { run: method(Job, Ended), stop: method(obj({ id: str() })) },
+	methods: {
+		/** Starts a job, if it isn't yet. */
+		start: method(Job, Begun),
+		/** What a job came to, started if it isn't yet. */
+		finish: method(Job, Ended),
+		/** Stops a job under way; `false`: there is nothing of it to stop. */
+		stop: method(One, bool()),
+		/** The server has heard what a job came to: it won't ask again. */
+		forget: method(One),
+		/** Tells the session's people that an automation needs one of them: in its transcript, and by Reach if it is there. */
+		tell: method(obj({ id: str(), automation: AutomationId, name: str(), why: str(), said: str() })),
+		/** An automation was deleted. */
+		gone: method(obj({ automation: AutomationId })),
+	},
 });

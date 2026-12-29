@@ -11,6 +11,8 @@ export type Cron = {
 	readonly weekdays: readonly number[];
 	/** A day of the month and a day of the week both given: either will do, as cron has it. */
 	readonly eitherDay: boolean;
+	/** Its hours are any, or every so many: it goes on through an hour the clocks repeat. */
+	readonly anyHour: boolean;
 };
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -60,6 +62,7 @@ export function parseCron(text: string): Cron | string {
 		days,
 		months,
 		weekdays: [...new Set(week.map((day) => day % 7))].sort((a, b) => a - b),
+		anyHour: parts[1]!.startsWith("*"),
 		eitherDay: !parts[2]!.startsWith("*") && !parts[4]!.startsWith("*"),
 	};
 }
