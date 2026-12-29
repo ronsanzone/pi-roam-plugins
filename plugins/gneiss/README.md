@@ -6,6 +6,8 @@ Needs: Node 22 or newer and git on the session's machine. Pull requests also nee
 
 Gneiss is a rock you know by its layers. It is said "nice".
 
+![Gneiss: big code changes, as a map you can read. Numbered steps from taking an order to sending a pickup code, each with its parts and changed functions](https://raw.githubusercontent.com/ronsanzone/pi-roam-plugins/main/assets/screenshots/gneiss-launch.webp)
+
 ## Use
 
 Open **+ → Map** beside a session's chat. It shows the uncommitted work in the session's folder, or the branch when there is none. Press `/` in it for a commit, `a..b` or a pull request's address.
