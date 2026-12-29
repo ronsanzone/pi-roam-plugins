@@ -1,7 +1,8 @@
 // The outlet end to end on a real Pi: pairing and its card's owner rule, hello and its session, complete with text and
 // a forced tool, ask with the app's tool called in the middle, stop, a dropped and a new socket, and a revoked sign-in.
 import assert from "node:assert/strict";
-import { cp, mkdtemp, readdir, realpath, rm } from "node:fs/promises";
+import { Buffer } from "node:buffer";
+import { cp, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
@@ -10,6 +11,7 @@ import {
 	BACKGROUND_CONTEXT as context,
 	type SessionId,
 	type SignInId,
+	ThingsList,
 	Workspace,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
@@ -27,7 +29,7 @@ import {
 	testModelProvider,
 	testServer,
 } from "@earendil-works/pi-roam/v1/testing";
-import { Pairing } from "../contract.ts";
+import { OutletKind, Pairing } from "../contract.ts";
 import { isLoopbackAddress, localPairRequest } from "../server.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -49,17 +51,51 @@ let folder: string;
 let owner: PagePerson;
 let ownerClient: Awaited<ReturnType<TestServer["client"]>>;
 let pi: string;
+let providerPlugin: string;
 
 async function install(): Promise<void> {
 	for (const name of await readdir(ROOT)) {
 		if (/\.(tsx?|json|css)$/.test(name)) await cp(join(ROOT, name), join(folder, "plugin", name));
 	}
+	providerPlugin = join(folder, "provider");
+	await cp(TEST_MODEL_PROVIDER, providerPlugin, { recursive: true });
+	const contractPath = join(providerPlugin, "contract.ts");
+	const contract = await readFile(contractPath, "utf8");
+	await writeFile(contractPath, contract.replace("max: 10_000", "max: 200_000"));
+	const workerPath = join(providerPlugin, "worker.ts");
+	let worker = await readFile(workerPath, "utf8");
+	worker = worker.replace(
+		'fauxToolCall,\n} from "@earendil-works/pi-roam/v1/worker";',
+		'fauxToolCall,\n\tlazyStream,\n} from "@earendil-works/pi-roam/v1/worker";',
+	);
+	worker = worker.replace(
+		`			const script = JSON.parse(options?.env?.[SCRIPT_ENV] ?? '["ok"]') as string[];
+			const answered = context.messages.filter(({ role }) => role === "assistant").length;
+			faux.setResponses([answerOf(script[Math.min(answered, script.length - 1)] ?? "ok")]);
+			return faux.provider.streamSimple(model, context, options);`,
+		`			const script = JSON.parse(options?.env?.[SCRIPT_ENV] ?? '["ok"]') as string[];
+			const answered = context.messages.filter(({ role }) => role === "assistant").length;
+			const chosen = script[Math.min(answered, script.length - 1)] ?? "ok";
+			const delayed = /^\\u0001delay (\\d+) /.exec(chosen);
+			if (delayed !== null) {
+				const ms = Number(delayed[1]);
+				const rest = chosen.slice(delayed[0].length);
+				return lazyStream(model, async () => {
+					await new Promise((resolve) => setTimeout(resolve, ms));
+					faux.setResponses([answerOf(rest)]);
+					return faux.provider.streamSimple(model, context, options);
+				});
+			}
+			faux.setResponses([answerOf(chosen)]);
+			return faux.provider.streamSimple(model, context, options);`,
+	);
+	await writeFile(workerPath, worker);
 }
 
 beforeEach(async () => {
 	folder = await realpath(await mkdtemp(join(tmpdir(), "outlet-")));
 	await install();
-	t = await testServer({ plugins: [join(folder, "plugin"), TEST_MODEL_PROVIDER] }, context);
+	t = await testServer({ plugins: [join(folder, "plugin")], shipped: [providerPlugin] }, context);
 	owner = await machineOwner(t, context);
 	ownerClient = await t.client(owner, context);
 	pi = await asServer(async (ctx) => (await ctx.get(Things, {})).pi({}, ctx));
@@ -77,6 +113,8 @@ async function asServer<T>(fn: (ctx: Scope) => Promise<T>): Promise<T> {
 async function asOwner<T>(fn: (ctx: Scope) => Promise<T>): Promise<T> {
 	return ownerClient.root(fn as never, context) as Promise<T>;
 }
+
+const delayed = (ms: number, answer: string): string => `\u0001delay ${ms} ${answer}`;
 
 async function modelProvider(script: readonly string[], name: string): Promise<string> {
 	return testModelProvider(t, { workspace: pi as never, by: owner, script, name }, context);
@@ -234,6 +272,47 @@ async function hello(socket: AppSocket, app: string, tools: readonly object[] = 
 	const ready = await socket.next((frame) => frame.t === "ready" || frame.t === "failed");
 	assert.equal(ready.t, "ready", JSON.stringify(ready));
 	return ready;
+}
+
+function flattenStrings(value: unknown, into: string[]): void {
+	if (typeof value === "string") {
+		into.push(value);
+		return;
+	}
+	if (Array.isArray(value)) {
+		for (const item of value) flattenStrings(item, into);
+		return;
+	}
+	if (typeof value === "object" && value !== null) {
+		for (const item of Object.values(value)) flattenStrings(item, into);
+	}
+}
+
+async function transcriptStrings(session: string): Promise<string[]> {
+	const items = await asServer(async (ctx) => {
+		const feed = await ctx.get(AgentConversation, { session: session as SessionId, conversation: ROOT_MAIN });
+		try {
+			const read = withTicks(feed, "read");
+			assert.ok(read);
+			const page = await read.entries({ limit: 100, order: "descending" }, ctx);
+			return page.items as unknown[];
+		} finally {
+			feed.release();
+		}
+	});
+	const out: string[] = [];
+	flattenStrings(items, out);
+	return out;
+}
+
+async function waitForTranscript(session: string, needle: string, timeoutMs = 5_000): Promise<string[]> {
+	const deadline = Date.now() + timeoutMs;
+	for (;;) {
+		const strings = await transcriptStrings(session);
+		if (strings.some((text) => text.includes(needle))) return strings;
+		if (Date.now() > deadline) throw new Error(`transcript never had ${JSON.stringify(needle)}`);
+		await new Promise((resolve) => setTimeout(resolve, 50));
+	}
 }
 
 it("only loopback pairs, one waiting pair per app, and only an owner allows", async () => {
@@ -485,6 +564,215 @@ it("ask sends the person's message, streams the agent's text and a step, and ans
 	socket.close();
 });
 
+it("an app tool that does not answer times out", async () => {
+	const provider = await modelProvider([callAnswer("glow", { color: "amber" }), "It timed out."], "Slow");
+	const token = await tokenFor("Sketch");
+	const socket = new AppSocket(token);
+	const ready = await hello(socket, "Sketch");
+	const session = ready.session as string;
+	socket.send({ t: "model", provider, model: "faux-1", thinking: "off" });
+	process.env.OUTLET_CALL_TIMEOUT_MS = "150";
+	try {
+		socket.send({ t: "ask", id: "t1", text: "Light it up." });
+		const call = await socket.next((frame) => frame.t === "call");
+		assert.equal(call.name, "glow");
+		const began = Date.now();
+		const done = await socket.next((frame) => frame.id === "t1" && (frame.t === "done" || frame.t === "failed"));
+		assert.equal(done.t, "done", JSON.stringify(done));
+		assert.equal(done.text, "It timed out.");
+		assert.ok(Date.now() - began >= 100);
+		const strings = await waitForTranscript(session, "It timed out.");
+		assert.ok(strings.some((text) => text.includes("The app did not answer glow within 150 ms.")));
+	} finally {
+		delete process.env.OUTLET_CALL_TIMEOUT_MS;
+	}
+	socket.close();
+});
+
+it("complete names a model not loaded before without changing the session model", async () => {
+	const first = await modelProvider(["From the first."], "First");
+	const second = await modelProvider(["From the second."], "Second");
+	const token = await tokenFor("Sketch");
+	const socket = new AppSocket(token);
+	const ready = await hello(socket, "Sketch");
+	const initial = (ready.model as { provider: string } | null)?.provider;
+	assert.ok(initial === first || initial === second, JSON.stringify(ready));
+	const other = initial === first ? second : first;
+	const expected = other === first ? "From the first." : "From the second.";
+
+	socket.send({
+		t: "complete",
+		id: "m1",
+		system: "",
+		content: "Other.",
+		model: { provider: other, model: "faux-1" },
+	});
+	const done = await socket.next((frame) => frame.id === "m1" && (frame.t === "done" || frame.t === "failed"));
+	assert.equal(done.t, "done", JSON.stringify(done));
+	assert.equal(done.text, expected);
+
+	socket.send({ t: "complete", id: "m2", system: "", content: "Still default." });
+	const same = await socket.next((frame) => frame.id === "m2" && (frame.t === "done" || frame.t === "failed"));
+	assert.equal(same.t, "done", JSON.stringify(same));
+	assert.equal(same.text, initial === first ? "From the first." : "From the second.");
+	socket.close();
+});
+
+it("complete streams and returns 60 KB of tool arguments", async () => {
+	const blob = "x".repeat(60 * 1024);
+	const drawing = await modelProvider([callAnswer("draw", { shape: "circle", blob })], "Big args");
+	const token = await tokenFor("Sketch");
+	const socket = new AppSocket(token);
+	await hello(socket, "Sketch");
+	socket.send({
+		t: "complete",
+		id: "big1",
+		system: "Draw.",
+		content: "Draw a circle with a large label.",
+		model: { provider: drawing, model: "faux-1" },
+		tool: {
+			name: "draw",
+			description: "Draws a shape.",
+			parameters: { type: "object", properties: { shape: { type: "string" }, blob: { type: "string" } } },
+		},
+	});
+	let args = "";
+	for (;;) {
+		const frame = await socket.next((each) => each.id === "big1");
+		if (frame.t === "delta") {
+			assert.equal(frame.kind, "args");
+			args += String(frame.text);
+			continue;
+		}
+		assert.equal(frame.t, "done", JSON.stringify(frame));
+		const returned = frame.args as { shape: string; blob: string };
+		assert.equal(returned.shape, "circle");
+		assert.equal(returned.blob.length, blob.length);
+		const parsed = JSON.parse(args) as { shape: string; blob: string };
+		assert.equal(parsed.shape, "circle");
+		assert.equal(parsed.blob.length, blob.length);
+		break;
+	}
+	socket.close();
+});
+
+it("two completes run at once on one socket", async () => {
+	const first = await modelProvider([delayed(200, "First answer.")], "Together One");
+	const second = await modelProvider([delayed(200, "Second answer.")], "Together Two");
+	const token = await tokenFor("Sketch");
+	const socket = new AppSocket(token);
+	await hello(socket, "Sketch");
+	socket.send({
+		t: "complete",
+		id: "c1",
+		system: "",
+		content: "One.",
+		model: { provider: first, model: "faux-1" },
+	});
+	socket.send({
+		t: "complete",
+		id: "c2",
+		system: "",
+		content: "Two.",
+		model: { provider: second, model: "faux-1" },
+	});
+	const streamed = { c1: "", c2: "" };
+	const done = new Set<string>();
+	while (done.size < 2) {
+		const frame = await socket.next((each) => each.id === "c1" || each.id === "c2");
+		const id = frame.id as "c1" | "c2";
+		if (frame.t === "delta") {
+			assert.equal(frame.kind, "text");
+			streamed[id] += String(frame.text);
+			continue;
+		}
+		assert.equal(frame.t, "done", JSON.stringify(frame));
+		assert.equal(frame.text, id === "c1" ? "First answer." : "Second answer.");
+		assert.equal(streamed[id], frame.text);
+		done.add(id);
+	}
+	socket.close();
+});
+
+it("an app's tool result carries its answer, JSON, nothing and errors to the agent", async () => {
+	const calls = [0, 1, 2, 3, 4, 5, 6].map((color) => callAnswer("glow", { color: String(color) }));
+	const provider = await modelProvider([...calls, "Heard all of it."], "Answers");
+	const token = await tokenFor("Sketch");
+	const socket = new AppSocket(token);
+	const ready = await hello(socket, "Sketch");
+	const session = ready.session as string;
+	socket.send({ t: "model", provider, model: "faux-1", thinking: "off" });
+	socket.send({ t: "ask", id: "a1", text: "Check the answers." });
+	const replies = [
+		(call: string) => ({ t: "result", call, ok: "a string answer" }),
+		(call: string) => ({ t: "result", call, ok: { kind: "map", lights: [1, 2] } }),
+		(call: string) => ({ t: "result", call }),
+		(call: string) => ({ t: "result", call, error: "The lamp is not connected." }),
+		(call: string) => ({ t: "result", call, ok: "x".repeat(110_000) }),
+		(call: string) => ({ t: "result", call, ok: false }),
+		(call: string) => ({ t: "result", call, ok: null }),
+	];
+	let answered = 0;
+	for (;;) {
+		const frame = await socket.next(
+			(each) => each.t === "call" || (each.id === "a1" && (each.t === "done" || each.t === "failed")),
+		);
+		if (frame.t === "call") {
+			assert.ok(answered < replies.length);
+			socket.send(replies[answered]!(String(frame.call)));
+			answered++;
+			continue;
+		}
+		assert.equal(frame.t, "done", JSON.stringify(frame));
+		assert.equal(frame.text, "Heard all of it.");
+		break;
+	}
+	assert.equal(answered, 7);
+	const strings = await waitForTranscript(session, "Heard all of it.");
+	assert.ok(strings.includes("a string answer"));
+	assert.ok(strings.includes('{"kind":"map","lights":[1,2]}'));
+	assert.ok(strings.includes("done"));
+	assert.ok(strings.includes("false"));
+	assert.ok(strings.includes("null"));
+	assert.ok(strings.some((text) => text.includes("The lamp is not connected.")));
+	const big = strings.find((text) => text.startsWith("xxxxx"));
+	assert.ok(big);
+	assert.ok(Buffer.byteLength(big, "utf8") <= 100 * 1024);
+	assert.ok(big.includes("[answer cut at 100 KB]"));
+	socket.close();
+});
+
+it("a complete runs while an ask waits for its app tool", async () => {
+	const asking = await modelProvider([callAnswer("glow", { color: "amber" }), "Ask finished."], "Ask While");
+	const other = await modelProvider(["Complete in between."], "Complete While");
+	const token = await tokenFor("Sketch");
+	const socket = new AppSocket(token);
+	await hello(socket, "Sketch");
+	socket.send({ t: "model", provider: asking, model: "faux-1", thinking: "off" });
+	socket.send({ t: "ask", id: "a1", text: "Light it up." });
+	const call = await socket.next((frame) => frame.t === "call");
+	assert.equal(call.name, "glow");
+	socket.send({
+		t: "complete",
+		id: "c1",
+		system: "",
+		content: "Say something meanwhile.",
+		model: { provider: other, model: "faux-1" },
+	});
+	const done = await socket.next((frame) => frame.id === "c1" && (frame.t === "done" || frame.t === "failed"));
+	assert.equal(done.t, "done", JSON.stringify(done));
+	assert.equal(done.text, "Complete in between.");
+	assert.equal(
+		socket.frames.some((frame) => frame.id === "a1" && frame.t === "done"),
+		false,
+	);
+	socket.send({ t: "result", call: call.call, ok: "lit" });
+	const asked = await socket.next((frame) => frame.id === "a1" && (frame.t === "done" || frame.t === "failed"));
+	assert.equal(asked.t, "done", JSON.stringify(asked));
+	assert.equal(asked.text, "Ask finished.");
+	socket.close();
+});
+
 it("stop ends a complete and an ask", async () => {
 	const long = "z".repeat(9_000);
 	const streaming = await modelProvider([long], "Streaming");
@@ -524,6 +812,79 @@ it("stop ends a complete and an ask", async () => {
 		false,
 	);
 	socket.close();
+});
+
+it("an ask whose socket drops keeps running in the session, and a new socket gets the same session", async () => {
+	const provider = await modelProvider(
+		[callAnswer("glow", { color: "amber" }), "Finished after the drop."],
+		"Dropped",
+	);
+	const token = await tokenFor("Sketch");
+	const first = new AppSocket(token);
+	const ready = await hello(first, "Sketch");
+	const session = ready.session as string;
+	first.send({ t: "model", provider, model: "faux-1", thinking: "off" });
+	first.send({ t: "ask", id: "a1", text: "Attend to the map." });
+	const call = await first.next((frame) => frame.t === "call");
+	assert.equal(call.name, "glow");
+	first.close();
+	await first.closed();
+
+	const second = new AppSocket(token);
+	const again = await hello(second, "Sketch");
+	assert.equal(again.session, session);
+	const strings = await waitForTranscript(session, "Finished after the drop.");
+	await new Promise((resolve) => setTimeout(resolve, 100));
+	assert.equal(
+		second.frames.some((frame) => frame.id === "a1"),
+		false,
+	);
+	assert.ok(strings.some((text) => text.includes("Attend to the map.")));
+	second.close();
+});
+
+it("an app tool call with no app connected says no app is connected", async () => {
+	const token = await tokenFor("Sketch");
+	const socket = new AppSocket(token);
+	const ready = await hello(socket, "Sketch");
+	const session = ready.session as string;
+	socket.close();
+	await socket.closed();
+
+	const thing = await asOwner(async (ctx) => {
+		const things = await ctx.get(ThingsList, {
+			workspace: session as never,
+			kind: OutletKind.name,
+			from: "",
+		});
+		try {
+			const listed = await things.list.watch(ctx);
+			try {
+				const row = listed.value.rows.find((each) => each.kind === OutletKind.name && !each.hidden);
+				assert.ok(row, JSON.stringify(listed.value.rows));
+				return row.thing;
+			} finally {
+				await listed.stop();
+			}
+		} finally {
+			things.release();
+		}
+	});
+	const worker = await t.client(
+		{ kind: "worker", session: session as SessionId } as Parameters<TestServer["client"]>[0],
+		context,
+	);
+	const result = await worker.root(async (ctx) => {
+		const outlet = await ctx.get(OutletKind.contract, { workspace: session as never, thing });
+		try {
+			const call = outlet.call;
+			assert.ok(call);
+			return await call({ tool: "glow", args: { color: "amber" } }, ctx);
+		} finally {
+			outlet.release();
+		}
+	}, context);
+	assert.deepEqual(result, { error: "No app is connected to this session." });
 });
 
 it("a dropped socket reconnects to the same session, and a revoked sign-in closes the socket", async () => {

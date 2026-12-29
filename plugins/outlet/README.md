@@ -22,6 +22,19 @@ are the Outlet protocol v1: `hello` (app, version, folder, tools), `complete` (o
 no agent), `ask` (a message to the session's agent), `stop`, `result`, `model`; and Roam answers `ready`, `delta`, `step`,
 `done`, `failed` and `call`.
 
+## Protocol
+
+`result` answers a `call` with the app's answer whole. `ok` is the answer, not a flag: a string reaches the agent as
+that text; any other JSON value reaches it as compact JSON; if no `ok` is given the agent gets `done`. An `error` text
+reaches the agent as the tool's error. Answers are cut at 100 KB, with a note.
+
+`complete`'s optional `model` may be `{ provider, model }` or `"provider/model"`, and may be any model offered to the
+session; the worker loads its definition for the call without changing the session's model. `ask`'s `about` is
+appended to the sent message as `About: …`, so it is part of the transcript.
+
+If a socket drops during `ask`, the run keeps going in the session and its answer stays in Roam's transcript; the new
+socket keeps the same session but does not receive the old `ask` id's frames.
+
 ## How it works
 
 - One session per person, app and folder is kept in the plugin's `sessions` table, made at the first `hello` with the
@@ -31,9 +44,10 @@ no agent), `ask` (a message to the session's agent), `stop`, `result`, `model`; 
   `call` and waits 20 s for its `result`; with no app connected, the agent gets an error that says so.
 - `complete` runs as a Durable task in the session's worker, calls `streamSimple` without the agent, and sends every
   delta at once. With a tool, the system prompt asks for the call; a text answer in its place fails. `stop` aborts the
-  task. `model` sets the session's model; `complete`'s optional `model` uses a model the worker has already loaded.
+  task. `model` sets the session's model; `complete`'s optional `model` is loaded for that call alone.
 - `ask` places the text in the session as the person's message and follows the conversation's live view: text deltas,
-  a `step` for each tool call, and `done` when the run ends. `stop` stops the run.
+  a `step` for each tool call, and `done` when the run ends. `stop` stops the run. A dropped socket leaves the run going
+  in the session; its answer is kept in the transcript, not replayed to a new socket.
 
 ## Try it
 
@@ -49,13 +63,11 @@ streams.
 ## Limits
 
 - Pairing is accepted only from loopback; the socket is whatever the sign-in admits.
-- App tool `result` carries `ok` and `error` only, as v1 says. A tool name that is not a code-mode identifier is
-  offered to the agent with other characters turned into `_`; calls still go to the app's original name.
-- `ask`'s `about` is appended to the message as `About: …`, so it is part of the transcript.
+- App tool `result` carries `ok` and `error` only, as v1 says; an answer is cut at 100 KB with a note. A tool name
+  that is not a code-mode identifier is offered to the agent with other characters turned into `_`; calls still go to
+  the app's original name.
 - Sign-in revocation is noticed through the person's 100 most recently used sign-ins; an older revoked socket ends on
   its next reconnect.
-- A `complete` with a different `model` needs that model's definition loaded in the session's worker: send `model`
-  first, or choose it as the session's model. `model` may be `{ provider, model }` or `"provider/model"`.
 
 ## Installation
 

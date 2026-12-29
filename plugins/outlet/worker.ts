@@ -1,5 +1,6 @@
 // The outlet on a session's worker: the app's tools while it is connected (through the session's outlet thing), and a
 // model call without the agent for `complete` (a Durable task, its deltas sent to the server as they come).
+import { Buffer } from "node:buffer";
 import {
 	type Context,
 	defineFacet,
@@ -28,7 +29,7 @@ import {
 	SessionSettings,
 	thingHarness,
 } from "@earendil-works/pi-roam/v1/worker/harness";
-import { type CompleteInput, OutletEvents, OutletKind, OutletSession } from "./contract.ts";
+import { type AppAnswer, type CompleteInput, OutletEvents, OutletKind, OutletSession } from "./contract.ts";
 import { outletPlugin } from "./plugin.ts";
 
 /** What the complete task runs with: the server's call and the model chosen for it. */
@@ -183,6 +184,22 @@ const Complete = defineTask<CompleteTaskInput, { phase: "run" }, null>({
 	},
 });
 
+/** The most an app's answer may give the agent, in bytes; longer answers are cut with a note. */
+const MAX_ANSWER_BYTES = 100 * 1024;
+const CUT_NOTE = "\n\n[answer cut at 100 KB]";
+
+/** What the agent gets for an app's answer: its string, compact JSON for anything else, "done" for nothing given. */
+function answerText(answer: AppAnswer): string {
+	if (answer.ok === undefined) return "done";
+	const text = typeof answer.ok === "string" ? answer.ok : (JSON.stringify(answer.ok) ?? "null");
+	const bytes = Buffer.from(text, "utf8");
+	if (bytes.length <= MAX_ANSWER_BYTES) return text;
+	const budget = MAX_ANSWER_BYTES - Buffer.byteLength(CUT_NOTE, "utf8");
+	let end = budget;
+	while (end > 0 && (bytes[end]! & 0xc0) === 0x80) end--;
+	return `${bytes.subarray(0, end).toString("utf8")}${CUT_NOTE}`;
+}
+
 /** A tool's name as a code-mode identifier: Pi's tool names must be identifiers scripts can call as they are. */
 function toolNameOf(name: string): string {
 	let identifier = name.replace(/[^A-Za-z0-9_$]/g, "_");
@@ -265,21 +282,32 @@ export default defineFacet((host, self) => {
 					return null;
 				},
 				model: async (
-					{ provider, model, thinking }: { provider: string; model: string; thinking: ThinkingLevel },
+					{
+						provider,
+						model,
+						thinking,
+						anywhere,
+					}: { provider: string; model: string; thinking: ThinkingLevel; anywhere?: boolean },
 					ctx: Context,
 				) => {
 					const open = (await until(harness, (value) => value !== undefined, ctx))!;
+					const matches = (
+						choice: { provider: string; model: string; thinking: ThinkingLevel } | null | undefined,
+					) =>
+						choice !== null &&
+						choice !== undefined &&
+						choice.provider === provider &&
+						choice.model === model &&
+						choice.thinking === thinking;
 					await until(
 						settings,
 						(value) => {
 							if (value === undefined || value === null || value.known !== true) return false;
-							const current = value.conversations.get(value.main)?.model ?? value.model;
-							return (
-								current !== null &&
-								current.provider === provider &&
-								current.model === model &&
-								current.thinking === thinking
-							);
+							if (matches(value.conversations.get(value.main)?.model ?? value.model)) return true;
+							if (anywhere !== true) return false;
+							if (matches(value.model)) return true;
+							for (const choice of value.conversations.values()) if (matches(choice.model)) return true;
+							return false;
 						},
 						ctx,
 					);
@@ -301,6 +329,7 @@ export default defineFacet((host, self) => {
 			name: toolNameOf(spec.name),
 			description: spec.description || `The ${use.app.value} app's ${spec.name} tool.`,
 			parameters: (isObject(spec.parameters) ? spec.parameters : { type: "object", properties: {} }) as never,
+			outputLimits: { maxBytes: MAX_ANSWER_BYTES, maxLines: 200_000 },
 			direct: true,
 			execute: async (args, _api, context) => {
 				if (held.ref.state.value.kind === "loading") await settled(held.ref.state, context);
@@ -313,8 +342,8 @@ export default defineFacet((host, self) => {
 					throw new Error(`The app no longer offers ${spec.name}.`);
 				}
 				const result = await now.call({ tool: spec.name, args: args as JsonValue }, context);
-				if (!result.ok) throw new Error(result.error ?? "The app's tool failed.");
-				return { output: [{ type: "text", text: "ok" }] };
+				if (result.error !== undefined) throw new Error(result.error);
+				return { output: [{ type: "text", text: answerText(result) }] };
 			},
 		}));
 		const again: NonNullable<HarnessPart["again"]> = againAll(

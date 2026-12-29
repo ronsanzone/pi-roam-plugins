@@ -35,6 +35,12 @@ export const ToolSpec = obj({
 /** A tool an app offers (see `ToolSpec`). */
 export type ToolSpec = Static<typeof ToolSpec>;
 
+/** One app tool's answer: `ok` is the app's answer (a string or any JSON value, absent for done), `error` a failure. */
+export const AppAnswer = obj({ ok: opt(Json), error: opt(str()) });
+
+/** One app tool's answer (see `AppAnswer`). */
+export type AppAnswer = Static<typeof AppAnswer>;
+
 /** What an app's connection gives a session's agents: its tools while it is connected. */
 export const AppStateFields = {
 	app: str(),
@@ -56,8 +62,8 @@ export const OutletKind = outletPlugin.thing("app", {
 	version: 1,
 	state: AppStateFields,
 	methods: {
-		/** Calls the app's tool `tool` with `args`: `{ ok }` or `{ ok: false, error }` after its `result`. */
-		call: method(obj({ tool: str(), args: unknown() }), obj({ ok: bool(), error: opt(str()) })),
+		/** Calls the app's tool `tool` with `args`: the app's `result`, carrying `ok` and/or `error` whole. */
+		call: method(obj({ tool: str(), args: unknown() }), AppAnswer),
 	},
 	ticks: {
 		read: {
@@ -116,8 +122,11 @@ export const OutletSession = outletPlugin.remote("session", {
 	methods: {
 		complete: method(CompleteInput),
 		stop: method(obj({ id: str() })),
-		/** Waits until the worker's settings have this model and its definition is ready (after a `model` message). */
-		model: method(obj({ provider: str(), model: str(), thinking: ThinkingLevel })),
+		/**
+		 * Waits until the worker's settings have this model and its definition is ready (after a `model` message); with
+		 * `anywhere`, any of the settings' model choices counts, not only the main conversation's.
+		 */
+		model: method(obj({ provider: str(), model: str(), thinking: ThinkingLevel, anywhere: opt(bool()) })),
 	},
 	ticks: { use: { gives: ["complete", "stop", "model"] } },
 });

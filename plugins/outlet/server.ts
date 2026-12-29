@@ -77,6 +77,7 @@ import {
 	SessionWorkspace,
 } from "@earendil-works/pi-roam/v1/sessions";
 import {
+	type AppAnswer,
 	AppState,
 	type AppState as AppStateValue,
 	OutletEvents,
@@ -96,6 +97,17 @@ export const PAIR_MS = 5 * 60_000;
 
 /** How long an app has to answer a `call` with its `result`. */
 export const CALL_TIMEOUT_MS = 20_000;
+
+/** The time an app has to answer: 20 s, or `OUTLET_CALL_TIMEOUT_MS` in tests. */
+function callTimeoutMs(): number {
+	const configured = Number(process.env.OUTLET_CALL_TIMEOUT_MS);
+	return Number.isFinite(configured) && configured > 0 ? Math.floor(configured) : CALL_TIMEOUT_MS;
+}
+
+/** A duration as a short text: `20 s`, or `150 ms` below a second. */
+function durationText(ms: number): string {
+	return ms >= 1000 ? `${Number((ms / 1000).toFixed(2))} s` : `${ms} ms`;
+}
 
 const DISCONNECTED: AppStateValue = { app: "", connected: false, tools: [] };
 
@@ -207,7 +219,7 @@ type SessionOut = {
 
 type PendingAppCall = {
 	readonly socket: WebSocketHandle;
-	resolve(result: { ok: boolean; error?: string }): void;
+	resolve(result: AppAnswer): void;
 };
 
 type SocketState = {
@@ -503,32 +515,33 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 		tool: string,
 		args: unknown,
 		ctx: Context,
-	): Promise<{ ok: boolean; error?: string }> =>
+		timeoutMs: number = callTimeoutMs(),
+	): Promise<AppAnswer> =>
 		new Promise((resolve) => {
 			const out = sessions.get(session);
 			if (out === undefined || out.sockets.size === 0) {
-				resolve({ ok: false, error: "No app is connected to this session." });
+				resolve({ error: "No app is connected to this session." });
 				return;
 			}
 			const entries = [...out.sockets.entries()];
 			const picked = entries.findLast(([, app]) => app.tools.some((each) => each.name === tool)) ?? entries.at(-1);
 			if (picked === undefined) {
-				resolve({ ok: false, error: "No app is connected to this session." });
+				resolve({ error: "No app is connected to this session." });
 				return;
 			}
 			const [socket, app] = picked;
 			if (!app.tools.some((each) => each.name === tool)) {
-				resolve({ ok: false, error: `The app ${app.app} offers no tool ${tool}.` });
+				resolve({ error: `The app ${app.app} offers no tool ${tool}.` });
 				return;
 			}
 			if (socket.readyState !== socket.OPEN) {
-				resolve({ ok: false, error: "The app disconnected." });
+				resolve({ error: "The app disconnected." });
 				return;
 			}
 			const callId = uuidv7();
 			let settled = false;
 			let timer: ReturnType<typeof setTimeout> | undefined;
-			const finish = (result: { ok: boolean; error?: string }): void => {
+			const finish = (result: AppAnswer): void => {
 				if (settled) return;
 				settled = true;
 				if (timer !== undefined) clearTimeout(timer);
@@ -536,17 +549,17 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 				appCalls.delete(callId);
 				resolve(result);
 			};
-			const onAbort = (): void => finish({ ok: false, error: "The call was stopped." });
+			const onAbort = (): void => finish({ error: "The call was stopped." });
 			timer = setTimeout(
-				() => finish({ ok: false, error: `The app did not answer ${tool} within 20 s.` }),
-				CALL_TIMEOUT_MS,
+				() => finish({ error: `The app did not answer ${tool} within ${durationText(timeoutMs)}.` }),
+				timeoutMs,
 			);
 			ctx.abortSignal?.addEventListener("abort", onAbort, { once: true });
 			appCalls.set(callId, { socket, resolve: (result) => finish(result) });
 			try {
 				send(socket, { t: "call", call: callId, name: tool, args });
 			} catch {
-				finish({ ok: false, error: "The app disconnected." });
+				finish({ error: "The app disconnected." });
 			}
 		});
 
@@ -693,13 +706,100 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 		});
 	};
 
+	/** Serializes changes to one session's model settings (the `model` frame and a complete's preload) per session. */
+	const modelLocks = new Map<SessionId, Promise<void>>();
+	const withModelLock = <T>(session: SessionId, run: () => Promise<T>): Promise<T> => {
+		const before = modelLocks.get(session) ?? Promise.resolve();
+		const next = before.catch(() => {}).then(run);
+		const tail = next.then(
+			() => undefined,
+			() => undefined,
+		);
+		modelLocks.set(session, tail);
+		void tail.then(() => {
+			if (modelLocks.get(session) === tail) modelLocks.delete(session);
+		});
+		return next;
+	};
+
+	/**
+	 * Makes the session's worker load `model`'s definition for a complete. If it is not the main conversation's current
+	 * model, gives the main conversation its own choice and puts `model` as the session's default briefly; the worker's
+	 * models-in-use keeps the definition for the worker's life, and the default is restored before returning. The main
+	 * conversation's model is never changed.
+	 */
+	const preloadCompleteModel = async (
+		session: SessionId,
+		model: Proposal,
+		thinking: ThinkingLevel | undefined,
+		ctx: Scope,
+	): Promise<void> => {
+		await withModelLock(session, async () => {
+			const state = await withAgent(session, ctx, async (agent) => {
+				const main = (await until(agent.main, (value) => value !== undefined, ctx)) ?? ROOT_MAIN;
+				const defaultModel = (await until(agent.model, (value) => value !== undefined, ctx)) ?? null;
+				const settings = await until(agent.settings, () => true, ctx);
+				const mainModel =
+					settings.rows.find((row: { conversation: string; model?: unknown }) => row.conversation === main)
+						?.model ?? defaultModel;
+				return {
+					main,
+					defaultModel: defaultModel as ModelChoice | null,
+					mainModel: mainModel as ModelChoice | null,
+				};
+			});
+			if (
+				state.mainModel !== null &&
+				state.mainModel.provider === model.provider &&
+				state.mainModel.model === model.model
+			)
+				return;
+			const level: ThinkingLevel = thinking ?? state.mainModel?.thinking ?? state.defaultModel?.thinking ?? "off";
+			if (state.mainModel !== null) {
+				await withAgent(session, ctx, async (agent) => {
+					const configure = withTicks(agent, "configure");
+					if (configure === undefined) throw forbidden("outlet: you may not configure this session's model");
+					await configure.setModel({ conversation: state.main, model: state.mainModel }, ctx);
+				});
+			}
+			try {
+				await withAgent(session, ctx, async (agent) => {
+					const configure = withTicks(agent, "configure");
+					if (configure === undefined) throw forbidden("outlet: you may not configure this session's model");
+					await configure.setModel(
+						{
+							model: {
+								provider: model.provider as never,
+								model: model.model as never,
+								thinking: level,
+							},
+						},
+						ctx,
+					);
+				});
+				await root(async (server) => {
+					await (await sessionWorker(server, session)).model(
+						{ provider: model.provider, model: model.model, thinking: level, anywhere: true },
+						withAbortSignal(AbortSignal.timeout(10_000), server),
+					);
+				}, ctx);
+			} finally {
+				await withAgent(session, ctx, async (agent) => {
+					const configure = withTicks(agent, "configure");
+					if (configure === undefined) throw forbidden("outlet: you may not configure this session's model");
+					await configure.setModel({ model: state.defaultModel }, ctx);
+				});
+			}
+		});
+	};
+
 	const closeSocket = (socket: WebSocketHandle): void => {
 		const state = socketStates.get(socket);
 		socketStates.delete(socket);
 		for (const [id, pending] of [...appCalls]) {
 			if (pending.socket !== socket) continue;
 			appCalls.delete(id);
-			pending.resolve({ ok: false, error: "The app disconnected." });
+			pending.resolve({ error: "The app disconnected." });
 		}
 		const app = state?.app;
 		if (app === undefined) return;
@@ -987,6 +1087,7 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 		const call: CompleteCall = { id, kind: "complete", socket, session: app.session, finished: false };
 		out.calls.set(id, call);
 		try {
+			if (model !== undefined) await preloadCompleteModel(app.session, model, thinking, ctx);
 			await root(async (server) => {
 				await (await sessionWorker(server, app.session)).complete(
 					{
@@ -1157,10 +1258,12 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 					if (pending === undefined || pending.socket !== socket) return;
 					appCalls.delete(callId);
 					const error = typeof raw.error === "string" && raw.error !== "" ? raw.error : undefined;
-					if (raw.ok === false || error !== undefined) {
-						pending.resolve({ ok: false, error: error ?? "The app's tool failed." });
+					if (error !== undefined) {
+						pending.resolve({ error });
+					} else if (Object.hasOwn(raw, "ok")) {
+						pending.resolve({ ok: raw.ok as JsonValue });
 					} else {
-						pending.resolve({ ok: true });
+						pending.resolve({});
 					}
 					return;
 				}
@@ -1176,13 +1279,15 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 					}
 					try {
 						const choice = { provider: raw.provider, model: raw.model, thinking: raw.thinking };
-						await setSessionModel(app.session, choice, ctx);
-						await root(async (server) => {
-							await (await sessionWorker(server, app.session)).model(
-								choice,
-								withAbortSignal(AbortSignal.timeout(10_000), server),
-							);
-						}, ctx);
+						await withModelLock(app.session, async () => {
+							await setSessionModel(app.session, choice, ctx);
+							await root(async (server) => {
+								await (await sessionWorker(server, app.session)).model(
+									choice,
+									withAbortSignal(AbortSignal.timeout(10_000), server),
+								);
+							}, ctx);
+						});
 					} catch (error) {
 						reportError("outlet: setting a session's model", error, ctx);
 					}
