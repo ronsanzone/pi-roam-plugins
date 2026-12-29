@@ -403,7 +403,7 @@
       "pluginName": "ronsanzone.wake",
       "packageName": "@ronsanzone/pi-roam-plugin-wake",
       "title": "Automations",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "description": "Ask an agent, run a command or run code at the times you choose, once or again and again, with a page that shows every run.",
       "icon": "calendar_month",
       "iconSvg": "plugins/wake/icon.svg",
@@ -432,7 +432,7 @@
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
         "enable": "pi-roam plugin on ronsanzone.wake"
       },
-      "updatedAt": "2026-12-28",
+      "updatedAt": "2026-12-29",
       "owner": {
         "login": "ronsanzone",
         "url": "https://github.com/ronsanzone"

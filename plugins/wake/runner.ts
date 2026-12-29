@@ -166,6 +166,7 @@ const keep = <T>({ open }: Place, change: (doc: Kept) => T, ctx: Scope): Promise
 
 /** Starts `job` unless it is started: where it runs. */
 async function begin(job: Job, place: Place, ctx: Scope): Promise<Begun> {
+	await goOn(job, place, ctx);
 	if (isOwn(job.action)) {
 		await askOwn(job, place, ctx);
 		return ELSEWHERE;
@@ -198,7 +199,10 @@ async function limited(job: Job, place: Place, ctx: Scope): Promise<Ended> {
 async function finish(job: Job, place: Place, ctx: Scope): Promise<Ended> {
 	const { open, main } = place;
 	const { action } = job;
-	if (isOwn(action)) return answerTo(open, main, await askOwn(job, place, ctx), ctx);
+	if (isOwn(action)) {
+		await askOwn(job, place, ctx);
+		return answerTo(open, main, (await inputOf(job, main, place, ctx))!.id, ctx);
+	}
 	const run = await started(job, place, ctx);
 	const conversation = run.conversation as ConversationId;
 	if (action.kind === "prompt") {
@@ -378,6 +382,29 @@ async function started(job: Job, place: Place, ctx: Scope): Promise<Started> {
 	return run;
 }
 
+/**
+ * Goes on with a prompt whose model request failed as the last worker went away, before the server heard of it: a
+ * request that asks the server for its key just then fails with "the link closed", which Pi counts as the model's
+ * error and doesn't try again. The agent goes on after what it did, and does none of it twice. Once a job.
+ */
+async function goOn(job: Job, place: Place, ctx: Scope): Promise<void> {
+	const { open, main } = place;
+	if (job.action.kind !== "prompt") return;
+	const run = await keep(place, ({ runs }) => runs[job.id]?.conversation, ctx);
+	const id = isOwn(job.action) ? main : (run as ConversationId | undefined);
+	if (id === undefined) return;
+	const conversation = (await open.durable.conversation(id, ctx))!;
+	await open.ready(ctx);
+	await conversation.commit(async (tx) => {
+		const input = await tx.submissionByRequest(id, requestOf(job));
+		if (input === undefined || (await tx.submissionByRequest(id, againOf(job))) !== undefined) return;
+		// Gone once anything else ran there.
+		const { run: busy, runFailure } = await tx.doc(LiveDoc, id);
+		if (busy !== undefined || runFailure?.reason !== "model_error" || !runFailure.inputs.includes(input.id)) return;
+		await conversation.admit(tx, { type: "continue", requestId: againOf(job) });
+	}, ctx);
+}
+
 /** Writes a call of `tool`, as the session's agent would make it, and its task. */
 async function startCall(
 	tx: Tx,
@@ -419,6 +446,8 @@ const authorOf = ({ name }: Job): InputAuthor => ({ kind: "plugin", plugin: wake
 /** As the server's own sends name theirs, so a run begun by version 0.1 is found and not sent twice. */
 const requestOf = ({ id }: Pick<Job, "id">) => `inputs:plugin:${wakePlugin.name}:${id}`;
 
+const againOf = (job: Pick<Job, "id">) => `${requestOf(job)}:again`;
+
 const askOwn = (job: Job, { open }: Place, ctx: Scope): Promise<SubmissionId> => {
 	const input = { text: job.text, author: authorOf(job), requestId: requestOf(job), whenBusy: "followUp" as const };
 	// Cast: JSON on the wire, as the server made it.
@@ -426,14 +455,19 @@ const askOwn = (job: Job, { open }: Place, ctx: Scope): Promise<SubmissionId> =>
 	return open.submit(undefined, { ...input, ...entry }, ctx);
 };
 
-/** The input job `id` gave `conversation`, if it did. */
+/** The input job `id` gave `conversation`, if it did, or what went on with it (`goOn`). */
 const inputOf = (
 	job: Pick<Job, "id">,
 	conversation: ConversationId,
 	{ open }: Place,
 	ctx: Scope,
 ): Promise<SubmissionRecord | undefined> =>
-	open.durable.commit((tx) => tx.submissionByRequest(conversation, requestOf(job)), ctx);
+	open.durable.commit(
+		async (tx) =>
+			(await tx.submissionByRequest(conversation, againOf(job))) ??
+			(await tx.submissionByRequest(conversation, requestOf(job))),
+		ctx,
+	);
 
 // ---- ends
 
@@ -445,7 +479,7 @@ async function answerTo(
 	ctx: Scope,
 ): Promise<Ended> {
 	const settled = await awaitWithContext((await durable.submission(id, ctx))!.wait(ctx), ctx);
-	if (settled.type === "input" && settled.status === "done") {
+	if (settled.type !== "write" && settled.status === "done") {
 		const message = await messageAt(durable, conversation, settled.answer, ctx);
 		return { state: "done", said: textsOf(message).join("") };
 	}

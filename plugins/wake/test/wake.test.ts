@@ -1,6 +1,6 @@
 // Automations on a real server with real session workers and scripted models.
 import assert from "node:assert/strict";
-import { cp, mkdtemp, readdir, readFile, realpath, rm } from "node:fs/promises";
+import { cp, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
@@ -27,7 +27,6 @@ import {
 	type PagePerson,
 	TEST_MODEL_PROVIDER,
 	type TestServer,
-	testModelProvider,
 	testServer,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
@@ -53,7 +52,8 @@ beforeEach(async () => {
 	for (const name of await readdir(ROOT)) {
 		if (/\.(tsx?|json|css)$/.test(name)) await cp(join(ROOT, name), join(folder, "plugin", name));
 	}
-	t = await testServer({ plugins: [join(folder, "plugin"), TEST_MODEL_PROVIDER] }, context);
+	await holdingModel();
+	t = await testServer({ plugins: [join(folder, "plugin"), join(folder, "model")] }, context);
 	owner = await machineOwner(t, context);
 	home = await server(async (ctx) => (await ctx.get(Things, {})).pi({}, ctx));
 });
@@ -62,10 +62,43 @@ afterEach(async () => {
 	await rm(folder, { recursive: true, force: true });
 });
 
+/** The test's model provider, but a request for its key while there is a file `hold` takes it and 3 seconds. */
+async function holdingModel() {
+	await cp(TEST_MODEL_PROVIDER, join(folder, "model"), { recursive: true });
+	// So that the test can import its kind.
+	await symlink(join(ROOT, "../../node_modules"), join(folder, "node_modules"));
+	// Only Pi's own may have its name, or no version.
+	const manifest = join(folder, "model", "plugin.json");
+	const said = JSON.parse(await readFile(manifest, "utf8"));
+	await writeFile(manifest, JSON.stringify({ ...said, name: "test.holding-model", version: "1.0.0" }));
+	const contract = join(folder, "model", "contract.ts");
+	const kinds = await readFile(contract, "utf8");
+	await writeFile(contract, kinds.replace('"pi.test-model-provider"', '"test.holding-model"'));
+	const file = join(folder, "model", "server.ts");
+	const asked = "authorize: async (_args, ctx) => ({";
+	const code = await readFile(file, "utf8");
+	assert.ok(code.includes(asked));
+	const held = `await rename(${JSON.stringify(join(folder, "hold"))}, ${JSON.stringify(join(folder, "held"))}).then(() => new Promise((done) => setTimeout(done, 3_000)), () => {})`;
+	await writeFile(
+		file,
+		`import { rename } from "node:fs/promises";\n${code.replace(asked, `authorize: async (_args, ctx) => (${held}, {`)}`,
+	);
+}
 const by = () => ({ kind: "person", person: owner.person }) as const;
 /** A session on a model that says `script`, an answer a request. */
 async function session(...script: string[]): Promise<WorkspaceId> {
-	const provider = await testModelProvider(t, { workspace: home, by: owner, script }, context);
+	const { FauxModelProvider } = await import(join(folder, "model", "contract.ts"));
+	const provider = await server(
+		async (ctx) =>
+			(
+				await makeThing(
+					await ctx.get(Things, {}),
+					FauxModelProvider,
+					{ workspace: home, name: "Faux", input: { script }, by: by() },
+					ctx,
+				)
+			).thing as ModelChoice["provider"],
+	);
 	const model: ModelChoice = { provider, model: ids.model("faux-1"), thinking: "off" };
 	return server(
 		async (ctx) =>
@@ -225,6 +258,21 @@ describe("a prompt", () => {
 		assert.equal((await entriesWith(bot, 'Automation \\"Morning brief\\"')).length, 1);
 	});
 });
+
+for (const to of ["own", "fresh"] as const) {
+	it(`goes on, repeating nothing, when the server went down as the model signed in: ${to}`, async () => {
+		const file = join(folder, "ran");
+		const works = callAnswer("bash", { command: `echo x >> ${file}; touch ${join(folder, "hold")}` });
+		const bot = await session(works, "Done after all.", "Asked twice.");
+		const thing = await automation(bot, to === "fresh" ? { ...PROMPT, to } : PROMPT);
+		await due(thing);
+		while (!(await readdir(folder)).includes("held")) await pause(20);
+		t = await t.restart(context);
+		const { history } = await when(thing, runs(1));
+		assert.deepEqual([history[0]?.state, history[0]?.said], ["done", "Done after all."]);
+		assert.equal(await lines(file), 1);
+	});
+}
 
 describe("code", () => {
 	it("keeps its state, uses the agent's tools, and calls no model", async () => {

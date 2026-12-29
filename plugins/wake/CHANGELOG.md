@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.1]
+
+### Fixed
+
+- A prompt no longer fails because Pi restarted just as its agent asked for the model's key. The agent goes on where it was, and repeats nothing.
+
 ## [0.4.0]
 
 ### Added
