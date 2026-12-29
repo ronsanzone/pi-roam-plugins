@@ -50,7 +50,9 @@ export const BoardKind = wakePlugin.thing("board", {
 });
 export type BoardId = IdOf<typeof BoardKind>;
 
-/** The session an automation is made in; `null`: a new one. */
+/** The session that holds the automations made on the page, unless another is chosen. */
+export const SHARED_SESSION = "Automations";
+/** The session an automation is made in; `null`: the shared one. */
 const In = nullable(WorkspaceId);
 export const Desk = wakePlugin.remote("desk", {
 	version: 1,
@@ -64,8 +66,8 @@ export const Desk = wakePlugin.remote("desk", {
 			obj({ next: arr(int()), zone: str(), problem: str() }),
 		),
 		make: method(obj({ name: str({ min: 1, max: 120 }), given: MakeGiven, in: In }), obj({ thing: AutomationId })),
-		/** Has a session's agent set up what `text` asks; answers the session. */
-		ask: method(obj({ text: str({ min: 1, max: 20_000 }), in: In }), obj({ workspace: WorkspaceId })),
+		/** Has the shared session's agent set up what `text` asks; answers the session. */
+		ask: method(obj({ text: str({ min: 1, max: 20_000 }) }), obj({ workspace: WorkspaceId })),
 	},
 });
 /** The page, an app of its own. */

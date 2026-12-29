@@ -68,7 +68,10 @@ const JobsDoc = defineDoc<Kept>({
 	version: 2,
 	scope: "session",
 	initial: () => ({ runs: {}, talks: {} }),
-	migrate: (old) => ({ runs: {}, talks: { ...((old.scripts ?? {}) as Kept["talks"]) } }),
+	migrate: (old) => ({
+		runs: { ...((old.runs ?? {}) as Kept["runs"]) },
+		talks: { ...((old.scripts ?? {}) as Kept["talks"]) },
+	}),
 	checkpointWhen: () => true,
 });
 
@@ -173,20 +176,21 @@ async function begin(job: Job, place: Place, ctx: Scope): Promise<Begun> {
 
 /** What `job` comes to, stopped once its time is up. */
 async function limited(job: Job, place: Place, ctx: Scope): Promise<Ended> {
-	const work = finish(job, place, ctx);
-	if (job.until === null) return work;
+	if (job.until === null) return finish(job, place, ctx);
 	let timer: ReturnType<typeof setTimeout> | undefined;
-	const late = new Promise<boolean>((resolve) => {
-		timer = setTimeout(
-			() => stopJob(job.id, place, ctx).then(resolve, () => resolve(false)),
-			Math.max(0, job.until! - Date.now()),
-		);
-	});
+	let cut = false;
+	let over = false;
+	/** Tried again until it holds: what is just being started can't be stopped yet. */
+	const stop = async () => {
+		cut = (await stopJob(job.id, place, ctx).catch(() => false)) || cut;
+		if (!over) timer = setTimeout(stop, 2_000);
+	};
+	timer = setTimeout(stop, Math.max(0, job.until - Date.now()));
 	try {
-		const cut = await Promise.race([work.then(() => false), late]);
-		const ended = await work;
-		return cut ? failed(["It took longer than it may.", ended.said].filter(Boolean).join("\n")) : ended;
+		const ended = await finish(job, place, ctx);
+		return cut ? failed([ended.said, "It took longer than it may."].filter(Boolean).join("\n")) : ended;
 	} finally {
+		over = true;
 		clearTimeout(timer);
 	}
 }
@@ -257,8 +261,9 @@ async function tell(
 	const code = `if (ALL_TOOLS.some(({ name }) => name === "${say}")) await tools.${say}(${JSON.stringify(notice)});`;
 	const job = {
 		id: `${id}:notice`,
-		automation,
-		name,
+		// Beside the automation's own conversation, whose end is the run that failed.
+		automation: "notices" as AutomationId,
+		name: "Automation notices",
 		action: { kind: "code", code },
 		input: null,
 		text: "",
@@ -402,6 +407,10 @@ async function startCall(
 		{ kind: "model", assistant: entry.id, callId: id },
 		{ ownership: { kind: "conversation" }, conversationId: conversation, background: false },
 	);
+	// Its place among the calls under way, where what it prints is kept until it ends: for who opens it meanwhile, and in
+	// what is left of one that is stopped.
+	const live = await tx.doc(LiveDoc, conversation);
+	live.tools = [{ callId: id, name: tool, status: "pending", taskId: task }];
 	runs[id] = { conversation, task, entry: entry.id };
 	return { conversation, task, entry: entry.id };
 }
@@ -473,6 +482,10 @@ async function messageAt(
 type Called = { readonly stopped: boolean; readonly failed: boolean; readonly texts: readonly string[] };
 async function resultOfCall({ conversation, task }: Started, { open }: Place, ctx: Scope): Promise<Called> {
 	const { outcome } = (await open.durable.waitForTask(task as TaskId<ToolTaskResult>, ctx)).state;
+	await open.durable.commit(async (tx) => {
+		const live = await tx.doc(LiveDoc, conversation as ConversationId);
+		if (live.tools?.every((slot) => slot.taskId === task)) delete live.tools;
+	}, ctx);
 	const receipt = "result" in outcome ? outcome.result : undefined;
 	const message =
 		receipt?.kind === "model"

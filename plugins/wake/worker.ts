@@ -280,18 +280,18 @@ export default defineFacet((host, self) => {
 					answered(
 						await chord(async (ctx) => {
 							const ref = await open(automation, ctx);
-							const fields = {
-								...rest,
-								...(action === undefined ? {} : { action: await actionFrom(action, here, ctx) }),
-							};
-							if (Object.keys(fields).length > 0) await ref.change(fields, ctx);
-							if (paused !== undefined) await ref.setPaused({ paused }, ctx);
 							if (name !== undefined) {
 								const workspace = await ctx.get(Workspace, { workspace: await place(here, ctx) });
 								const rename = withTicks(workspace, "rename");
 								if (rename === undefined) throw invalid("args", "you may not rename things here");
 								await rename.renameThing({ thing: automation, name }, ctx);
 							}
+							const fields = {
+								...rest,
+								...(action === undefined ? {} : { action: await actionFrom(action, here, ctx) }),
+							};
+							await ref.change(fields, ctx);
+							if (paused !== undefined) await ref.setPaused({ paused }, ctx);
 							return { ...clock(), saved: await one(automation, here, ctx) };
 						}, context),
 					),
@@ -300,7 +300,8 @@ export default defineFacet((host, self) => {
 				name: "run",
 				description:
 					"Runs an automation now, beside its schedule, and answers what it came to; a prompt to you only starts: you get " +
-					"it once this turn ends. Refused while a run of it is under way.",
+					"it once this turn ends. After two minutes it answers `started` alone while the run goes on: see `get`. Refused " +
+					"while a run of it is under way.",
 				parameters: obj({ automation: WHICH }),
 				structuredOutputSchema: obj({ started: bool(), run: opt(RunTold), state: opt(Json) }),
 				execute: async ({ automation }, _api, context) =>

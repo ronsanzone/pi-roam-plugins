@@ -35,8 +35,10 @@ type AsServer = <T>(work: (root: Root) => Promise<T>) => Promise<T>;
 
 /** The longest sleep: a session may come back from the archive, and the clock may be set, without a word. */
 const SLEEP = () => Number(process.env.RONSANZONE_WAKE_TICK_MS) || 30_000;
-/** The wait before a worker that went away is asked again. */
+/** The wait before a worker that went away is asked again, twice as long each time, up to `SLEEP`. */
 const AGAIN = 2_000;
+/** How long past a run's time its worker may still take to say how it ended. */
+const GRACE = 60_000;
 /** How much of what a run said is kept: its end, where the outcome is. */
 const KEPT = 4_000;
 /** More than all sessions together are likely to hold. */
@@ -47,27 +49,33 @@ export function serveClock(host: FacetHost<PiRoamPrincipal>): void {
 		const runtime = self.registry(ServerRuntime);
 		const asServer: AsServer = (work) => runtime.value.host.root((root) => work(root as Root), BACKGROUND_CONTEXT);
 		const stored = self.liveQuery(self.get(Automations, {}).rows.every, {}, { first: ROWS });
-		/** The jobs a worker was asked for and hasn't answered yet. */
-		const asked = new Set<string>();
+		const asked: Asked = new Map();
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		let looking = false;
+		let changed = false;
 		let over = false;
 		const sleep = (ms: number) => {
 			clearTimeout(timer);
 			if (!over) timer = setTimeout(() => void look(), ms);
 		};
 		const look = async () => {
-			if (looking || over) return;
+			if (over) return;
+			if (looking) {
+				changed = true;
+				return;
+			}
 			looking = true;
+			changed = false;
 			const rows = stored.value?.rows ?? [];
 			try {
-				await asServer((root) => lookAt(rows, asked, asServer, () => sleep(AGAIN), root));
+				await asServer((root) => lookAt(rows, asked, asServer, sleep, root));
 			} catch (error) {
 				if (!over && (error as { code?: unknown }).code !== "released")
 					console.error("ronsanzone.wake: a look failed; the next one tries again", error);
 			} finally {
 				looking = false;
 			}
+			if (changed) return sleep(0);
 			const now = Date.now();
 			const due = (stored.value?.rows ?? []).map(({ routine: { next } }) => (next ?? Infinity) - now);
 			// Overdue ones wait for their session, as this look couldn't start them.
@@ -85,12 +93,15 @@ export function serveClock(host: FacetHost<PiRoamPrincipal>): void {
 	});
 }
 
+/** The jobs workers were asked for since this server started: when first, how often it failed, and if one waits now. */
+type Asked = Map<string, { readonly since: number; failed: number; waiting: boolean }>;
+
 /** One look at `rows`; one that fails doesn't hold up the others. */
 async function lookAt(
 	rows: readonly Row[],
-	asked: Set<string>,
+	asked: Asked,
 	asServer: AsServer,
-	again: () => void,
+	again: (ms: number) => void,
 	root: Root,
 ): Promise<void> {
 	const now = Date.now();
@@ -107,17 +118,28 @@ async function lookAt(
 			if (routine.next !== null && routine.next <= now) await store.due({ thing, id: uuidv7(), now }, root);
 			const automation = (await store.read({ thing }, root))?.routine;
 			if (automation?.running == null) continue;
-			const { id } = jobOf(automation, automation.running);
-			if (asked.has(id)) continue;
-			asked.add(id);
-			void asServer((own) => follow(thing, workspace, automation, automation.running!, own))
+			const { running } = automation;
+			const { id } = jobOf(automation, running);
+			const job = asked.get(id) ?? { since: now, failed: 0, waiting: false };
+			asked.set(id, job);
+			const late = (cutOff(automation, running) ?? running.leg + PATIENCE) + GRACE;
+			if (now > late && now > job.since + GRACE) {
+				const said = "Its session didn't answer.";
+				await store.end({ thing, id: running.id, state: "failed", said, now }, root);
+				asked.delete(id);
+				continue;
+			}
+			if (job.waiting) continue;
+			job.waiting = true;
+			void asServer((own) => follow(thing, workspace, automation, running, own))
+				.then(() => asked.delete(id))
 				// The worker went away: asked again, under the same id.
 				.catch((error) => {
-					if ((error as { code?: unknown }).code !== "released")
+					job.waiting = false;
+					if (job.failed++ === 0 && (error as { code?: unknown }).code !== "released")
 						console.error(`ronsanzone.wake: job ${id} is asked for again`, error);
-					again();
-				})
-				.finally(() => asked.delete(id));
+					again(Math.min(SLEEP(), AGAIN * 2 ** (job.failed - 1)));
+				});
 		} catch (error) {
 			console.error(`ronsanzone.wake: automation ${thing} waits for the next look`, error);
 		}
@@ -154,7 +176,9 @@ async function follow(thing: AutomationId, workspace: WorkspaceId, automation: A
 	if (trouble !== null) {
 		const last = trouble.history[0]?.said ?? "";
 		const why = trouble.why === "" ? "It ran once and failed" : `Paused: ${trouble.why}`;
-		await runner.tell({ id: job.id, automation: thing, name, why, said: lastLine(last) }, root);
+		await runner
+			.tell({ id: job.id, automation: thing, name, why, said: lastLine(last) }, root)
+			.catch((error) => console.error(`ronsanzone.wake: nobody was told of ${name}`, error));
 	}
 	await runner.forget({ id: job.id }, root);
 }

@@ -2,14 +2,15 @@
 // command's output in the code font, an agent's answer as Markdown. What is cut says so.
 import { Markdown } from "@earendil-works/elanor-markdown/react";
 import { Button, CodeSnippet, Collapsible, CopyButton } from "@earendil-works/elanor-react";
-import { CodeText, ExpandMoreIcon } from "@earendil-works/pi-roam/v1/web";
+import { CodeText, ExpandMoreIcon, useNarrowViewport } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useState } from "react";
 import styles from "./automations.module.css";
 import { useWords } from "./words.ts";
 
 const LANGUAGES = { code: "javascript", shell: "bash", json: "json" } as const;
 /** The lines shown before "Show all". */
-const CODE = 16;
+const CODE = 24;
+const CODE_NARROW = 8;
 const OUTPUT = 12;
 
 /** `text`'s lines, all of them once asked. */
@@ -17,8 +18,8 @@ function useCut(text: string, most: number, keep: "start" | "end") {
 	const { t } = useWords();
 	const [all, setAll] = useState(false);
 	const lines = text.split("\n");
-	// One or two more aren't worth a button.
-	const cut = lines.length > most + 2;
+	// A few more aren't worth a button.
+	const cut = lines.length > most * 1.25;
 	const shown = all || !cut ? lines : keep === "start" ? lines.slice(0, most) : lines.slice(-most);
 	const toggle = cut ? (
 		<Button
@@ -37,7 +38,8 @@ function useCut(text: string, most: number, keep: "start" | "end") {
 /** Each line a grid row beside its number, so that a long one wraps under itself. */
 export function Code({ code, language }: { readonly code: string; readonly language: keyof typeof LANGUAGES }) {
 	const { t } = useWords();
-	const { shown, toggle, cut } = useCut(code, CODE, "start");
+	const narrow = useNarrowViewport();
+	const { shown, toggle, cut } = useCut(code, narrow ? CODE_NARROW : CODE, "start");
 	return (
 		<div className={styles.content}>
 			<CodeSnippet
@@ -46,7 +48,9 @@ export function Code({ code, language }: { readonly code: string; readonly langu
 				data-cut={cut ? "end" : undefined}
 			>
 				{shown.length === 1 ? (
-					<CodeText code={shown[0]!} language={LANGUAGES[language]} />
+					<span className={styles.hanging}>
+						<CodeText code={shown[0]!} language={LANGUAGES[language]} />
+					</span>
 				) : (
 					shown.map((line, n) => (
 						// biome-ignore lint/suspicious/noArrayIndexKey: a line is where it is.

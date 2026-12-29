@@ -6,7 +6,7 @@ import type { SessionObjects } from "@earendil-works/pi-roam/v1/worker/harness";
 
 type Scope = Ctx<PiRoamPrincipal>;
 
-/** `model` as the session offers it; without a level given, at the one the session's own model runs at. */
+/** `model` as the session offers it; at the level given, else medium. */
 export async function modelOf(model: unknown, here: SessionObjects["here"], ctx: Scope): Promise<ModelChoice> {
 	const asked = (typeof model === "string" ? { model } : (model ?? {})) as Partial<ModelChoice>;
 	const { workspace } = await until(here.info, () => true, ctx);

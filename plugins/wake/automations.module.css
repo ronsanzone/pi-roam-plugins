@@ -104,13 +104,6 @@ button.listLabel {
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-tertiary);
 }
-.red {
-	color: var(--semantic-color-text-negative);
-}
-.red::after {
-	color: var(--semantic-color-text-secondary);
-	content: " · ";
-}
 .mark {
 	grid-row: 1 / span 2;
 	grid-column: 3;
@@ -130,6 +123,7 @@ button.listLabel {
 /* ---- one automation */
 
 .main {
+	container-type: inline-size;
 	min-block-size: 0;
 	overflow-y: auto;
 	padding: var(--semantic-dimension-space-padding-large) var(--semantic-dimension-space-padding-x-large)
@@ -145,7 +139,11 @@ button.listLabel {
 	gap: var(--semantic-dimension-space-gap-large);
 	inline-size: 100%;
 	max-inline-size: 46rem;
-	margin-inline: auto;
+	/* In the middle, but on a wide screen not far from the list. */
+	margin-inline: clamp(0px, (100cqi - 46rem) / 2, 7rem) auto;
+}
+.detail > .form {
+	margin-inline: 0;
 }
 /* As high with its buttons as without, so nothing jumps when the form opens. */
 .head {
@@ -162,23 +160,35 @@ button.listLabel {
 	align-items: center;
 	gap: var(--semantic-dimension-space-gap-x-small);
 }
+/* A dot before each fact but the first of a line: those stand left of the edge, which cuts them off. */
 .status {
+	--dot: 1.25rem;
+	overflow-x: clip;
+	margin-block-start: calc(-1 * var(--semantic-dimension-space-gap-small));
+	color: var(--semantic-color-text-secondary);
+}
+.facts {
 	display: flex;
 	flex-wrap: wrap;
 	row-gap: var(--semantic-dimension-space-gap-x-small);
 	margin: 0;
-	margin-block-start: calc(-1 * var(--semantic-dimension-space-gap-small));
+	margin-inline-start: calc(-1 * var(--dot));
+}
+.facts > ::before {
+	display: inline-block;
+	inline-size: var(--dot);
 	color: var(--semantic-color-text-secondary);
+	content: "·";
+	text-align: center;
 }
 .stand {
 	display: inline-flex;
 	align-items: center;
-	gap: var(--semantic-dimension-space-gap-x-small);
 	color: var(--semantic-color-text-primary);
 	font-variant-numeric: tabular-nums;
 }
-.stand[data-tone="failed"] {
-	color: var(--semantic-color-text-negative);
+.stand > :first-child {
+	margin-inline-end: var(--semantic-dimension-space-gap-small);
 }
 .dot {
 	inline-size: 0.5rem;
@@ -192,14 +202,6 @@ button.listLabel {
 }
 .fact {
 	overflow-wrap: anywhere;
-}
-.status > :not(:last-child)::after {
-	padding-inline: var(--semantic-dimension-space-gap-small);
-	color: var(--semantic-color-text-secondary);
-	content: "·";
-}
-.stand::after {
-	margin-inline-start: calc(-1 * var(--semantic-dimension-space-gap-x-small));
 }
 .part,
 .trouble {
@@ -227,9 +229,11 @@ button.listLabel {
 .ahead {
 	color: var(--semantic-color-text-secondary);
 }
-.gap,
-.ahead {
+.gap {
 	font: var(--semantic-typography-ui-tertiary);
+}
+.ahead {
+	font: var(--semantic-typography-ui-secondary);
 }
 .ahead[data-tone="failed"] {
 	color: var(--semantic-color-text-negative);
@@ -290,6 +294,11 @@ button.listLabel {
 }
 .line > * {
 	min-inline-size: 0;
+}
+.hanging {
+	display: block;
+	padding-inline-start: 2ch;
+	text-indent: -2ch;
 }
 .code[data-cut="end"] code {
 	mask-image: linear-gradient(to top, transparent, black 3lh);
@@ -447,6 +456,13 @@ button.listLabel {
 .days legend {
 	margin-block-end: var(--semantic-dimension-space-gap-small);
 }
+.days .day {
+	color: var(--semantic-color-text-secondary);
+}
+.days .day[aria-pressed="true"] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+	color: var(--semantic-color-text-primary);
+}
 .extra {
 	gap: var(--semantic-dimension-space-gap-medium);
 	padding-block-start: var(--semantic-dimension-space-padding-small);
@@ -506,6 +522,12 @@ button.listLabel {
 	}
 	.row[aria-current] {
 		background: none;
+	}
+	.title {
+		display: -webkit-box;
+		overflow: hidden;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 3;
 	}
 	.back {
 		display: inline-flex;

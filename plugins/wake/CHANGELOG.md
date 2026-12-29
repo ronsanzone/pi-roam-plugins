@@ -6,7 +6,8 @@
 
 - **Stop** ends a run under way.
 - **Edit** changes everything: the name, who answers and on which model, the end and the time limit. It shows the next runs as you type, says what is wrong before you save, and keeps what you haven't saved while you look at something else.
-- **New automation** has a form beside the sentence.
+- **New automation** has a form beside the sentence. What you make there shares one session, Automations, instead of a new session each.
+- An automation whose session is archived says so, and restores the session.
 - When an automation pauses itself, or a one-time run fails, its session says so. With Reach, so does your phone.
 - An agent can rename, stop and delete its automations, look at one whole, and choose a model by its name.
 

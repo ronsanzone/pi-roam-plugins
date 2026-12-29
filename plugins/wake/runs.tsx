@@ -1,9 +1,11 @@
 // The runs of one automation, newest first: a line each, which opens on what the run said.
 import { Collapsible, Link } from "@earendil-works/elanor-react";
-import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { CheckIcon, ExpandMoreIcon, StopCircleIcon, useLinks } from "@earendil-works/pi-roam/v1/web";
 import { SessionMark } from "@earendil-works/pi-roam/v1/web/sessions";
 import { SubagentPane } from "@earendil-works/pi-roam/v1/web/subagents";
+import { TranscriptEntryLink } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useState } from "react";
 import styles from "./automations.module.css";
 import { Answer, Output } from "./content.tsx";
@@ -50,7 +52,6 @@ const lastLine = (text: string) =>
 function RunRow({ run, automation, workspace, first }: Props & { readonly run: Run; readonly first: boolean }) {
 	const { t, moment, ago, lasted } = useWords();
 	const now = useNow(run.ended === null ? 1_000 : 30_000);
-	const links = useLinks();
 	const [open, setOpen] = useState(first);
 	const { state, said, at, ended, manual, conversation, send, skipped, missed } = run;
 	const byAgent = automation.action.kind === "prompt" || send !== null;
@@ -63,13 +64,6 @@ function RunRow({ run, automation, workspace, first }: Props & { readonly run: R
 		...(skipped === 0 ? [] : [t("skipped", skipped)]),
 	];
 	const took = lasted((ended ?? now) - at);
-	const where =
-		conversation === null
-			? undefined
-			: links.href(
-					{ kind: "workspace", workspace },
-					{ ...IN_CODING, piece: ["~side", SubagentPane.part, conversation] },
-				);
 	return (
 		<li className={styles.run} data-automation-run-state={state}>
 			<Collapsible.Root onOpenChange={setOpen} open={open}>
@@ -93,10 +87,12 @@ function RunRow({ run, automation, workspace, first }: Props & { readonly run: R
 						)}
 						<p className={styles.runFoot}>
 							<span>{moment(at)}</span>
-							{where === undefined ? null : (
-								<Link href={where} variant="inherit" data-automation-open-run="">
-									{t("openRun")}
-								</Link>
+							{conversation === null ? null : (
+								<OpenRun
+									conversation={conversation as ConversationKey}
+									entry={run.entry}
+									workspace={workspace}
+								/>
 							)}
 						</p>
 					</div>
@@ -104,6 +100,41 @@ function RunRow({ run, automation, workspace, first }: Props & { readonly run: R
 			</Collapsible.Root>
 			{missed === 0 ? null : <p className={styles.gap}>{t("missedBefore", missed)}</p>}
 		</li>
+	);
+}
+
+/** The way to the run itself: to where it begins in its conversation, once that is known. */
+function OpenRun({
+	workspace,
+	conversation,
+	entry,
+}: {
+	readonly workspace: WorkspaceId;
+	readonly conversation: ConversationKey;
+	readonly entry: number | null;
+}) {
+	const { t } = useWords();
+	const links = useLinks();
+	const link = (href: string) => (
+		<Link href={href} variant="inherit" data-automation-open-run="">
+			{t("openRun")}
+		</Link>
+	);
+	return entry === null ? (
+		link(
+			links.href(
+				{ kind: "workspace", workspace },
+				{ ...IN_CODING, piece: ["~side", SubagentPane.part, conversation] },
+			),
+		)
+	) : (
+		<TranscriptEntryLink
+			conversation={conversation}
+			entry={entry as Parameters<typeof TranscriptEntryLink>[0]["entry"]}
+			session={sessionOf(workspace)}
+		>
+			{link}
+		</TranscriptEntryLink>
 	);
 }
 

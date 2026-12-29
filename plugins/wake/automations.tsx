@@ -1,5 +1,14 @@
 // The Automations page: every automation of this Pi, by whether it runs, and the one chosen beside the list.
-import { Button, Collapsible, Heading, IconButton, SegmentedControl, TextArea } from "@earendil-works/elanor-react";
+import {
+	Button,
+	Collapsible,
+	Heading,
+	IconButton,
+	Notice,
+	SegmentedControl,
+	TextArea,
+} from "@earendil-works/elanor-react";
+import { PI_WORKSPACE } from "@earendil-works/pi-roam/v1";
 import {
 	AddIcon,
 	ArrowBackIcon,
@@ -39,7 +48,8 @@ export const boardRoute: RouteShape<string | undefined> = {
 export const isOver = ({ next, paused, running }: BoardRow) => next === null && !paused && running === null;
 export const isRed = ({ last, running }: BoardRow) => running === null && last?.failed === true;
 const GROUPS = [
-	["activeGroup", (row: BoardRow) => !row.paused && !isOver(row)],
+	["activeGroup", (row: BoardRow) => !row.archived && !row.paused && !isOver(row)],
+	["waitingGroup", (row: BoardRow) => row.archived && !row.paused && !isOver(row)],
 	["pausedGroup", (row: BoardRow) => row.paused],
 	["completedGroup", isOver],
 ] as const;
@@ -62,7 +72,8 @@ export function AutomationsPage({ rows, route }: Props) {
 	const open = rows.find(({ thing }) => thing === chosen);
 	const starting = chosen === NEW || rows.length === 0;
 	// On a phone the list is a screen of its own, so nothing is chosen for the reader there.
-	const beside = open ?? (starting ? undefined : GROUPS.flatMap(([, is]) => found.filter(is))[0]);
+	const beside =
+		open ?? (starting ? undefined : (found.find(isRed) ?? GROUPS.flatMap(([, is]) => found.filter(is))[0]));
 	const list = (shown: readonly BoardRow[]) => (
 		<ul className={styles.rows}>
 			{shown.map((row) => (
@@ -128,15 +139,17 @@ export function AutomationsPage({ rows, route }: Props) {
 				</div>
 			</nav>
 			<main className={styles.main}>
-				<Button
-					className={styles.back}
-					density="compact"
-					hierarchy="tertiary"
-					iconStart={<ArrowBackIcon />}
-					onClick={() => route.go(undefined)}
-				>
-					{t("back")}
-				</Button>
+				{rows.length === 0 ? null : (
+					<Button
+						className={styles.back}
+						density="compact"
+						hierarchy="tertiary"
+						iconStart={<ArrowBackIcon />}
+						onClick={() => route.go(undefined)}
+					>
+						{t("back")}
+					</Button>
+				)}
 				{starting ? (
 					<New
 						onCancel={rows.length === 0 ? undefined : () => route.replace(undefined)}
@@ -211,7 +224,7 @@ function Say() {
 					onClick={() =>
 						void ask.run(async (ctx) => {
 							if (desk.kind !== "ready") return;
-							const { workspace } = await desk.held.plain.ask({ text: text.trim(), in: null }, ctx);
+							const { workspace } = await desk.held.plain.ask({ text: text.trim() }, ctx);
 							links.open({ kind: "workspace", workspace }, IN_CODING);
 						})
 					}
@@ -252,6 +265,7 @@ function Row({
 				: running !== null
 					? t("runningFor", lasted(now - running))
 					: [
+							...(red && last !== null ? [t("failedAgo", 1, ago(last.at, now), 0)] : []),
 							trigger(row),
 							...(red
 								? []
@@ -275,12 +289,7 @@ function Row({
 					<Icon />
 				</span>
 				<span className={styles.name}>{name}</span>
-				<span className={styles.sub}>
-					{red && last !== null ? (
-						<span className={styles.red}>{t("failedAgo", 1, ago(last.at, now), 0)}</span>
-					) : null}
-					{stands}
-				</span>
+				<span className={styles.sub}>{stands}</span>
 				{running !== null || red ? (
 					<span className={styles.mark}>
 						<SessionMark status={running === null ? "failed" : "working"} />
@@ -293,17 +302,19 @@ function Row({
 
 const WHOLE = ["automation"] as const;
 const NOTHING = [] as const;
+type ChosenProps = { readonly row: BoardRow; readonly onGone: () => void };
 
-function Chosen({ row, onGone }: { readonly row: BoardRow; readonly onGone: () => void }) {
-	const { thing, workspace, name, archived } = row;
+function Chosen(props: ChosenProps) {
+	return props.row.archived ? <Away {...props} /> : <Here {...props} />;
+}
+
+function Here({ row, onGone }: ChosenProps) {
+	const { thing, workspace, name } = row;
 	const hold = useThing(AutomationKind, workspace, thing, WHOLE);
 	const place = useWorkspace(workspace, NOTHING);
 	const [editing, setEditing] = useState(false);
-	const [drafts] = usePageSlot(Drafts);
-	if (hold.kind !== "ready")
-		return hold.kind === "loading" ? null : (
-			<p className={styles.quiet}>{hold.kind === "failed" ? hold.error : hold.why}</p>
-		);
+	if (hold.kind === "loading") return null;
+	if (hold.kind !== "ready") return <p className={styles.quiet}>{hold.kind === "failed" ? hold.error : hold.why}</p>;
 	const { automation } = hold.held.data;
 	const can = place.kind === "ready" ? place.held.can : undefined;
 	const move = can?.move;
@@ -311,10 +322,9 @@ function Chosen({ row, onGone }: { readonly row: BoardRow; readonly onGone: () =
 	if (automation === null) return null;
 	return (
 		<Detail
-			archived={archived}
 			automation={automation}
 			edit={hold.held.can.edit}
-			editing={editing || drafts[thing] !== undefined}
+			editing={editing}
 			name={name}
 			onEditing={setEditing}
 			remove={
@@ -329,5 +339,44 @@ function Chosen({ row, onGone }: { readonly row: BoardRow; readonly onGone: () =
 			thing={thing}
 			workspace={workspace}
 		/>
+	);
+}
+
+/** One whose session is archived: nobody may read it there, so what the list knows is all there is. */
+function Away({ row }: ChosenProps) {
+	const { t, trigger } = useWords();
+	const restore = useAction();
+	const pi = useWorkspace(PI_WORKSPACE, NOTHING);
+	const can = pi.kind === "ready" ? pi.held.can.move : undefined;
+	return (
+		<article className={styles.detail} data-automation-detail="">
+			<header className={styles.head}>
+				<Heading className={styles.title} level={2} size={4}>
+					{row.name}
+				</Heading>
+			</header>
+			<p className={styles.quiet}>{trigger(row)}</p>
+			<Notice.Root live={false} semantic="warning">
+				<Notice.Icon />
+				<Notice.Title>{t("archivedText")}</Notice.Title>
+				{can === undefined ? null : (
+					<Notice.Actions>
+						<Notice.Action
+							disabled={restore.pending}
+							onClick={() =>
+								void restore.run((ctx) =>
+									can.archiveWorkspace({ workspace: row.workspace, archived: false }, ctx),
+								)
+							}
+							data-automation-restore=""
+						>
+							{t("restore")}
+						</Notice.Action>
+					</Notice.Actions>
+				)}
+			</Notice.Root>
+			<ErrorLine text={restore.error} />
+			<p className={styles.prompt}>{row.text}</p>
+		</article>
 	);
 }

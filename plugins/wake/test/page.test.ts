@@ -7,7 +7,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import {
+	BACKGROUND_CONTEXT as context,
+	PI_WORKSPACE,
+	Workspace,
+	type WorkspaceId,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
@@ -293,11 +299,17 @@ describe("the Automations page", () => {
 		await b.wait(says(DETAIL, "Needs a reply"));
 		await b.wait(says(ROW("PR checks"), "Not saved yet"));
 		await b.click(ROW("PR checks"));
+		await b.wait(says("[data-automation-draft]", "Go on editing"));
+		await shot("draft-light");
+		await b.click("[data-automation-edit]");
 		await b.click('[data-automation-form] button[type="submit"]');
 		await b.wait(says(DETAIL, "Weekdays at 8:00"));
 		const { trigger, name, state } = await checks();
 		assert.deepEqual([trigger.kind, name], ["cron", "Checks of PR 12"]);
 		assert.notEqual(state, null, "a change leaves what it remembers");
+		const saved = Date.now();
+		await b.wait(says("[data-automation-detail] h2", "Checks of PR 12"));
+		assert.ok(Date.now() - saved < 2_000, "the new name shows at once");
 		await b.click("[data-automation-pause]");
 		await b.wait(says('[data-automations-group="pausedGroup"]', "Checks of PR 12"));
 		await b.click("[data-automation-more]");
@@ -331,6 +343,40 @@ describe("the Automations page", () => {
 		await b.click("[data-automations-ask]");
 		await b.wait(`document.querySelector("[data-automations]") === null`);
 		await b.wait(says("body", "Every day at 9, say hello."));
+	});
+
+	it("changes one that is over, without a new time for it", BROWSER, async () => {
+		const b = page.browser;
+		const over = (await rows()).find(({ routine }) => routine.expires !== null)!.thing;
+		await server(async (ctx) => {
+			const store = await ctx.get(Automations, {});
+			const row = (await store.read({ thing: over }, ctx))!;
+			await store.clear({ thing: over }, ctx);
+			const trigger = { kind: "once", at: "2026-12-01T10:00", zone: "UTC" } as const;
+			await store.put({ ...row, routine: { ...row.routine, trigger, expires: null } }, ctx);
+		});
+		await page.open(`/-/${over}?app=ronsanzone.wake.app`);
+		await b.wait(says("[data-automation-status]", "Completed"));
+		await b.click("[data-automation-edit]");
+		await b.wait(says(AHEAD, "It ran then."));
+		await b.type('[data-automation-form] input[name="name"]', " again");
+		await b.click('[data-automation-form] button[type="submit"]');
+		await b.wait(says("[data-automation-detail] h2", "Send the invoice again"));
+	});
+
+	it("shows one whose session is archived, and restores that", BROWSER, async () => {
+		const b = page.browser;
+		await (await page.server.client(page.as, context)).root(async (ctx) => {
+			const pi = withTicks(await ctx.get(Workspace, { workspace: PI_WORKSPACE }), "move")!;
+			await pi.archiveWorkspace({ workspace: day, archived: true }, ctx);
+		}, context);
+		await page.open("/?app=ronsanzone.wake.app");
+		await b.wait(says('[data-automations-group="waitingGroup"]', "Morning brief"));
+		await b.click(ROW("Morning brief"));
+		await b.wait(says(DETAIL, "Its session is archived"));
+		await shot("archived-light");
+		await b.click("[data-automation-restore]");
+		await b.wait(says(DETAIL, "Needs a reply"));
 	});
 
 	it("is one screen at a time on a phone", BROWSER, async () => {

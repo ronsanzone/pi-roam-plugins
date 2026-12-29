@@ -205,6 +205,15 @@ describe("a prompt", () => {
 		assert.equal((await entriesWith(bot, "brief")).length, 0);
 		assert.deepEqual(await subagents(bot), { here: [], away: ["Morning brief"] });
 	});
+	it("is given to a new agent once when the server went down in the middle", async () => {
+		const bot = await session(callAnswer("bash", { command: "sleep 2" }), "Done after all.", "Asked twice.");
+		const thing = await automation(bot, { ...PROMPT, to: "fresh" });
+		await due(thing);
+		await when(thing, ({ running }) => running?.conversation != null);
+		t = await t.restart(context);
+		const { history } = await when(thing, runs(1));
+		assert.deepEqual([history[0]?.state, history[0]?.said], ["done", "Done after all."]);
+	});
 	it("is given once when the server went down in the middle", async () => {
 		const bot = await session(callAnswer("bash", { command: "sleep 2" }), "Done after all.", "Woken once too often.");
 		const thing = await automation(bot);
@@ -297,6 +306,15 @@ describe("a command", () => {
 		assert.equal(history[0]?.state, "failed");
 		assert.match(history[0]!.said, /so far\s+Command exited with code 3/);
 	});
+	it("keeps what it had printed when it is cut off", async () => {
+		const bot = await session("no");
+		const action = { kind: "shell", command: "echo copied 10 files; sleep 30" } as const;
+		const thing = await automation(bot, action, { timeout: 2 });
+		await due(thing);
+		const [last] = (await when(thing, runs(1))).history;
+		assert.equal(last?.state, "failed");
+		assert.match(last!.said, /^copied 10 files\s+It took longer than it may\.$/);
+	});
 	it("is cut off when its time is up, or when it is deleted", async () => {
 		const log = join(folder, "log");
 		const bot = await session("no");
@@ -313,10 +331,15 @@ describe("a command", () => {
 	});
 });
 
-it("is stopped by hand: a command, and a prompt to the session's agent", async () => {
+it("is stopped by hand, whatever it does", async () => {
 	const log = join(folder, "log");
 	const bot = await session(callAnswer("bash", { command: `sleep 4; echo x >> ${log}` }), "Never said.");
-	const actions: ActionGiven[] = [{ kind: "shell", command: `echo begun; sleep 4; echo x >> ${log}` }, PROMPT];
+	const actions: ActionGiven[] = [
+		{ kind: "shell", command: `echo begun; sleep 4; echo x >> ${log}` },
+		script(`await tools.bash({ command: "sleep 4; echo x >> ${log}" });`),
+		{ ...PROMPT, to: "fresh" },
+		PROMPT,
+	];
 	for (const action of actions) {
 		const thing = await automation(bot, action);
 		await asEditor(bot, thing, (ref, ctx) => ref.runNow({}, ctx));
@@ -324,7 +347,8 @@ it("is stopped by hand: a command, and a prompt to the session's agent", async (
 		await pause(1_200);
 		await asEditor(bot, thing, (ref, ctx) => ref.stop({}, ctx));
 		const { history, failures, running } = await read(thing);
-		assert.deepEqual([running, history[0]?.state, failures], [null, "stopped", 0]);
+		assert.deepEqual([running, history[0]?.state, failures], [null, "stopped", 0], JSON.stringify(action));
+		if (action.kind === "shell") assert.equal(history[0]?.said, "begun");
 	}
 	await pause(4_000);
 	assert.equal(await lines(log), 0);

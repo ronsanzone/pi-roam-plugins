@@ -7,7 +7,7 @@ import { ErrorLine, plugin, useAction, useHeld, usePageSlot, useWorkspace } from
 import { ModelPicker, useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import { type ReactNode, useEffect, useState } from "react";
 import styles from "./automations.module.css";
-import { Desk } from "./board.ts";
+import { Desk, SHARED_SESSION } from "./board.ts";
 import { Fold } from "./content.tsx";
 import type { Automation } from "./contract.ts";
 import type { Editing } from "./detail.tsx";
@@ -71,12 +71,13 @@ export function EditForm({
 			model={<Model agents="own" draft={now} set={set} workspace={workspace} />}
 			onCancel={close}
 			onSave={async (ctx) => {
-				const change = changeFrom(now, first);
-				if (Object.keys(change).length > 0) await edit.change(change, ctx);
+				// The name first: with the change the page reads it again.
 				if (now.name.trim() !== first.name) await rename?.(now.name.trim(), ctx);
+				await edit.change(changeFrom(now, first), ctx);
 				close();
 			}}
 			ready={changed}
+			sameTimes={changeFrom(now, first).trigger === undefined}
 			set={set}
 			title={t("editTitle", name)}
 			unnamed={rename === undefined}
@@ -132,17 +133,24 @@ export function NewForm({
 					label={t("inSession")}
 					onChoose={(session) => set({ session: session === "" ? null : session })}
 					options={[
-						["", t("ownSession")],
-						...sessions.slice(0, SESSIONS).map((row) => [row.workspace as string, row.name] as const),
+						["", t("sharedSession")],
+						...sessions
+							.filter((row) => row.name !== SHARED_SESSION)
+							.slice(0, SESSIONS)
+							.map((row) => [row.workspace as string, row.name] as const),
 					]}
 					value={now.session ?? ""}
-				/>
+				>
+					{now.session === null ? t("sharedHint") : undefined}
+				</Choice>
 			}
 			set={set}
 		/>
 	);
 }
 
+/** A field that takes the focus by itself raises the keyboard there. */
+const TOUCH = () => matchMedia("(pointer: coarse)").matches;
 const WHENS = { once: "editOnce", every: "editEvery", days: "editDays", cron: "editCron" } as const;
 const DOES = { prompt: "doesPrompt", shell: "doesShell", code: "doesCode" } as const;
 const TOS = { session: "toSession", fresh: "toFresh" } as const;
@@ -158,6 +166,7 @@ function Form({
 	model,
 	session,
 	unnamed = false,
+	sameTimes = false,
 	onSave,
 	onCancel,
 }: {
@@ -172,12 +181,14 @@ function Form({
 	/** Where a new one goes, and what it may be: only a new one has them. */
 	readonly session?: ReactNode;
 	readonly unnamed?: boolean;
+	/** Its times are as they were: then they may lie in the past. */
+	readonly sameTimes?: boolean;
 	readonly onSave: (ctx: Context) => Promise<void>;
 	readonly onCancel: (() => void) | undefined;
 }) {
 	const { t } = useWords();
 	const save = useAction();
-	const ahead = usePreview(draft);
+	const ahead = usePreview(draft, sameTimes);
 	const [tried, setTried] = useState(false);
 	const missing = lacks(draft);
 	const own = draft.does === "prompt" && draft.to === "session";
@@ -203,6 +214,7 @@ function Form({
 					<Field.Label>{t("name")}</Field.Label>
 					<Input
 						maxLength={120}
+						autoFocus={!TOUCH()}
 						name="name"
 						onValueChange={(name) => set({ name })}
 						placeholder={t("nameHint")}
@@ -296,7 +308,7 @@ function Form({
 }
 
 /** When the trigger as written is due next, or what is wrong with it, as the server that will run it reads it. */
-function usePreview(draft: Draft): { readonly text: string; readonly problem: string } {
+function usePreview(draft: Draft, same: boolean): { readonly text: string; readonly problem: string } {
 	const { t, moment } = useWords();
 	const desk = useHeld(Desk, {}, []);
 	const plain = desk.kind === "ready" ? desk.held.plain : undefined;
@@ -318,6 +330,8 @@ function usePreview(draft: Draft): { readonly text: string; readonly problem: st
 	}, [plain, trigger, does, overlap]);
 	if (draft.when === "days" && draft.days.length === 0) return { text: t("daysNeeded"), problem: "days" };
 	if (seen === undefined) return { text: "\u00a0", problem: "" };
+	if (seen.problem !== "" && draft.when === "once")
+		return same ? { text: t("timeRan"), problem: "" } : { text: t("timePassed"), problem: "past" };
 	if (seen.problem !== "")
 		return { text: `${seen.problem[0]!.toUpperCase()}${seen.problem.slice(1)}.`, problem: seen.problem };
 	const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -391,6 +405,7 @@ function Choice({
 	value,
 	onChoose,
 	hidden = false,
+	children,
 }: {
 	readonly label: string;
 	readonly options: readonly (readonly [string, string])[];
@@ -398,6 +413,8 @@ function Choice({
 	readonly onChoose: (value: string) => void;
 	/** The label is only read out. */
 	readonly hidden?: boolean;
+	/** A word on the choice, under it. */
+	readonly children?: ReactNode;
 }) {
 	return (
 		<div className={styles.field}>
@@ -426,6 +443,7 @@ function Choice({
 					</Dropdown.Positioner>
 				</Dropdown.Portal>
 			</Dropdown.Root>
+			{children === undefined ? null : <p className={styles.ahead}>{children}</p>}
 		</div>
 	);
 }
@@ -527,7 +545,8 @@ function Days({ days, onChange }: { readonly days: readonly number[]; readonly o
 				<Button
 					aria-label={long}
 					aria-pressed={days.includes(day)}
-					hierarchy={days.includes(day) ? "secondary" : "tertiary"}
+					className={styles.day}
+					hierarchy="tertiary"
 					key={day}
 					onClick={() =>
 						onChange(

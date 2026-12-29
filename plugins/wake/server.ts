@@ -11,7 +11,7 @@ import {
 	sessionOf,
 	until,
 	uuidv7,
-	type WorkspaceId,
+	Workspace,
 } from "@earendil-works/pi-roam/v1";
 import {
 	admitOwner,
@@ -23,7 +23,7 @@ import {
 	WorkspaceKindOf,
 } from "@earendil-works/pi-roam/v1/server";
 import { SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { BoardKind, type BoardRow, Desk } from "./board.ts";
+import { BoardKind, type BoardRow, Desk, SHARED_SESSION } from "./board.ts";
 import { serveClock } from "./clock.ts";
 import {
 	AUTOMATIONS_MAX,
@@ -119,12 +119,15 @@ const inShort = (
 export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 	serveStore(host);
 	serveClock(host);
+	/** Reads the automations' names again. */
+	let reread = () => {};
 
 	thingServer(host, BoardKind, {
 		implement: ({ self }) => {
 			const things = self.get(Things, {});
 			const stored = self.liveQuery(self.get(Automations, {}).rows.every, {}, { first: BOARD_MAX });
-			/** What the things layer knows of each: read again as the rows change, and now and then for a rename. */
+			/** What the things layer knows of each: read again as the rows change, and now and then for what
+			 * the sidebar did (a rename, an archived session). */
 			const about = self.writable<Readonly<Record<string, { name: string; archived: boolean }>>>({});
 			const read = async (rows: readonly Row[], ctx: Scope) => {
 				const workspaces = [...new Set(rows.map(({ workspace }) => workspace))];
@@ -143,11 +146,13 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 			self.on(stored, ({ value: { rows } }, ctx) => read(rows, ctx as Scope));
 			const runtime = self.registry(ServerRuntime);
 			self.open(
-				async () =>
-					setInterval(() => {
+				async () => {
+					reread = () => {
 						const rows = stored.value?.rows ?? [];
 						void runtime.value.host.root((root) => read(rows, root as Scope), BACKGROUND_CONTEXT).catch(() => {});
-					}, 10_000),
+					};
+					return setInterval(reread, 10_000);
+				},
 				(timer) => clearInterval(timer),
 			);
 			return {
@@ -168,11 +173,17 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 				if (ctx.principal?.kind !== "person") throw forbidden("wake: the desk is the owner's");
 				return ctx.principal;
 			};
-			/** `workspace`, or a new session of `by`'s named `name`. */
-			const sessionFor = async (workspace: WorkspaceId | null, name: string, by: string, root: Scope) => {
-				if (workspace !== null) return workspace;
+			/** The session the desk's automations share, made by `by` when there is none. */
+			const shared = async (by: string, root: Scope) => {
 				const things = await root.get(Things, {});
-				const made = { workspace: await things.pi({}, root), name: name.slice(0, 80), input: {} };
+				const pi = await things.pi({}, root);
+				const children = await (await root.get(Workspace, { workspace: pi })).children.watch(root);
+				const there = children.value.rows.find(
+					(row) => row.kind === SessionWorkspace.name && row.name === SHARED_SESSION,
+				);
+				await children.stop();
+				if (there !== undefined) return there.workspace;
+				const made = { workspace: pi, name: SHARED_SESSION, input: {} };
 				return (
 					await makeWorkspace(
 						things,
@@ -205,16 +216,16 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 					// Checked before a session is made for it.
 					defined(given, undefined, Date.now());
 					return runtime.value.host.root(async (root) => {
-						const workspace = await sessionFor(where, name, by, root as Scope);
+						const workspace = where ?? (await shared(by, root as Scope));
 						const asked = { workspace, name, input: given, by: { kind: "person", person: by } } as const;
 						const { thing } = await makeThing(await root.get(Things, {}), AutomationKind, asked, root);
 						return { thing: thing as AutomationId };
 					}, ctx);
 				},
-				ask: async ({ text, in: where }, ctx) => {
+				ask: async ({ text }, ctx) => {
 					const { person: by, name } = person(ctx);
 					return runtime.value.host.root(async (root) => {
-						const workspace = await sessionFor(where, text.split("\n")[0]!, by, root as Scope);
+						const workspace = await shared(by, root as Scope);
 						const control = await root.get(SessionControl, { session: sessionOf(workspace) });
 						await control.send(
 							{
@@ -246,7 +257,10 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 					const now = Date.now();
 					const to = { ...defined(given, old, now), ...(given.state === undefined ? {} : { state: given.state }) };
 					const rescheduled = given.trigger !== undefined || given.expires !== undefined;
-					return store.change({ thing, to, rescheduled, now }, ctx);
+					if (Object.keys(given).length > 0) await store.change({ thing, to, rescheduled, now }, ctx);
+					// A new name is given just before.
+					reread();
+					return null;
 				},
 				setPaused: ({ paused }, ctx) => store.setPaused({ thing, paused, now: Date.now() }, ctx),
 				// The store's change wakes the clock, which starts it.
@@ -261,14 +275,17 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 					if (found == null || run == null) return null;
 					const { id } = jobOf(found.routine, run);
 					await runtime.value.host.root(async (root) => {
-						const runner = await root.get(Runner, { session: sessionOf(found.workspace) });
-						await runner.stop({ id }, root);
+						const asked = root
+							.get(Runner, { session: sessionOf(found.workspace) })
+							.then((runner) => runner.stop({ id }, root));
+						// A session that can't be reached doesn't keep it from ending here.
+						await Promise.race([asked, later(STOPPING)]).catch(() => {});
 					}, ctx);
 					// What it had said comes with the end the clock hears; this is for one nobody hears any more.
 					const over = async () => (await store.read({ thing }, ctx))?.routine.running?.id !== run.id;
 					for (let waited = 0; waited < STOPPING; waited += 100) {
 						if (await over()) return null;
-						await new Promise((resolve) => setTimeout(resolve, 100));
+						await later(100);
 					}
 					const said = "Stopped by hand.";
 					await store.end({ thing, id: run.id, state: "stopped", said, now: Date.now() }, ctx);
@@ -309,3 +326,4 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 });
 /** How long the end of a stopped run is waited for before it is written down without it. */
 const STOPPING = 3_000;
+const later = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));

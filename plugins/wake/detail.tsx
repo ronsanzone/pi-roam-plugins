@@ -16,6 +16,8 @@ import {
 	useAction,
 	useHeld,
 	useLinks,
+	useNarrowViewport,
+	usePageSlot,
 	usePopup,
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
@@ -24,7 +26,7 @@ import { type ReactNode, useState } from "react";
 import styles from "./automations.module.css";
 import { Code, Fold, Output } from "./content.tsx";
 import { type Automation, type AutomationKind, bodyOf } from "./contract.ts";
-import { EditForm } from "./form.tsx";
+import { Drafts, EditForm } from "./form.tsx";
 import { IN_CODING } from "./places.ts";
 import { FAILURES_MAX, isDone, isFailing, isOwn, LIMIT } from "./rules.ts";
 import { Runs } from "./runs.tsx";
@@ -40,7 +42,6 @@ type Props = {
 	readonly workspace: WorkspaceId;
 	readonly name: string;
 	readonly automation: Automation;
-	readonly archived?: boolean;
 	readonly edit: Editing | undefined;
 	readonly rename?: ((name: string, ctx: Context) => Promise<unknown>) | undefined;
 	readonly remove?: Act;
@@ -50,15 +51,34 @@ type Props = {
 };
 
 export function Detail(props: Props) {
-	const { workspace, name, automation, archived = false, edit, editing, onEditing } = props;
+	const { thing, workspace, name, automation, edit, editing, onEditing } = props;
 	const { running, state } = automation;
 	const { t } = useWords();
-	if (editing && edit !== undefined) return <EditForm {...props} edit={edit} onClose={() => onEditing(false)} />;
+	const [drafts, setDrafts] = usePageSlot(Drafts);
+	/** Whether the form was open just now: the focus goes back to the button that opened it. */
+	const [back, setBack] = useState(false);
+	const close = () => {
+		setBack(true);
+		onEditing(false);
+	};
+	if (editing && edit !== undefined) return <EditForm {...props} edit={edit} onClose={close} />;
 	const needs = running === null && (automation.why !== "" || isFailing(automation));
 	return (
 		<article className={styles.detail} data-automation-detail="">
-			<Head {...props} />
-			<Status archived={archived} automation={automation} workspace={workspace} />
+			<Head {...props} back={back} />
+			<Status automation={automation} workspace={workspace} />
+			{drafts[thing] === undefined || edit === undefined ? null : (
+				<Notice.Root live={false} data-automation-draft="">
+					<Notice.Icon />
+					<Notice.Title>{t("draftWaits")}</Notice.Title>
+					<Notice.Actions>
+						<Notice.Action onClick={() => onEditing(true)}>{t("goOn")}</Notice.Action>
+						<Notice.Action onClick={() => setDrafts(({ [thing]: _gone, ...others }) => others)}>
+							{t("discard")}
+						</Notice.Action>
+					</Notice.Actions>
+				</Notice.Root>
+			)}
 			{needs ? <Trouble automation={automation} name={name} workspace={workspace} /> : null}
 			<section className={styles.part}>
 				<h3 className={styles.label}>
@@ -80,8 +100,9 @@ export function Detail(props: Props) {
 	);
 }
 
-function Head({ name, workspace, automation, edit, remove, onEditing }: Props) {
+function Head({ name, workspace, automation, edit, remove, onEditing, back }: Props & { readonly back: boolean }) {
 	const { t } = useWords();
+	const narrow = useNarrowViewport();
 	const action = useAction();
 	const popup = usePopup();
 	const links = useLinks();
@@ -91,7 +112,7 @@ function Head({ name, workspace, automation, edit, remove, onEditing }: Props) {
 	return (
 		<>
 			<header className={styles.head}>
-				<Heading className={styles.title} level={2} size={4}>
+				<Heading className={styles.title} level={2} size={narrow ? 5 : 4}>
 					{name}
 				</Heading>
 				<div className={styles.acts}>
@@ -121,7 +142,7 @@ function Head({ name, workspace, automation, edit, remove, onEditing }: Props) {
 							{isDone(automation) ? null : (
 								<Button
 									disabled={action.pending}
-									hierarchy="secondary"
+									hierarchy="tertiary"
 									onClick={press((ctx) => edit.setPaused({ paused: !paused }, ctx))}
 									semantic="neutral"
 									data-automation-pause=""
@@ -130,7 +151,8 @@ function Head({ name, workspace, automation, edit, remove, onEditing }: Props) {
 								</Button>
 							)}
 							<Button
-								hierarchy="secondary"
+								autoFocus={back}
+								hierarchy="tertiary"
 								onClick={() => onEditing(true)}
 								semantic="neutral"
 								data-automation-edit=""
@@ -197,15 +219,7 @@ function Head({ name, workspace, automation, edit, remove, onEditing }: Props) {
 }
 
 /** How it stands, in a line: its state, when it runs, when next, and where. */
-function Status({
-	automation,
-	workspace,
-	archived,
-}: {
-	readonly automation: Automation;
-	readonly workspace: WorkspaceId;
-	readonly archived: boolean;
-}) {
+function Status({ automation, workspace }: { readonly automation: Automation; readonly workspace: WorkspaceId }) {
 	const { t, moment, away, trigger, lasted } = useWords();
 	const { next, paused, why, running, expires, timeout, trigger: when, action } = automation;
 	const near = running !== null || (next !== null && next - Date.now() < 90_000);
@@ -215,22 +229,20 @@ function Status({
 	const zone = when.kind === "every" ? undefined : when.zone;
 	const elsewhere = zone !== undefined && zone !== Intl.DateTimeFormat().resolvedOptions().timeZone;
 	const failing = why !== "" || isFailing(automation);
-	const word = archived
-		? t("archived")
-		: running !== null
+	const over = isDone(automation);
+	const word =
+		running !== null
 			? t("runningFor", lasted(now - running.leg))
 			: why !== ""
 				? t("pausedItself")
 				: paused
 					? t("paused")
-					: isDone(automation)
-						? t("completed")
-						: failing
-							? t("failing")
-							: t("active");
+					: failing
+						? t(over ? "failedOnce" : "failing")
+						: t(over ? "completed" : "active");
 	const parts: [string, ReactNode][] = [
 		["when", `${trigger(automation)}${elsewhere ? ` (${zone.replaceAll("_", " ")})` : ""}`],
-		...(next === null || archived
+		...(next === null
 			? []
 			: [
 					[
@@ -240,7 +252,7 @@ function Status({
 						</span>,
 					] as [string, ReactNode],
 				]),
-		...(expires === null || isDone(automation) ? [] : [["ends", t("endsAt", moment(expires))] as [string, string]]),
+		...(expires === null || over ? [] : [["ends", t("endsAt", moment(expires))] as [string, string]]),
 		...(isOwn(action) || timeout === null || timeout === LIMIT
 			? []
 			: [["limit", t("limitOf", lasted(timeout * 1000))] as [string, string]]),
@@ -252,27 +264,25 @@ function Status({
 		],
 	];
 	return (
-		<p className={styles.status} data-automation-status="">
-			<span className={styles.stand} data-tone={failing && running === null ? "failed" : undefined}>
-				{running !== null ? (
-					<SessionMark status="working" />
-				) : failing ? (
-					<SessionMark status="failed" />
-				) : (
-					<span
-						aria-hidden
-						className={styles.dot}
-						data-on={!paused && !archived && next !== null ? "" : undefined}
-					/>
-				)}
-				{word}
-			</span>
-			{parts.map(([key, part]) => (
-				<span className={styles.fact} key={key}>
-					{part}
+		<div className={styles.status} data-automation-status="">
+			<p className={styles.facts}>
+				<span className={styles.stand}>
+					{running !== null ? (
+						<SessionMark status="working" />
+					) : failing ? (
+						<SessionMark status="failed" />
+					) : (
+						<span aria-hidden className={styles.dot} data-on={!paused && next !== null ? "" : undefined} />
+					)}
+					{word}
 				</span>
-			))}
-		</p>
+				{parts.map(([key, part]) => (
+					<span className={styles.fact} key={key}>
+						{part}
+					</span>
+				))}
+			</p>
+		</div>
 	);
 }
 
