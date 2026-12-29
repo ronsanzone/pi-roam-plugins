@@ -142,7 +142,7 @@ button.listLabel {
 	/* In the middle, but on a wide screen not far from the list. */
 	margin-inline: clamp(0px, (100cqi - 46rem) / 2, 7rem) auto;
 }
-.detail > .form {
+.detail .form {
 	margin-inline: 0;
 }
 /* As high with its buttons as without, so nothing jumps when the form opens. */
