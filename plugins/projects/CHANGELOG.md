@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.1]
+
+### Fixed
+
+- A coral project icon is a little darker on light themes, so it stands out on the open project's row too.
+
 ## [0.7.0]
 
 ### Changed
