@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.1]
+
+### Changed
+
+- A bot's apps are rows under it, as everything else in the sidebar, with a menu to rename, move or delete them. The
+  sheet on a phone has the same rows.
+- Each app has an icon, picked by its name: a checklist for a To-do, a player for what you watch. Rename it to change it.
+
 ## [0.6.0]
 
 ### Added

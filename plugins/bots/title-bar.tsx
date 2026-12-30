@@ -11,6 +11,7 @@ import {
 	createPortal,
 	KeyboardArrowDownIcon,
 	type Target,
+	useKindIcon,
 	useLinks,
 	useLocate,
 	useMessages,
@@ -20,10 +21,11 @@ import { TitleBarItem, TitleBarTitle, type TitleBarViewProps } from "@earendil-w
 import type { CodingScreenTitleProps } from "@earendil-works/pi-roam/v1/web/coding";
 import { SessionMark } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { AppSign, BotSheet, useApps } from "./apps.tsx";
+import { BotSheet, useApps } from "./apps.tsx";
 import styles from "./bots.module.css";
 import { Bubble } from "./bubble.tsx";
 import { Face } from "./face.tsx";
+import { appIcon } from "./icons.tsx";
 import { messages } from "./messages.ts";
 import { botsPlugin } from "./plugin.ts";
 import type { Standing } from "./rules.ts";
@@ -90,23 +92,18 @@ function AppTitle({
 	readonly target: Target & { readonly kind: "thing" };
 	readonly builtIn: React.ReactNode;
 }) {
+	const iconOf = useKindIcon();
 	const located = useLocate(target);
 	const root = located.kind === "ready" ? located.path[0]?.workspace : undefined;
 	useNoteRoot(root);
 	const bot = useFirstBot(root);
 	const placed = usePlace() !== null;
 	if (located.kind !== "ready" || located.placement !== "here" || bot?.workspace !== target.workspace) return builtIn;
-	const { name } = located.row;
+	const { kind, name } = located.row;
+	const Icon = appIcon(kind, name, iconOf(kind));
 	return (
 		<>
-			<TitleBarTitle
-				title={
-					<span className={styles.barTitle} data-bot-app-title="">
-						<AppSign name={name} />
-						<span className={styles.barName}>{name}</span>
-					</span>
-				}
-			/>
+			<TitleBarTitle icon={<Icon />} title={<span data-bot-app-title="">{name}</span>} />
 			{placed ? null : (
 				<TitleBarItem id={FACE_ITEM}>
 					<Placed bot={bot} />

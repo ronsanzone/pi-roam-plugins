@@ -1,94 +1,73 @@
 // A bot's apps: what lives in its project itself and has a view of its own (a widget, a document, a board). There is
 // no list to keep: moving a thing from a chat to the bot's project makes it an app, and every chat of the bot has it.
-import type { ManagedRow, ThingId, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { SideNavigation } from "@earendil-works/elanor-react";
+import type { ThingId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	ChatBubbleIcon,
 	RowSheet,
+	useKindIcon,
 	useLinks,
 	useManagedThings,
 	useMessages,
 	useRegistry,
 } from "@earendil-works/pi-roam/v1/web";
-import type { RailModel, RailRow } from "@earendil-works/pi-roam/v1/web/coding";
+import { type RailModel, type RailRow, RailRowView } from "@earendil-works/pi-roam/v1/web/coding";
 import { ThingPages } from "@earendil-works/pi-roam/v1/web/kit";
-import { useLayoutEffect } from "react";
+import { type ComponentType, useLayoutEffect, useMemo } from "react";
 import styles from "./bots.module.css";
 import { Face } from "./face.tsx";
+import { appIcon } from "./icons.tsx";
 import { messages } from "./messages.ts";
-import { signOf } from "./rules.ts";
 import { Status } from "./status.tsx";
 import type { Bot } from "./use-bot.ts";
 
 const HERE = { from: "here" } as const;
 
-export type App = { readonly thing: ThingId; readonly row: ManagedRow; readonly name: string };
+export type App = { readonly thing: ThingId; readonly name: string; readonly Icon: ComponentType };
+
+const inOrder = (a: { readonly thing: ThingId }, b: { readonly thing: ThingId }) => (a.thing < b.thing ? -1 : 1);
 
 /** The apps of the bot at `project`, in the order they were made: they keep their places. */
 export function useApps(project: WorkspaceId): readonly App[] {
 	const things = useManagedThings(project, HERE);
 	const pages = useRegistry(ThingPages);
+	const iconOf = useKindIcon();
 	if (things.kind !== "ready") return [];
 	return things.rows
 		.filter((row) => row.letIn && !row.hidden && (pages?.get(row.kind)?.value.views.length ?? 0) > 0)
-		.sort((a, b) => (a.thing < b.thing ? -1 : 1))
-		.map((row) => ({ thing: row.thing, row, name: row.name }));
+		.sort(inOrder)
+		.map((row) => ({ thing: row.thing, name: row.name, Icon: appIcon(row.kind, row.name, iconOf(row.kind)) }));
 }
 
-export function AppSign({ name }: { readonly name: string }) {
-	return (
-		<span aria-hidden="true" className={styles.sign}>
-			{signOf(name)}
-		</span>
-	);
-}
+type ThingRow = Extract<RailRow, { readonly kind: "thing" }>;
 
-/** A bot's apps under its row in the sidebar. */
-export function AppChips({
-	apps,
-	project,
-	path,
-	model,
-}: {
-	readonly apps: readonly App[];
-	readonly project: WorkspaceId;
-	readonly path: readonly WorkspaceId[];
-	readonly model: RailModel;
-}) {
-	if (apps.length === 0) return null;
+/** A bot's apps under its row in the sidebar: the rail's own rows, menu and all, each with its app's icon. */
+export function AppRows({ row, model }: { readonly row: RailRow; readonly model: RailModel }) {
+	const { workspace, path } = row;
+	const things = model.things(workspace, path, model.source.useThings(workspace), model.source.useGrouping());
+	const apps = useMemo((): RailModel => ({ ...model, look: (each) => lookOf(each, model) }), [model]);
+	if (things.kind !== "ready" || things.content.length === 0) return null;
 	return (
-		<div className={styles.chips} data-bot-apps="">
-			{apps.map((app) => (
-				<Chip app={app} key={app.thing} model={model} path={path} project={project} />
+		<SideNavigation.List className={styles.apps} data-bot-apps="">
+			{[...things.content].sort(inOrder).map((each) => (
+				<AppRow key={each.thing} model={apps} row={each} />
 			))}
-		</div>
+		</SideNavigation.List>
 	);
 }
 
-function Chip({
-	app,
-	project,
-	path,
-	model,
-}: {
-	readonly app: App;
-	readonly project: WorkspaceId;
-	readonly path: readonly WorkspaceId[];
-	readonly model: RailModel;
-}) {
-	const links = useLinks();
-	const { row } = app;
-	const railRow: RailRow = { ...row, kind: "thing", workspace: project, thingKind: row.kind, kept: false, path };
-	const selected = model.state.useSelected(railRow);
-	useAppShown(selected);
+function lookOf(row: RailRow, model: RailModel): ReturnType<RailModel["look"]> {
+	const look = model.look(row);
+	if (row.kind !== "thing" || look.icon.kind !== "kind") return look;
+	return { ...look, icon: { kind: "kind", component: appIcon(row.thingKind, row.name, look.icon.component) } };
+}
+
+function AppRow({ row, model }: { readonly row: ThingRow; readonly model: RailModel }) {
+	useAppShown(model.state.useSelected(row));
 	return (
-		<a
-			aria-current={selected ? "page" : undefined}
-			className={styles.chip}
-			href={links.href({ kind: "thing", workspace: project, thing: app.thing })}
-		>
-			<AppSign name={app.name} />
-			<span className={styles.chipName}>{app.name}</span>
-		</a>
+		<SideNavigation.Item>
+			<RailRowView model={model} row={row} />
+		</SideNavigation.Item>
 	);
 }
 
@@ -127,21 +106,19 @@ export function BotSheet({
 		>
 			{() => (
 				<>
-					<div className={styles.tiles}>
-						{apps.map((app) => (
-							<a
-								className={styles.tile}
-								data-bot-app={app.thing}
-								href={links.href({ kind: "thing", workspace: project, thing: app.thing })}
-								key={app.thing}
-							>
-								<AppSign name={app.name} />
-								<span className={styles.tileName}>{app.name}</span>
-							</a>
-						))}
-					</div>
+					{apps.map(({ thing, name: app, Icon }) => (
+						<a
+							className={styles.sheetRow}
+							data-bot-app={thing}
+							href={links.href({ kind: "thing", workspace: project, thing })}
+							key={thing}
+						>
+							<Icon />
+							<span className={styles.barName}>{app}</span>
+						</a>
+					))}
 					<a
-						className={styles.toChat}
+						className={styles.sheetRow}
 						data-bot-chat=""
 						href={links.href({ kind: "workspace", workspace: bot.main?.workspace ?? project })}
 					>
