@@ -7,7 +7,7 @@
       "pluginName": "ronsanzone.bots",
       "packageName": "@ronsanzone/pi-roam-plugin-bots",
       "title": "Bots",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "description": "Shows a project in the sidebar as a figure with its status and the latest line it wrote.",
       "icon": "smart_toy",
       "iconSvg": "plugins/bots/icon.svg",

@@ -451,91 +451,9 @@ section[data-coding-section="ronsanzone.bots.chats"] ~ section[data-coding-secti
 	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
 }
 
-/* A bot's apps: small signs in its own colour, as squares like the ones it is made of. */
-
-.sign {
-	display: inline-grid;
-	flex: none;
-	place-items: center;
-	inline-size: 20px;
-	block-size: 20px;
-	border-radius: 5px;
-	background: color-mix(
-		in oklab,
-		var(--semantic-color-background-fill-primary) 18%,
-		var(--semantic-color-background-canvas)
-	);
-	color: color-mix(in oklab, var(--semantic-color-background-fill-primary) 45%, var(--semantic-color-text-primary));
-	font: var(--semantic-typography-ui-tertiary);
-	font-weight: 700;
-	line-height: 1;
-}
-
-.chips {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px;
-	padding: 2px var(--rail-row-end) 6px calc(var(--rail-row-start) - 6px);
-}
-
-.chip {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	min-inline-size: 0;
-	max-inline-size: 100%;
-	min-block-size: 28px;
-	padding-inline: 4px 8px;
-	border-radius: var(--semantic-dimension-radius-small);
-	color: var(--semantic-color-text-primary);
-	font: var(--semantic-typography-ui-secondary);
-	text-decoration: none;
-}
-
-.chip[aria-current] {
-	background: var(--semantic-color-background-fill-ghost-neutral-active);
-}
-
-.chipName {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.tiles {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-	gap: 8px;
-	padding: 8px 0 12px;
-}
-
-.tile {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 8px;
-	min-inline-size: 0;
-	padding: 8px 4px;
-	border-radius: var(--semantic-dimension-radius-small);
-	color: var(--semantic-color-text-primary);
-	font: var(--semantic-typography-ui-secondary);
-	text-align: center;
-	text-decoration: none;
-}
-
-.tile .sign {
-	inline-size: 60px;
-	block-size: 60px;
-	border-radius: 14px;
-	font-size: 28px;
-}
-
-.tileName {
-	display: -webkit-box;
-	overflow: hidden;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
-	line-clamp: 2;
+/* A bot's apps start under its name, as its chats do. */
+.apps {
+	--rail-depth: 1;
 }
 
 /* The bot itself at its sheet's head, as in the sidebar. */
@@ -568,7 +486,7 @@ section[data-coding-section="ronsanzone.bots.chats"] ~ section[data-coding-secti
 	}
 }
 
-.toChat {
+.sheetRow {
 	display: flex;
 	align-items: center;
 	gap: var(--semantic-dimension-space-gap-small);
@@ -580,26 +498,13 @@ section[data-coding-section="ronsanzone.bots.chats"] ~ section[data-coding-secti
 	text-decoration: none;
 }
 
-:is(.chip, .tile, .toChat, .barOpens):focus-visible {
+:is(.sheetRow, .barOpens):focus-visible {
 	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
 }
 
 @media (hover: hover) {
-	:is(.chip, .tile, .toChat, .barOpens):not([aria-current]):hover {
+	:is(.sheetRow, .barOpens):hover {
 		background: var(--semantic-color-background-fill-ghost-neutral-hover);
-	}
-}
-
-@media (width < 48rem) {
-	.chip {
-		min-block-size: 44px;
-		font: var(--semantic-typography-ui-primary);
-	}
-
-	.chip .sign {
-		inline-size: 26px;
-		block-size: 26px;
-		font-size: 14px;
 	}
 }
 

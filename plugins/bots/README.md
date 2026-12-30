@@ -9,7 +9,7 @@ In the sidebar, a press on the bot opens the chat with the bot's name, or its fi
 ## Apps
 
 Widgets, documents and boards that live in the project itself are the bot's apps. They stand under the bot in the
-sidebar. On a phone, or with the sidebar collapsed, a press on the bot opens them, with the way to its chat below.
+sidebar, each with an icon that comes from its name: a To-do gets a checklist. On a phone, or with the sidebar collapsed, a press on the bot opens them, with the way to its chat below.
 
 To make something in a chat an app, open the chat's Settings, choose **Move…** in its **⋯**, then the bot's project. It keeps its data, and
 every chat of the project can use it. **Move…** back to a chat reverses it.

@@ -21,7 +21,7 @@ import type { CodingRailSection, RailAction, RailModel, RailRow } from "@earendi
 import { reasonOf, SessionMark } from "@earendil-works/pi-roam/v1/web/sessions";
 import { WorkingMark } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useId, useMemo, useState } from "react";
-import { AppChips, useApps } from "./apps.tsx";
+import { AppRows } from "./apps.tsx";
 import styles from "./bots.module.css";
 import { Bubble } from "./bubble.tsx";
 import { Face } from "./face.tsx";
@@ -84,7 +84,6 @@ function BotItem({ row, model, turn }: { readonly row: PlaceRow; readonly model:
 	const bot = useBot(row.name, held?.children ?? []);
 	const [open, setOpen] = useOpen(row.workspace);
 	const { main, standing } = bot;
-	const apps = useApps(row.workspace);
 	const rows = held === undefined ? [] : model.level(held).sessions;
 	const mainRow = rows.find((each) => each.workspace === main?.workspace) ?? row;
 	const selected = model.state.useSelected(mainRow);
@@ -126,7 +125,7 @@ function BotItem({ row, model, turn }: { readonly row: PlaceRow; readonly model:
 				)}
 			</div>
 			<Bubble standing={standing} />
-			<AppChips apps={apps} model={model} path={row.path} project={row.workspace} />
+			<AppRows model={model} row={row} />
 			{open && others > 0 ? <BotChats main={main?.workspace} model={model} others={others} row={row} /> : null}
 		</div>
 	);

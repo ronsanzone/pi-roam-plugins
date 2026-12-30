@@ -4,7 +4,17 @@ import { it } from "node:test";
 import type { ChildRow, EpochMs } from "@earendil-works/pi-roam/v1";
 import { ids } from "@earendil-works/pi-roam/v1/testing";
 import type { EntryRecord, LiveState } from "@earendil-works/pi-roam/v1/web";
-import { answerOf, type Chat, latestThought, mainOf, opening, roomOf, sayingOf, signOf, standingOf } from "../rules.ts";
+import {
+	answerOf,
+	type Chat,
+	latestThought,
+	mainOf,
+	opening,
+	roomOf,
+	sayingOf,
+	standingOf,
+	topicOf,
+} from "../rules.ts";
 
 const NOW = 1_800_000_000_000;
 const HOUR = 3_600_000;
@@ -112,6 +122,13 @@ it("stands in the line over the message box only beside what is there, and speak
 	assert.equal(line(200, 60), undefined);
 });
 
-it("gives an app the first letter of its name, past a The", () => {
-	assert.deepEqual(["Consume list", "The Consume List", "The", "«to-do»"].map(signOf), ["C", "C", "T", "T"]);
+it("tells what an app is about from the words of its name", () => {
+	assert.deepEqual(["Consume list", "To-do", "TO DO", "Reading list", "Runs in May", "Vision board"].map(topicOf), [
+		"watching",
+		"tasks",
+		"tasks",
+		"books",
+		"exercise",
+		undefined,
+	]);
 });
