@@ -167,6 +167,30 @@ export function roomOf(line: {
 	return Math.max(0, Math.floor(free - Math.max(basis, chip)));
 }
 
-/** An app's sign: the first letter of its name, past a "The". */
-export const signOf = (name: string): string =>
-	(name.replace(/^the\s+(?=\S)/i, "").match(/[\p{L}\p{N}]/u)?.[0] ?? "·").toUpperCase();
+/** What an app can be about, by the words its name has; the first that fits. */
+const TOPICS = {
+	tasks: /^(to-?do|tasks?|checklist|chores?|errands?|reminders?)$/,
+	shopping: /^(shop|shopping|grocer(y|ies)|buy|wishlist)$/,
+	books: /^(read|reading|books?|library)$/,
+	games: /^(games?|gaming)$/,
+	music: /^(music|songs?|albums?|playlists?|podcasts?)$/,
+	watching: /^(consume|watch|watching|watchlist|movies?|films?|shows|series|anime|tv|videos?|media)$/,
+	food: /^(food|recipes?|meals?|menu|restaurants?|cooking|dinners?)$/,
+	money: /^(money|budgets?|spending|expenses?|finances?|bills?|savings)$/,
+	travel: /^(trips?|travel|flights?|holidays?|vacations?|packing)$/,
+	exercise: /^(run|runs|running|workouts?|training|gym|fitness|exercises?|habits?)$/,
+	dates: /^(calendar|schedule|agenda|planner|birthdays?|events?)$/,
+	ideas: /^(ideas?|inspiration)$/,
+	plants: /^(plants?|garden|gardening)$/,
+	notes: /^(notes?|journal|diary|log)$/,
+} as const;
+export type Topic = keyof typeof TOPICS;
+
+/** What an app called `name` is about; `undefined` where no word says. */
+export function topicOf(name: string): Topic | undefined {
+	const words = name
+		.toLowerCase()
+		.replace(/\bto do\b/g, "to-do")
+		.split(/[^\p{L}\p{N}-]+/u);
+	return (Object.keys(TOPICS) as Topic[]).find((topic) => words.some((word) => TOPICS[topic].test(word)));
+}

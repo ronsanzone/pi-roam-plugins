@@ -39,7 +39,7 @@ import { BotMark } from "../contract.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const SHOTS = process.env.BOTS_SHOTS;
-const BROWSER = { timeout: 90_000, skip: process.env.CHROMIUM_BIN === undefined ? "no CHROMIUM_BIN" : false };
+const BROWSER = { timeout: 45_000, skip: process.env.CHROMIUM_BIN === undefined ? "no CHROMIUM_BIN" : false };
 const SMALL = `<!doctype html><title>List</title><ul id="l"></ul><script>pi.state.watch((s) => { l.textContent = Object.values(s).map((i) => i.title).join(", "); });</script>`;
 const LIST: Record<string, JsonValue> = {
 	"item:piranesi": { title: "Piranesi", kind: "book", status: "want", added: Date.now() - 3 * 864e5 },
@@ -69,6 +69,12 @@ const asOwner = async <R>(fn: (ctx: Scope) => Promise<R>): Promise<R> =>
 	(await page.server.client(page.as, context)).root(fn as never, context) as Promise<R>;
 const has = (selector: string) =>
 	`document.querySelector(${JSON.stringify(selector)})?.checkVisibility({ visibilityProperty: true }) === true`;
+/** Waits until the sheet has slid all the way up, as a press finds its rows only then: the slide starts a frame late. */
+const up = async () => {
+	await page.browser.wait(has("[data-bot-app]"));
+	await page.browser.evaluate("new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))");
+	await page.browser.wait(`document.querySelector("[data-bot-sheet]").getAnimations().length === 0`);
+};
 const says = (selector: string, text: string) =>
 	`(document.querySelector(${JSON.stringify(selector)})?.innerText ?? "").includes(${JSON.stringify(text)})`;
 const shot = async (name: string, wait = 900) => {
@@ -196,7 +202,7 @@ describe("a bot's apps", () => {
 		);
 		assert.ok(tall, "the title is as tall as a finger");
 		await b.click("button[data-bot-title]");
-		await b.wait(has("[data-bot-app]"));
+		await up();
 		await shot("phone-2-apps");
 		await b.click(`[data-bot-app="${widget}"]`);
 		await b.wait(has("[data-bot-app-title]"));
@@ -204,12 +210,13 @@ describe("a bot's apps", () => {
 		await b.wait(`document.querySelector("[data-bot-sheet]") === null`);
 		await shot("phone-3-consume", 6_000);
 		await b.click("[data-bot-opens]");
-		await b.wait(has("[data-bot-app]"));
+		await up();
 		await shot("phone-4-switch");
 		await b.click(`[data-bot-app]:not([data-bot-app="${widget}"])`);
 		await b.wait(says("[data-bot-app-title]", "To-do"));
 		await shot("phone-5-todo", 1_500);
 		await b.click("[data-bot-opens]");
+		await up();
 		await b.click("[data-bot-chat]");
 		await b.wait(has("button[data-bot-title]"));
 		await page.open(`/at/w/${other}`);
@@ -222,7 +229,7 @@ describe("a bot's apps", () => {
 		await shot("phone-7-sidebar-dark");
 		await page.open(`/at/w/${main}`);
 		await b.click("button[data-bot-title]");
-		await b.wait(has("[data-bot-app]"));
+		await up();
 		await shot("phone-2-apps-dark");
 		assert.deepEqual(b.errors, []);
 	});
@@ -252,7 +259,7 @@ describe("a bot's apps", () => {
 		await b.colorScheme("light");
 		await b.click("[data-coding-rail-collapse]");
 		await b.click("[data-bot-opens]");
-		await b.wait(has("[data-bot-app]"));
+		await up();
 		await shot("desktop-3-sidebar-collapsed");
 		assert.deepEqual(b.errors, []);
 	});
