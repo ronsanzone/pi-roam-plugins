@@ -175,6 +175,9 @@ const SignInsOfPerson = outletPlugin.local("sign-ins-of-person", {
 type Pair = {
 	readonly pair: string;
 	readonly app: string;
+	/** The device it runs on, by its own word, and who Tailscale says asks; both "" on this machine. */
+	readonly device: string;
+	readonly login: string;
 	readonly code: string;
 	readonly expiresAt: number;
 	state: "waiting" | "allowed" | "refused";
@@ -258,9 +261,35 @@ export function isLoopbackAddress(address: string | undefined): boolean {
 	return plain === "::1" || plain === "::ffff:7f00:1" || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(plain);
 }
 
-/** Pairing comes from this machine only: loopback, and not through a relay or allowed host. */
-export function localPairRequest(request: Pick<HttpRequest, "provenance" | "remoteAddress">): boolean {
-	return request.provenance.kind === "local" && isLoopbackAddress(request.remoteAddress);
+/**
+ * Who may ask to pair: a program on this machine, or one on the owner's tailnet. The latter comes through
+ * `tailscale serve`, which reaches Pi over loopback at the machine's ts.net name and says who signed in to Tailscale
+ * there (it drops such a header from outside, and sends none for Funnel's public requests). A relay's never pair.
+ */
+export function pairFrom(
+	request: Pick<HttpRequest, "provenance" | "remoteAddress" | "headers">,
+): { readonly kind: "here" } | { readonly kind: "tailnet"; readonly login: string } | undefined {
+	if (!isLoopbackAddress(request.remoteAddress)) return undefined;
+	if (request.provenance.kind === "local") return { kind: "here" };
+	if (request.provenance.kind !== "remote") return undefined;
+	if (!request.provenance.host.replace(/:\d+$/, "").endsWith(".ts.net")) return undefined;
+	const login = request.headers.get("tailscale-user-login")?.trim() ?? "";
+	return login === "" ? undefined : { kind: "tailnet", login: login.slice(0, 200) };
+}
+
+/** A device's name as an app gives it, or "" on Pi's own machine. */
+function deviceName(raw: unknown): string {
+	return typeof raw === "string" ? raw.trim().slice(0, 100) : "";
+}
+
+/** A folder as sessions are kept by: the same path on another device is another folder. */
+function folderKey(device: string, folder: string): string {
+	return device === "" ? folder : `${device}:${folder}`;
+}
+
+/** What a waiting pair and its sign-in go by: an app on another device is another one. */
+function subjectOf({ app, device }: { readonly app: string; readonly device: string }): string {
+	return device === "" ? app : `${app} on ${device}`;
 }
 
 function errorMessage(error: unknown): string {
@@ -474,7 +503,7 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 		const now = Date.now();
 		const waiting = [...pairs.values()]
 			.filter((pair) => pair.state === "waiting" && pair.expiresAt > now)
-			.map(({ pair, app, code }) => ({ pair, app, code }));
+			.map((each) => ({ pair: each.pair, app: subjectOf(each), code: each.code, login: each.login }));
 		await root(async (root) => {
 			const store = await root.get(PairingStore, {});
 			try {
@@ -490,7 +519,7 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 		if (pair === undefined) return;
 		clearPairTimer(pair);
 		pairs.delete(id);
-		if (pair.state === "waiting" && waitingByApp.get(pair.app) === id) waitingByApp.delete(pair.app);
+		if (pair.state === "waiting" && waitingByApp.get(subjectOf(pair)) === id) waitingByApp.delete(subjectOf(pair));
 	};
 
 	const expirePair = async (id: string): Promise<void> => {
@@ -506,7 +535,7 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 		pair.state = state;
 		pair.token = token;
 		clearPairTimer(pair);
-		if (waitingByApp.get(pair.app) === pair.pair) waitingByApp.delete(pair.app);
+		if (waitingByApp.get(subjectOf(pair)) === pair.pair) waitingByApp.delete(subjectOf(pair));
 		// A resolved pair answers one poll, then stays only until this timer clears it if never polled.
 		pair.timer = setTimeout(() => dropPair(pair.pair), PAIR_MS);
 		pair.timer.unref?.();
@@ -631,11 +660,13 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 		person: PersonId,
 		app: string,
 		folder: string,
+		device: string,
 		ctx: Scope,
 	): Promise<SessionRecord> => {
+		const key = folderKey(device, folder);
 		const store = await ctx.get(OutletStore, {});
 		try {
-			const existing = await store.find({ person, app, folder }, ctx);
+			const existing = await store.find({ person, app, folder: key }, ctx);
 			const things = await ctx.get(Things, {});
 			try {
 				if (existing !== null && (await sessionLive(existing.session, ctx))) {
@@ -658,18 +689,28 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 					SessionWorkspace,
 					{
 						workspace: pi,
-						name: sessionName(app, folder),
+						name: device === "" ? sessionName(app, folder) : `${sessionName(app, folder)} on ${device}`,
 						input: {
 							model,
-							location: { kind: "folder", location: { machine, folder } },
+							location: device === "" ? { kind: "folder", location: { machine, folder } } : null,
 						},
 						by: { kind: "person", person },
 					},
 					ctx,
 				);
 				const session = sessionOf(made.workspace);
+				// The code is on the app's device. Its agent works nowhere here, or it would read and change another copy
+				// of it; what the app shows it comes through the app's own tools.
+				if (device !== "") {
+					await withAgent(session, ctx, async (agent) => {
+						const configure = withTicks(agent, "configure");
+						if (configure === undefined) throw forbidden("outlet: you may not configure this session");
+						const main = (await until(agent.main, (value) => value !== undefined, ctx)) ?? ROOT_MAIN;
+						await configure.moveLocation({ conversation: main, location: null }, ctx);
+					});
+				}
 				const thing = await makeOutletThing(things, session, app, person, ctx);
-				const row: SessionRecord = { person, app, folder, machine, session, thing };
+				const row: SessionRecord = { person, app, folder: key, machine, session, thing };
 				await store.save(row, ctx);
 				return row;
 			} finally {
@@ -680,11 +721,17 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 		}
 	};
 
-	const ensureSession = (person: PersonId, app: string, folder: string, ctx: Scope): Promise<SessionRecord> => {
-		const key = `${person}\0${app}\0${folder}`;
+	const ensureSession = (
+		person: PersonId,
+		app: string,
+		folder: string,
+		device: string,
+		ctx: Scope,
+	): Promise<SessionRecord> => {
+		const key = `${person}\0${app}\0${folderKey(device, folder)}`;
 		const running = ensuring.get(key);
 		if (running !== undefined) return running;
-		const made = doEnsureSession(person, app, folder, ctx).finally(() => ensuring.delete(key));
+		const made = doEnsureSession(person, app, folder, device, ctx).finally(() => ensuring.delete(key));
 		ensuring.set(key, made);
 		return made;
 	};
@@ -1227,7 +1274,7 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 				const folder = raw.folder.trim();
 				let row: SessionRecord;
 				try {
-					row = await ensureSession(principal.person, appName, folder, ctx);
+					row = await ensureSession(principal.person, appName, folder, deviceName(raw.device), ctx);
 				} catch (error) {
 					socket.close(1008, reasonOf(errorMessage(error)));
 					return;
@@ -1492,7 +1539,7 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 					const signIns = await ctx.get(SignIns, {});
 					try {
 						const previous = await signIns.rows.ofIdentity.page(
-							{ provider: "outlet", subject: pair.app },
+							{ provider: "outlet", subject: subjectOf(pair) },
 							100,
 							ctx,
 						);
@@ -1501,8 +1548,8 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 								person: principal.person,
 								name: principal.name,
 								provider: "outlet",
-								subject: pair.app,
-								label: `${pair.app} on this Mac`,
+								subject: subjectOf(pair),
+								label: pair.device === "" ? `${pair.app} on this Mac` : subjectOf(pair),
 								kind: "device",
 							},
 							ctx,
@@ -1535,19 +1582,27 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 	);
 
 	const postPair = async (request: HttpRequest): Promise<HttpResponse> => {
-		if (!localPairRequest(request)) return { kind: "error" as const, status: 403 };
+		const from = pairFrom(request);
+		if (from === undefined) return { kind: "error" as const, status: 403 };
 		const body = await request.json();
 		const app = isObject(body) && typeof body.app === "string" ? body.app.trim() : "";
 		if (app === "" || app.length > 200) {
 			return { kind: "error" as const, status: 400, message: "app is required" };
 		}
-		const old = waitingByApp.get(app);
+		const device = isObject(body) ? deviceName(body.device) : "";
+		if (from.kind === "tailnet" && device === "") {
+			return { kind: "error" as const, status: 400, message: "device is required from another machine" };
+		}
+		const login = from.kind === "tailnet" ? from.login : "";
+		const old = waitingByApp.get(subjectOf({ app, device }));
 		if (old !== undefined) dropPair(old);
 		const id = uuidv7();
 		const code = String(randomInt(0, 10_000)).padStart(4, "0");
 		const pair: Pair = {
 			pair: id,
 			app,
+			device,
+			login,
 			code,
 			expiresAt: Date.now() + PAIR_MS,
 			state: "waiting",
@@ -1557,13 +1612,13 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 		}, PAIR_MS);
 		pair.timer.unref?.();
 		pairs.set(id, pair);
-		waitingByApp.set(app, id);
+		waitingByApp.set(subjectOf(pair), id);
 		await publishWaiting();
 		return { kind: "json" as const, value: { pair: id, code } as unknown as JsonValue };
 	};
 
 	const getPair = async (request: HttpRequest): Promise<HttpResponse> => {
-		if (!localPairRequest(request)) return { kind: "error" as const, status: 403 };
+		if (pairFrom(request) === undefined) return { kind: "error" as const, status: 403 };
 		const id = request.params.id ?? "";
 		const pair = pairs.get(id);
 		if (pair === undefined) return { kind: "json" as const, value: { state: "gone" } as unknown as JsonValue };

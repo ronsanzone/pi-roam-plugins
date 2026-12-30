@@ -81,8 +81,8 @@ export const OutletKind = outletPlugin.thing("app", {
 	input: obj({ app: str() }),
 });
 
-/** A waiting pair, as the card shows it. */
-export const PairWaiting = obj({ pair: str(), app: str(), code: str() });
+/** A waiting pair, as the card shows it. `login`: who asks over Tailscale, "" on this machine. */
+export const PairWaiting = obj({ pair: str(), app: str(), code: str(), login: str() });
 
 /** A waiting pair (see `PairWaiting`). */
 export type PairWaiting = Static<typeof PairWaiting>;

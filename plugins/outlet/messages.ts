@@ -6,6 +6,7 @@ export const messages = outletPlugin.messages({
 		tickRead: "See the app connected to this session",
 		tickUse: "Use the app's tools",
 		wants: (app: string) => `${app} wants to use this Pi`,
+		overTailscale: (login: string) => `From another device, over Tailscale as ${login}`,
 		code: "Code",
 		allow: "Allow",
 		refuse: "Refuse",

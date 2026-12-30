@@ -11,7 +11,8 @@ without the agent, ask the session's agent, and offer its own tools to that agen
 Turn the plugin on:
 **Settings → This Pi → Plugins → Yours**, or `pi-roam plugin on ronsanzone.outlet`.
 
-An app asks to pair with `POST /x/ronsanzone.outlet/pair` and `{ "app": "<name>" }`, from this machine only. Roam shows
+An app asks to pair with `POST /x/ronsanzone.outlet/pair` and `{ "app": "<name>" }`, from this machine, or with
+`"device": "<its name>"` from another machine of the tailnet (see below). Roam shows
 a card at the bottom of whatever page an owner has open: **"<app> wants to use this Pi"**, its 4-digit code, **Allow**
 and **Refuse**. One pair waits per app name, for five minutes. Allowing issues a device sign-in for that person, labelled
 `<app> on this Mac` and listed under **Your settings → Sign-ins**; its previous sign-in for that app is ended. The app's
@@ -21,6 +22,17 @@ The app connects to `ws://127.0.0.1:<port>/x/ronsanzone.outlet/socket` with `Aut
 are the Outlet protocol v1: `hello` (app, version, folder, tools), `complete` (one model call,
 no agent), `ask` (a message to the session's agent), `stop`, `result`, `model`; and Roam answers `ready`, `delta`, `step`,
 `done`, `failed` and `call`.
+
+## From another device
+
+A program on another machine reaches Pi through `tailscale serve`, at the machine's `ts.net` name, with TLS. It may ask
+to pair when Tailscale says who is signed in there (`Tailscale-User-Login`, which `tailscale serve` sets itself and
+Funnel never does); requests by any other outside name, or through a relay such as Radius, are refused. The card then
+names the device and that login. `wss://<name>.ts.net:<port>/x/ronsanzone.outlet/socket` is the same socket.
+
+Its `hello` carries the same `device`. The app there has a sign-in and a session of its own, beside those of the same
+app and folder on Pi's machine. That session works nowhere (it has no folder): the code is on the other device, and the
+app offers tools that read it.
 
 ## Protocol
 
@@ -65,7 +77,8 @@ streams.
 
 ## Limits
 
-- Pairing is accepted only from loopback; the socket is whatever the sign-in admits.
+- Pairing is accepted from this machine and its tailnet; the socket is whatever the sign-in admits. The device's name is
+  its own word; the login is Tailscale's.
 - App tool `result` carries `ok` and `error` only, as v1 says; an answer is cut at 100 KB with a note. A tool name
   that is not a code-mode identifier is offered to the agent with other characters turned into `_`; calls still go to
   the app's original name.

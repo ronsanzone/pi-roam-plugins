@@ -33,6 +33,13 @@
 	overflow-wrap: anywhere;
 }
 
+.from {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	overflow-wrap: anywhere;
+}
+
 .codeRow {
 	display: flex;
 	align-items: baseline;

@@ -41,7 +41,7 @@ function PairCard({
 	entry,
 	pairing,
 }: {
-	readonly entry: { readonly pair: string; readonly app: string; readonly code: string };
+	readonly entry: { readonly pair: string; readonly app: string; readonly code: string; readonly login: string };
 	readonly pairing: Held<typeof Pairing>["plain"];
 }) {
 	const { t } = useMessages(messages);
@@ -49,6 +49,7 @@ function PairCard({
 	return (
 		<section aria-label={t("wants", entry.app)} className={styles.card} data-outlet-card={entry.app} role="dialog">
 			<h2 className={styles.title}>{t("wants", entry.app)}</h2>
+			{entry.login !== "" && <p className={styles.from}>{t("overTailscale", entry.login)}</p>}
 			<div className={styles.codeRow}>
 				<span className={styles.codeLabel}>{t("code")}</span>
 				<code className={styles.code}>{entry.code}</code>

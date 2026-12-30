@@ -2,7 +2,8 @@
 // a forced tool, ask with the app's tool called in the middle, stop, a dropped and a new socket, and a revoked sign-in.
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
-import { cp, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
@@ -12,12 +13,13 @@ import {
 	type SessionId,
 	type SignInId,
 	ThingsList,
+	until,
 	Workspace,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
-import { Things, WebSocket as WsClient } from "@earendil-works/pi-roam/v1/server";
+import { callerKey, SessionAccess, Things, WebSocket as WsClient } from "@earendil-works/pi-roam/v1/server";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
-import { AgentConversation, ROOT_MAIN, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { AgentConversation, AgentKind, ROOT_MAIN, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { MySignIns } from "@earendil-works/pi-roam/v1/sign-in";
 import {
 	callAnswer,
@@ -30,7 +32,7 @@ import {
 	testServer,
 } from "@earendil-works/pi-roam/v1/testing";
 import { OutletKind, Pairing } from "../contract.ts";
-import { isLoopbackAddress, localPairRequest } from "../server.ts";
+import { isLoopbackAddress, pairFrom } from "../server.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 type Scope = Parameters<Parameters<TestServer["host"]["root"]>[0]>[0];
@@ -95,7 +97,24 @@ async function install(): Promise<void> {
 beforeEach(async () => {
 	folder = await realpath(await mkdtemp(join(tmpdir(), "outlet-")));
 	await install();
-	t = await testServer({ plugins: [join(folder, "plugin")], shipped: [providerPlugin] }, context);
+	// Admits two outside names, as the plugin for `tailscale serve` does on the person's Pi.
+	const hosts = join(folder, "hosts");
+	await mkdir(hosts);
+	await writeFile(
+		join(hosts, "plugin.json"),
+		JSON.stringify({ name: "test.hosts", version: "0.1.0", title: "Hosts", description: "Two outside names." }),
+	);
+	await writeFile(
+		join(hosts, "server.ts"),
+		`import { contribute, defineFacet, plugin } from "@earendil-works/pi-roam/v1";
+import { Http } from "@earendil-works/pi-roam/v1/server";
+export default defineFacet((host) => {
+	contribute(host, plugin("test.hosts").id("hosts"), (self) => {
+		self.contribute(Http, self.derive([], () => ({ hosts: ["mini.tail1.ts.net:10000", "pi.example.com"] })));
+	});
+});`,
+	);
+	t = await testServer({ plugins: [join(folder, "plugin"), hosts], shipped: [providerPlugin] }, context);
 	owner = await machineOwner(t, context);
 	ownerClient = await t.client(owner, context);
 	pi = await asServer(async (ctx) => (await ctx.get(Things, {})).pi({}, ctx));
@@ -319,8 +338,19 @@ it("only loopback pairs, one waiting pair per app, and only an owner allows", as
 	assert.equal(isLoopbackAddress("127.0.0.1"), true);
 	assert.equal(isLoopbackAddress("::1"), true);
 	assert.equal(isLoopbackAddress("10.0.0.2"), false);
-	assert.equal(localPairRequest({ provenance: { kind: "local" }, remoteAddress: "127.0.0.1" }), true);
-	assert.equal(localPairRequest({ provenance: { kind: "remote", host: "x" }, remoteAddress: "127.0.0.1" }), false);
+	const headers = new Headers({ "tailscale-user-login": "me@example.com" });
+	const remote = { kind: "remote", host: "mini.tail1.ts.net:10000" } as const;
+	assert.deepEqual(pairFrom({ provenance: { kind: "local" }, remoteAddress: "127.0.0.1", headers }), { kind: "here" });
+	assert.equal(pairFrom({ provenance: { kind: "local" }, remoteAddress: "10.0.0.2", headers }), undefined);
+	assert.equal(pairFrom({ provenance: remote, remoteAddress: "10.0.0.2", headers }), undefined);
+	assert.equal(
+		pairFrom({
+			provenance: { kind: "relayed", relay: "radius", origin: "https://x.ts.net" },
+			remoteAddress: "127.0.0.1",
+			headers,
+		}),
+		undefined,
+	);
 
 	const first = await pair("Sketch");
 	assert.match(first.code, /^\d{4}$/);
@@ -898,6 +928,104 @@ it("an app that starts again and counts its questions from one again gets every 
 		socket.close();
 		await socket.closed();
 	}
+});
+
+/** A request as `tailscale serve` passes it on: over loopback, by the machine's outside name. */
+function outside(
+	host: string,
+	path: string,
+	login: string | undefined,
+	body?: object,
+): Promise<{ status: number; json: Record<string, unknown> }> {
+	return new Promise((resolve, reject) => {
+		const headers: Record<string, string> = { host, "content-type": "application/json" };
+		if (login !== undefined) headers["tailscale-user-login"] = login;
+		const req = httpRequest(
+			{
+				host: "127.0.0.1",
+				port: t.port,
+				path: `/x/ronsanzone.outlet/pair${path}`,
+				method: body ? "POST" : "GET",
+				headers,
+			},
+			(res) => {
+				let text = "";
+				res.on("data", (part) => {
+					text += String(part);
+				});
+				res.on("end", () => {
+					let json: Record<string, unknown> = {};
+					try {
+						json = JSON.parse(text);
+					} catch {}
+					resolve({ status: res.statusCode ?? 0, json });
+				});
+			},
+		);
+		req.on("error", reject);
+		req.end(body ? JSON.stringify(body) : undefined);
+	});
+}
+
+it("an app on another device pairs over Tailscale only, beside this machine's, and its agent works nowhere here", async () => {
+	const mini = "mini.tail1.ts.net:10000";
+	const ask = { app: "Sketch", device: "Laptop" };
+	assert.equal((await outside(mini, "", undefined, ask)).status, 403);
+	assert.equal((await outside("pi.example.com", "", "me@example.com", ask)).status, 403);
+	assert.equal((await outside(mini, "", "me@example.com", { app: "Sketch" })).status, 400);
+
+	const here = await tokenFor("Sketch");
+	const made = await outside(mini, "", "me@example.com", ask);
+	assert.equal(made.status, 200);
+	await asOwner(async (ctx) => {
+		const pairing = await ctx.get(Pairing, {});
+		try {
+			const waiting = await until(pairing.waiting, (rows) => rows.length > 0, ctx);
+			assert.deepEqual(waiting, [
+				{ pair: made.json.pair, app: "Sketch on Laptop", code: made.json.code, login: "me@example.com" },
+			]);
+		} finally {
+			pairing.release();
+		}
+	});
+	await allow(made.json.pair as string);
+	assert.equal((await outside(mini, `/${made.json.pair}`, undefined)).status, 403);
+	const there = (await outside(mini, `/${made.json.pair}`, "me@example.com")).json.token as string;
+
+	const provider = await modelProvider(["Hello."], "Devices");
+	const local = new AppSocket(here);
+	const mine = await hello(local, "Sketch");
+	const far = new AppSocket(there);
+	await far.open();
+	far.send({ t: "hello", app: "Sketch", version: "1", folder, device: "Laptop", tools: [GLOW] });
+	const ready = await far.next((frame) => frame.t === "ready");
+	assert.notEqual(ready.session, mine.session);
+	const placeOf = (session: unknown) =>
+		asOwner(async (ctx) => {
+			const access = await ctx.get(SessionAccess, {
+				session: session as SessionId,
+				callerKey: callerKey({ kind: "person", person: owner.person } as never),
+			});
+			const answer = await until(access.answer, (value) => value !== undefined, ctx);
+			const agent = await ctx.get(AgentKind.contract, {
+				workspace: session as SessionId,
+				thing: answer!.agentThing,
+			});
+			try {
+				return (await until(agent.location, (value) => value !== undefined, ctx)) ?? null;
+			} finally {
+				agent.release();
+				access.release();
+			}
+		});
+	assert.equal(await placeOf(ready.session), null);
+	assert.equal((await placeOf(mine.session))?.folder, folder);
+
+	far.send({ t: "model", provider, model: "faux-1", thinking: "off" });
+	far.send({ t: "ask", id: "1", text: "Hi" });
+	assert.equal((await far.next((frame) => frame.t === "done" || frame.t === "failed")).text, "Hello.");
+	local.close();
+	far.close();
 });
 
 it("an app tool call with no app connected says no app is connected", async () => {
