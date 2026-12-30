@@ -451,7 +451,191 @@ section[data-coding-section="ronsanzone.bots.chats"] ~ section[data-coding-secti
 	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
 }
 
+/* A bot's apps: small signs in its own colour, as squares like the ones it is made of. */
+
+.sign {
+	display: inline-grid;
+	flex: none;
+	place-items: center;
+	inline-size: 20px;
+	block-size: 20px;
+	border-radius: 5px;
+	background: color-mix(
+		in oklab,
+		var(--semantic-color-background-fill-primary) 18%,
+		var(--semantic-color-background-canvas)
+	);
+	color: color-mix(in oklab, var(--semantic-color-background-fill-primary) 45%, var(--semantic-color-text-primary));
+	font: var(--semantic-typography-ui-tertiary);
+	font-weight: 700;
+	line-height: 1;
+}
+
+.chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	padding: 2px var(--rail-row-end) 6px calc(var(--rail-row-start) - 6px);
+}
+
+.chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-inline-size: 0;
+	max-inline-size: 100%;
+	min-block-size: 28px;
+	padding-inline: 4px 8px;
+	border-radius: var(--semantic-dimension-radius-small);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	text-decoration: none;
+}
+
+.chip[aria-current] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+
+.chipName {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.tiles {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+	gap: 8px;
+	padding: 8px 0 12px;
+}
+
+.tile {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+	min-inline-size: 0;
+	padding: 8px 4px;
+	border-radius: var(--semantic-dimension-radius-small);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: center;
+	text-decoration: none;
+}
+
+.tile .sign {
+	inline-size: 60px;
+	block-size: 60px;
+	border-radius: 14px;
+	font-size: 28px;
+}
+
+.tileName {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+
+/* The bot itself at its sheet's head, as in the sidebar. */
+[data-bot-sheet] span:has(> .face) {
+	inline-size: auto;
+	block-size: auto;
+	background: none;
+
+	& > .face {
+		inline-size: 40px;
+		block-size: 40px;
+	}
+}
+
+/* A widget opened as an app is the page: no line of versions over it, unless there is something to say on it, and to
+ * the edges on a phone. */
+:root[data-bot-app-shown] {
+	& [data-html-widgets-view] > :first-child:not(:has([data-html-widgets-errors], [data-html-widgets-newest])) {
+		display: none;
+	}
+
+	@media (width < 48rem) {
+		&
+			:is([data-coding-hosted], [data-coding-hosted-view], :has(> [data-coding-hosted])):has(
+				[data-html-widgets-view]
+			) {
+			margin-inline-end: 0;
+			padding: 0;
+		}
+	}
+}
+
+.toChat {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: 48px;
+	padding-inline: var(--semantic-dimension-space-padding-small);
+	border-radius: var(--semantic-dimension-radius-small);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+	text-decoration: none;
+}
+
+:is(.chip, .tile, .toChat, .barOpens):focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+}
+
+@media (hover: hover) {
+	:is(.chip, .tile, .toChat, .barOpens):not([aria-current]):hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
+}
+
+@media (width < 48rem) {
+	.chip {
+		min-block-size: 44px;
+		font: var(--semantic-typography-ui-primary);
+	}
+
+	.chip .sign {
+		inline-size: 26px;
+		block-size: 26px;
+		font-size: 14px;
+	}
+}
+
 /* The title bar */
+
+.barOpens {
+	min-block-size: 40px;
+	padding-inline: 4px;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.barOpens > svg:last-child {
+	flex: none;
+	inline-size: 16px;
+	block-size: 16px;
+	color: var(--semantic-color-icon-secondary);
+}
+
+button.barFace {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+}
+
+/* As tall as a finger, and centred: the bar's own title cuts at its line. */
+h1:has(> .barTitle) {
+	align-self: center;
+	overflow: visible;
+}
 
 .barTitle {
 	display: inline-flex;
