@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.6.0]
+
+### Added
+
+- A bot has apps: the widgets, documents and boards that live in its project. On a phone, or with the sidebar collapsed,
+  press the bot to see them, with the way to its chat below. In the sidebar they stand under it.
+- To make something in a chat an app, use **Move…** on it and pick the bot's project. It keeps its data, and every chat of
+  the project can use it.
+
+### Changed
+
+- With apps, a press on the bot in the title bar opens them instead of its chat. With an answer or a failure waiting, it
+  still opens that chat.
+
 ## [0.5.1]
 
 ### Fixed

@@ -191,13 +191,10 @@ describe("a bot's apps", () => {
 		await b.wait(says("body", "Done: the train"));
 		await b.wait(has("button[data-bot-title]"));
 		await shot("phone-1-chat");
-		assert.equal(
-			await b.evaluate(
-				`(() => { const { left, width, top, height } = document.querySelector("button[data-bot-title]").getBoundingClientRect(); return [top + 2, top + height - 2].every((y) => document.elementFromPoint(left + width / 2, y)?.closest("button[data-bot-title]")) && height >= 40; })()`,
-			),
-			true,
-			"the title is as tall as a finger",
+		const tall = await b.evaluate<boolean>(
+			`(() => { const { left, width, top, height } = document.querySelector("button[data-bot-title]").getBoundingClientRect(); return [top + 2, top + height - 2].every((y) => document.elementFromPoint(left + width / 2, y)?.closest("button[data-bot-title]")) && height >= 40; })()`,
 		);
+		assert.ok(tall, "the title is as tall as a finger");
 		await b.click("button[data-bot-title]");
 		await b.wait(has("[data-bot-app]"));
 		await shot("phone-2-apps");
