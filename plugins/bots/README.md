@@ -4,7 +4,15 @@ Shows a project in the sidebar as a figure with its status and the latest line i
 
 To switch it on for a project, open the project's **⋯** and choose **Show as a bot**. **Show as a project** reverses it. Only you see the bot; the project doesn't change.
 
-A press on the bot opens the chat with the bot's name, or its first chat. The number beside it opens the others.
+In the sidebar, a press on the bot opens the chat with the bot's name, or its first chat. The number beside it opens the others.
+
+## Apps
+
+Widgets, documents and boards that live in the project itself are the bot's apps. They stand under the bot in the
+sidebar. On a phone, or with the sidebar collapsed, a press on the bot opens them, with the way to its chat below.
+
+To make something in a chat an app, open the chat's Settings, choose **Move…** in its **⋯**, then the bot's project. It keeps its data, and
+every chat of the project can use it. **Move…** back to a chat reverses it.
 
 ## Status
 

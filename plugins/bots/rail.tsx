@@ -18,14 +18,16 @@ import {
 	usePopup,
 } from "@earendil-works/pi-roam/v1/web";
 import type { CodingRailSection, RailAction, RailModel, RailRow } from "@earendil-works/pi-roam/v1/web/coding";
-import { reasonOf, SessionMark, TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
+import { reasonOf, SessionMark } from "@earendil-works/pi-roam/v1/web/sessions";
 import { WorkingMark } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useId, useMemo, useState } from "react";
+import { AppChips, useApps } from "./apps.tsx";
 import styles from "./bots.module.css";
 import { Bubble } from "./bubble.tsx";
 import { Face } from "./face.tsx";
 import { messages } from "./messages.ts";
 import { botsPlugin } from "./plugin.ts";
+import { Status } from "./status.tsx";
 import { type Bot, isBot, markBot, useBot, useMarking, useNoteRoot, useOpen, useSeen } from "./use-bot.ts";
 
 type SectionProps = { readonly root: WorkspaceId; readonly model: RailModel };
@@ -82,6 +84,7 @@ function BotItem({ row, model, turn }: { readonly row: PlaceRow; readonly model:
 	const bot = useBot(row.name, held?.children ?? []);
 	const [open, setOpen] = useOpen(row.workspace);
 	const { main, standing } = bot;
+	const apps = useApps(row.workspace);
 	const rows = held === undefined ? [] : model.level(held).sessions;
 	const mainRow = rows.find((each) => each.workspace === main?.workspace) ?? row;
 	const selected = model.state.useSelected(mainRow);
@@ -123,39 +126,10 @@ function BotItem({ row, model, turn }: { readonly row: PlaceRow; readonly model:
 				)}
 			</div>
 			<Bubble standing={standing} />
+			<AppChips apps={apps} model={model} path={row.path} project={row.workspace} />
 			{open && others > 0 ? <BotChats main={main?.workspace} model={model} others={others} row={row} /> : null}
 		</div>
 	);
-}
-
-/** A bot's line under its name: which chat its mood comes from, else since when it is free. */
-function Status({ bot: { main, standing, lastAt } }: { readonly bot: Bot }) {
-	const { t } = useMessages(messages);
-	const { mood, chat, others } = standing;
-	const elsewhere = chat !== undefined && chat.workspace !== main?.workspace;
-	switch (mood) {
-		case "working": {
-			const where = elsewhere ? chat.name : t("working");
-			return others === 0 ? where : t("workingMore", where, `${others}`);
-		}
-		case "answer":
-			return elsewhere ? t("answerIn", chat.name) : t("answer");
-		case "failed":
-			return elsewhere ? t("failedIn", chat.name) : t("failed");
-		case "idle":
-		case "asleep":
-			return (
-				<>
-					{t(mood === "idle" ? "free" : "quiet")}
-					{lastAt === undefined ? null : (
-						<>
-							{" · "}
-							<TimeAgo at={lastAt} />
-						</>
-					)}
-				</>
-			);
-	}
 }
 
 /** The rail's own marks at the row's end: an answer to read first, as the face and the bubble already show the work. */
@@ -237,6 +211,11 @@ function BotChats({
 				if (level.workspace !== row.workspace) return level;
 				const sessions = level.sessions.filter((each) => each.workspace !== main);
 				return { ...level, sessions: all ? sessions : sessions.slice(0, FEW) };
+			},
+			// Its apps show above its chats already.
+			things: (workspace, ...rest) => {
+				const things = model.things(workspace, ...rest);
+				return workspace === row.workspace && things.kind === "ready" ? { ...things, content: [] } : things;
 			},
 		}),
 		[model, row, main, all],
