@@ -884,6 +884,22 @@ it("an ask whose socket drops keeps running in the session, and a new socket get
 	second.close();
 });
 
+it("an app that starts again and counts its questions from one again gets every answer", async () => {
+	const provider = await modelProvider(["First answer.", "Second answer."], "Restart");
+	const token = await tokenFor("Sketch");
+	for (const want of ["First answer.", "Second answer."]) {
+		const socket = new AppSocket(token);
+		await hello(socket, "Sketch");
+		socket.send({ t: "model", provider, model: "faux-1", thinking: "off" });
+		socket.send({ t: "ask", id: "1", text: "What is this?" });
+		const done = await socket.next((frame) => (frame.t === "done" || frame.t === "failed") && frame.id === "1");
+		assert.equal(done.t, "done");
+		assert.equal(done.text, want);
+		socket.close();
+		await socket.closed();
+	}
+});
+
 it("an app tool call with no app connected says no app is connected", async () => {
 	const token = await tokenFor("Sketch");
 	const socket = new AppSocket(token);

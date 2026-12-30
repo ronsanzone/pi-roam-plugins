@@ -1,6 +1,6 @@
 // The outlet on the server: pairing routes, the app socket, one session per app and folder, the app's tools on that
 // session's outlet thing, and the bridge between the socket and the session's worker.
-import { randomInt } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { basename } from "node:path";
 import {
 	type Admit,
@@ -1025,7 +1025,8 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 					{
 						text: sentText,
 						author: { kind: "person", person: principal.person, name: principal.name },
-						requestId: `outlet:${id}`,
+						// An app counts its ids from the start again each time it runs: they name nothing beyond its socket.
+						requestId: `outlet:${randomUUID()}`,
 					},
 					root,
 				);
