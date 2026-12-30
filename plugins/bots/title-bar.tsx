@@ -7,11 +7,20 @@
 // it there instead, in every chat and on every page, and it speaks from there.
 import type { ChildRow, SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
-import { createPortal, useLinks, useLocate, useMessages, useWorkspace } from "@earendil-works/pi-roam/v1/web";
+import {
+	createPortal,
+	KeyboardArrowDownIcon,
+	type Target,
+	useLinks,
+	useLocate,
+	useMessages,
+	useWorkspace,
+} from "@earendil-works/pi-roam/v1/web";
 import { TitleBarItem, TitleBarTitle, type TitleBarViewProps } from "@earendil-works/pi-roam/v1/web/chrome";
 import type { CodingScreenTitleProps } from "@earendil-works/pi-roam/v1/web/coding";
 import { SessionMark } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { AppSign, BotSheet, useApps } from "./apps.tsx";
 import styles from "./bots.module.css";
 import { Bubble } from "./bubble.tsx";
 import { Face } from "./face.tsx";
@@ -65,10 +74,45 @@ function Placed({ bot }: { readonly bot: ChildRow }) {
 
 /** The title of what the coding app shows (see the file's head); the built-in's wherever no bot is concerned. */
 export function ScreenTitle({ shows, BuiltIn }: CodingScreenTitleProps) {
-	return shows.kind === "session" ? (
-		<SessionTitle BuiltIn={BuiltIn} session={shows.session} />
+	if (shows.kind === "session") return <SessionTitle BuiltIn={BuiltIn} session={shows.session} />;
+	return shows.target.kind === "thing" ? (
+		<AppTitle builtIn={<BuiltIn shows={shows} />} target={shows.target} />
 	) : (
 		<BuiltIn shows={shows} />
+	);
+}
+
+/** A bot's app: its sign and name, and the bot where every chat has it. */
+function AppTitle({
+	target,
+	builtIn,
+}: {
+	readonly target: Target & { readonly kind: "thing" };
+	readonly builtIn: React.ReactNode;
+}) {
+	const located = useLocate(target);
+	const root = located.kind === "ready" ? located.path[0]?.workspace : undefined;
+	useNoteRoot(root);
+	const bot = useFirstBot(root);
+	const placed = usePlace() !== null;
+	if (located.kind !== "ready" || located.placement !== "here" || bot?.workspace !== target.workspace) return builtIn;
+	const { name } = located.row;
+	return (
+		<>
+			<TitleBarTitle
+				title={
+					<span className={styles.barTitle} data-bot-app-title="">
+						<AppSign name={name} />
+						<span className={styles.barName}>{name}</span>
+					</span>
+				}
+			/>
+			{placed ? null : (
+				<TitleBarItem id={FACE_ITEM}>
+					<Placed bot={bot} />
+				</TitleBarItem>
+			)}
+		</>
 	);
 }
 
@@ -104,16 +148,7 @@ function WithBot({
 		true,
 	);
 	if (bot.main?.workspace === shown)
-		return (
-			<TitleBarTitle
-				title={
-					<span className={styles.barTitle} data-bot-title="">
-						<Face bust mood={bot.standing.mood} turn={0} />
-						<span className={styles.barName}>{row.name}</span>
-					</span>
-				}
-			/>
-		);
+		return <TitleBarTitle title={<OwnTitle bot={bot} name={row.name} project={row.workspace} />} />;
 	if (placed) return builtIn;
 	return (
 		<>
@@ -121,6 +156,40 @@ function WithBot({
 			<TitleBarItem id={FACE_ITEM}>
 				<BarFace bot={bot} name={row.name} project={row.workspace} session={shown} />
 			</TitleBarItem>
+		</>
+	);
+}
+
+/** The title of the bot's own chat: with apps, a press opens them. */
+function OwnTitle({ bot, name, project }: { readonly bot: Bot; readonly name: string; readonly project: WorkspaceId }) {
+	const { t } = useMessages(messages);
+	const apps = useApps(project);
+	const [open, setOpen] = useState(false);
+	const title = (
+		<>
+			<Face bust mood={bot.standing.mood} turn={0} />
+			<span className={styles.barName}>{name}</span>
+		</>
+	);
+	if (apps.length === 0)
+		return (
+			<span className={styles.barTitle} data-bot-title="">
+				{title}
+			</span>
+		);
+	return (
+		<>
+			<button
+				aria-label={t("open", name)}
+				className={`${styles.barTitle} ${styles.barOpens}`}
+				data-bot-title=""
+				onClick={() => setOpen(true)}
+				type="button"
+			>
+				{title}
+				<KeyboardArrowDownIcon />
+			</button>
+			{open ? <BotSheet apps={apps} bot={bot} name={name} onClose={() => setOpen(false)} project={project} /> : null}
 		</>
 	);
 }
@@ -146,22 +215,41 @@ function BarFace({
 	const stand = useStand(session, at);
 	const heard = session === undefined || (stand !== undefined && stand.room >= SPEAKS);
 	const peeks = usePeek(at, heard);
+	const apps = useApps(project);
+	const [open, setOpen] = useState(false);
+	const figure = (
+		<>
+			<Face bust mood={standing.mood} turn={0} />
+			{unread && !news ? (
+				<span className={styles.barMark}>
+					<SessionMark status="unread" />
+				</span>
+			) : null}
+		</>
+	);
 	const face = (
 		<span className={styles.bar} data-bot-bar="">
-			<a
-				aria-label={
-					news ? `${t("goTo", name)}. ${t(standing.mood === "failed" ? "failed" : "answer")}` : t("goTo", name)
-				}
-				className={styles.barFace}
-				href={links.href({ kind: "workspace", workspace: (news ? standing.chat : main)?.workspace ?? project })}
-			>
-				<Face bust mood={standing.mood} turn={0} />
-				{unread && !news ? (
-					<span className={styles.barMark}>
-						<SessionMark status="unread" />
-					</span>
-				) : null}
-			</a>
+			{news || apps.length === 0 ? (
+				<a
+					aria-label={
+						news ? `${t("goTo", name)}. ${t(standing.mood === "failed" ? "failed" : "answer")}` : t("goTo", name)
+					}
+					className={styles.barFace}
+					href={links.href({ kind: "workspace", workspace: (news ? standing.chat : main)?.workspace ?? project })}
+				>
+					{figure}
+				</a>
+			) : (
+				<button
+					aria-label={t("open", name)}
+					className={styles.barFace}
+					data-bot-opens=""
+					onClick={() => setOpen(true)}
+					type="button"
+				>
+					{figure}
+				</button>
+			)}
 			{peeks && heard ? (
 				session === undefined ? (
 					<PlacedBubble standing={standing} />
@@ -171,9 +259,13 @@ function BarFace({
 			) : null}
 		</span>
 	);
-	if (stand === undefined) return face;
-	stand.element.style.setProperty("--bot-room", `${stand.room}px`);
-	return createPortal(face, stand.element);
+	stand?.element.style.setProperty("--bot-room", `${stand.room}px`);
+	return (
+		<>
+			{stand === undefined ? face : createPortal(face, stand.element)}
+			{open ? <BotSheet apps={apps} bot={bot} name={name} onClose={() => setOpen(false)} project={project} /> : null}
+		</>
+	);
 }
 
 /** What it says from the page's own place: beside the subagents' summary where it would lie on it, else nothing. */

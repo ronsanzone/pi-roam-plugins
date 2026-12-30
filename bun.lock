@@ -20,7 +20,7 @@
     },
     "plugins/bots": {
       "name": "@ronsanzone/pi-roam-plugin-bots",
-      "version": "0.5.1",
+      "version": "0.6.0",
       "devDependencies": {
         "@earendil-works/pi-roam": "1.12.0",
       },

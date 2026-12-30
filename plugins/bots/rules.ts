@@ -166,3 +166,7 @@ export function roomOf(line: {
 	if (free < Math.max(basis, Math.min(chip, CHIP))) return undefined;
 	return Math.max(0, Math.floor(free - Math.max(basis, chip)));
 }
+
+/** An app's sign: the first letter of its name, past a "The". */
+export const signOf = (name: string): string =>
+	(name.replace(/^the\s+(?=\S)/i, "").match(/[\p{L}\p{N}]/u)?.[0] ?? "·").toUpperCase();

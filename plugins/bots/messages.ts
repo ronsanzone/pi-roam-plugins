@@ -17,6 +17,8 @@ export const messages = botsPlugin.messages({
 		hideChats: (name: string) => `Hide ${name}’s chats`,
 		more: (count: string) => `${count} more`,
 		fewer: "Show fewer",
+		open: (name: string) => `Open ${name}’s apps`,
+		chatWith: (name: string) => `Chat with ${name}`,
 		goTo: (name: string) => `Go to ${name}`,
 
 		working: "Working",
