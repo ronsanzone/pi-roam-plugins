@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.2]
+
+### Fixed
+
+- With an app open and the sidebar out of view, the bot's news no longer pushes the app's name out of the title bar. It
+  lifts its hat there and says nothing.
+
 ## [0.6.1]
 
 ### Changed
