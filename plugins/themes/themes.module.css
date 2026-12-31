@@ -166,8 +166,25 @@
 	background: color-mix(in oklab, var(--semantic-color-text-link) 24%, var(--semantic-color-background-canvas));
 }
 
-.window[data-skin="yohaku"] i:nth-child(2) {
+.window[data-skin="yohaku"]:not([data-width="narrow"], [data-width="wide"], [data-width="full"]) i:nth-child(2) {
 	inline-size: 74%;
+}
+
+/* Text width previews (`data-width`): wider or narrower side margins in the small page. */
+.window[data-width="narrow"] > :last-child {
+	padding-inline: 24%;
+}
+
+.window[data-width="default"] > :last-child {
+	padding-inline: 16%;
+}
+
+.window[data-width="wide"] > :last-child {
+	padding-inline: 9%;
+}
+
+.window[data-width="full"] > :last-child {
+	padding-inline: 4%;
 }
 
 .window b {

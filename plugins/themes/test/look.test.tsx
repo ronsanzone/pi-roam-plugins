@@ -14,10 +14,11 @@ import { Theme } from "@earendil-works/pi-roam/v1/web/chrome";
 import { waitFor } from "@testing-library/dom";
 import { setPreference } from "../../../shared/page-tests/preferences.ts";
 import { HEAD_SCRIPT, TINTED } from "../first-paint.ts";
-import { DarkTheme, LightTheme, Look, Papers, TintInterface } from "../preferences.ts";
+import { DarkTheme, LightTheme, Look, Papers, TextWidth, TintInterface } from "../preferences.ts";
 import { SKIN } from "../skins.ts";
 import { themeOf } from "../themes/catalogue.ts";
 import { ThemesSection } from "../themes-section.tsx";
+import { WIDTH } from "../widths.ts";
 
 let page: ComponentPage;
 
@@ -98,6 +99,39 @@ it("wears the look a person chose, live, kept for the next page, and takes it of
 	// The next page's head, over what this browser kept.
 	new Function(HEAD_SCRIPT)();
 	assert.equal(root().getAttribute(SKIN), "threads");
+});
+
+it("sets the text width a person chose, live, kept for the next page, and clears it when the plugin goes", async () => {
+	await opened();
+	await setPreference(page, TextWidth, "wide");
+	page.render(<p />);
+	await waitFor(() => assert.equal(root().getAttribute(WIDTH), "wide"));
+	await setPreference(page, TextWidth, "default");
+	await waitFor(() => assert.ok(!root().hasAttribute(WIDTH), "the default width sets no attribute"));
+	await setPreference(page, TextWidth, "full");
+	await waitFor(() => assert.equal(root().getAttribute(WIDTH), "full"));
+	await closePage();
+	assert.ok(!root().hasAttribute(WIDTH));
+	new Function(HEAD_SCRIPT)();
+	assert.equal(root().getAttribute(WIDTH), "full");
+});
+
+it("offers text widths in the settings, and cycles them with Switch Text Width", async () => {
+	await opened();
+	page.render(<ThemesSection />);
+	await shows("yuki-akari-dark");
+	const radio = (width: string) => document.querySelector<HTMLInputElement>(`[data-themes-width="${width}"]`)!;
+	assert.ok(radio("default").checked);
+	await page.user.click(radio("wide").closest("label")!);
+	await waitFor(() => assert.deepEqual(sets(), [{ version: 1, value: "wide" }]));
+	await waitFor(() => assert.equal(root().getAttribute(WIDTH), "wide"));
+	await page.user.keyboard(COMMAND_MENU);
+	await waitFor(() => assert.ok(document.querySelector("[data-command-menu] input") !== null));
+	await page.user.type(document.querySelector("[data-command-menu] input")!, "switch text width");
+	await page.user.click(await page.screen.findByRole("option", { name: "Switch Text Width" }));
+	await waitFor(() => assert.deepEqual(sets().at(-1), { version: 1, value: "full" }));
+	await waitFor(() => assert.equal(root().getAttribute(WIDTH), "full"));
+	await page.loaded();
 });
 
 /** A conversation's rows as Pi draws them, as far as the look Yohaku reads them. */

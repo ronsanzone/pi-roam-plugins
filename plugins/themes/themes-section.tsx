@@ -15,6 +15,7 @@ import { type Appearance, PAIRS, sideOf, type ThemeData, themeOf, themesOf } fro
 import { laidOn, onPaper, papersFor } from "./themes/papers.ts";
 import styles from "./themes.module.css";
 import { PI_NEUTRALS, PREFIX, SIDEBAR } from "./tokens.ts";
+import { WIDTHS, type Width } from "./widths.ts";
 
 export function ThemesSection() {
 	const look = useLook();
@@ -28,6 +29,7 @@ export function ThemesSection() {
 			{look.tint ? <Papers look={look} /> : null}
 			<ModePicker look={look} />
 			<SkinPicker look={look} />
+			<WidthPicker look={look} />
 			<div>
 				<RowList>
 					<SwitchRow
@@ -112,15 +114,54 @@ function SkinPicker({ look }: { readonly look: Look }) {
 	);
 }
 
+const WIDTH_LABELS = {
+	narrow: "widthNarrow",
+	default: "widthDefault",
+	wide: "widthWide",
+	full: "widthFull",
+} as const satisfies Record<Width, string>;
+
+/** The desktop text widths, each a small window of Pi showing how wide the conversation runs. */
+function WidthPicker({ look }: { readonly look: Look }) {
+	const { t } = useMessages(messages);
+	const name = useId();
+	const action = useAction();
+	return (
+		<fieldset className={styles.modes}>
+			<legend>
+				<RowHeading>{t("textWidth")}</RowHeading>
+				<p className={styles.means}>{t("textWidthMeans")}</p>
+			</legend>
+			{WIDTHS.map((width) => (
+				<label className={styles.mode} key={width}>
+					<input
+						checked={look.width === width}
+						data-themes-width={width}
+						name={name}
+						onChange={() => action.overlap((ctx) => look.setWidth(width, ctx))}
+						type="radio"
+					/>
+					<span aria-hidden="true" className={styles.preview}>
+						<Window appearance={look.shown} look={look} skin={look.skin} width={width} />
+					</span>
+					{t(WIDTH_LABELS[width])}
+				</label>
+			))}
+			<ErrorLine text={action.error} />
+		</fieldset>
+	);
+}
+
 /**
  * Pi's window in small, in the look `appearance` has; `half`: its end half, over the other one; `skin`: shaped as that
- * look, where the window stands for one.
+ * look, where the window stands for one; `width`: with its column at that text width.
  */
 function Window(props: {
 	readonly look: Look;
 	readonly appearance: Appearance;
 	readonly half?: boolean;
 	readonly skin?: Skin;
+	readonly width?: Width;
 }) {
 	const { look, appearance } = props;
 	const tokens = tokensOf(dressed(look, appearance), look.tint);
@@ -137,6 +178,7 @@ function Window(props: {
 			data-appearance={appearance}
 			data-half={props.half === true ? "" : undefined}
 			data-skin={props.skin}
+			data-width={props.width}
 			style={{ ...neutrals, ...tokens, "--rail": tokens[SIDEBAR] } as CSSProperties}
 		>
 			<span />

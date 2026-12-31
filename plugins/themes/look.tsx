@@ -14,12 +14,14 @@ import {
 	LightTheme,
 	Look as LookPreference,
 	Papers as PapersPreference,
+	TextWidth,
 	TintInterface,
 } from "./preferences.ts";
 import { DEFAULT_SKIN, isSkin, type Skin, wear } from "./skins.ts";
 import "./skins.module.css";
 import { type Appearance, isPair, type ThemeData, themeOf, themesOf, type Wearable } from "./themes/catalogue.ts";
 import { laidOn, type Paper, type Papers } from "./themes/papers.ts";
+import { DEFAULT_WIDTH, isWidth, setPageWidth, type Width } from "./widths.ts";
 import { Yohaku } from "./yohaku.tsx";
 
 /**
@@ -84,11 +86,11 @@ function useLive<T extends JsonValue>(preference: Preference<T>): T | undefined 
 
 /** The choice this browser kept, or `undefined` for none, or one naming a theme no longer here. */
 function remembered(): Choice | undefined {
-	const { mode, light, dark, papers, tint, skin } = keptChoice() ?? {};
+	const { mode, light, dark, papers, tint, skin, width } = keptChoice() ?? {};
 	const known = (appearance: Appearance, id: unknown) => themesOf[appearance].some((theme) => theme.id === id);
 	if (mode !== "system" && mode !== "light" && mode !== "dark") return undefined;
 	if (!known("light", light) || !known("dark", dark)) return undefined;
-	// A choice kept before there were looks or papers, or naming one no longer here: as it comes.
+	// A choice kept before there were looks, widths or papers, or naming one no longer here: as it comes.
 	return {
 		mode,
 		light: light!,
@@ -96,6 +98,7 @@ function remembered(): Choice | undefined {
 		papers: typeof papers === "object" && papers !== null ? papers : {},
 		tint: tint !== false,
 		skin: isSkin(skin) ? skin : DEFAULT_SKIN,
+		width: isWidth(width) ? width : DEFAULT_WIDTH,
 	};
 }
 
@@ -107,6 +110,7 @@ export function ThemeHold() {
 	const papers = useLive(PapersPreference);
 	const tint = useLive(TintInterface);
 	const skin = useLive(LookPreference);
+	const width = useLive(TextWidth);
 	// Until the preferences answer, and while the connection is away: what the head script drew already.
 	const [last, setLast] = useState(remembered);
 	if (
@@ -116,14 +120,16 @@ export function ThemeHold() {
 		papers !== undefined &&
 		tint !== undefined &&
 		skin !== undefined &&
+		width !== undefined &&
 		(last?.mode !== mode ||
 			last.light !== light ||
 			last.dark !== dark ||
 			!same(last.papers, papers) ||
 			last.tint !== tint ||
-			last.skin !== skin)
+			last.skin !== skin ||
+			last.width !== width)
 	)
-		setLast({ mode, light, dark, papers, tint, skin });
+		setLast({ mode, light, dark, papers, tint, skin, width });
 	const { tried, chosen } = useAhead();
 	const shown = useShown(last?.mode ?? "system");
 
@@ -137,6 +143,10 @@ export function ThemeHold() {
 	useLayoutEffect(() => {
 		if (worn !== undefined) wear(worn);
 	}, [worn]);
+	const pageWidth = last?.width;
+	useLayoutEffect(() => {
+		if (pageWidth !== undefined) setPageWidth(pageWidth);
+	}, [pageWidth]);
 	useLayoutEffect(() => {
 		if (last === undefined) return;
 		keep({
@@ -163,6 +173,7 @@ export type Look = Choice & {
 	readonly setMode: (mode: Choice["mode"], ctx: Context) => Promise<void>;
 	readonly setTint: (tint: boolean, ctx: Context) => Promise<void>;
 	readonly setSkin: (skin: Skin, ctx: Context) => Promise<void>;
+	readonly setWidth: (width: Width, ctx: Context) => Promise<void>;
 	/** Makes a theme the one of its appearance, or a pair's two sides those of both. */
 	readonly choose: (one: Wearable, ctx: Context) => Promise<void>;
 	/** Puts the light theme worn on `paper`; the others keep theirs. */
@@ -180,6 +191,7 @@ export function useLook(): Look {
 	const [papers, savePapers] = usePreference(PapersPreference);
 	const [tint, setTint] = usePreference(TintInterface);
 	const [skin, setSkin] = usePreference(LookPreference);
+	const [width, setWidth] = usePreference(TextWidth);
 	const { chosen } = useAhead();
 	const choose = useCallback(
 		async (one: Wearable, ctx: Context) => {
@@ -214,10 +226,12 @@ export function useLook(): Look {
 		...worn,
 		tint,
 		skin,
+		width,
 		shown: useShown(mode),
 		setMode,
 		setTint,
 		setSkin,
+		setWidth,
 		choose,
 		setPaper,
 	};

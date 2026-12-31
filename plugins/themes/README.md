@@ -17,10 +17,11 @@ In your settings, under **Themes**:
   stay. Each theme remembers its paper.
 - **Color scheme:** Auto, Light or Dark.
 - **Look:** the layout style.
+- **Text width:** how wide a conversation runs on a desktop screen: Narrow, Default, Wide or Full.
 - **Tint with theme:** off, only links, buttons, focus, status and code take the theme's colors.
 - **Light Mode**, **Dark Mode:** one theme for each. Hover to preview, press to keep.
 
-The command menu has **Change Theme…**, **Change Paper…**, **Switch Appearance Mode** and **Switch Look**. Choices are saved with your account.
+The command menu has **Change Theme…**, **Change Paper…**, **Switch Appearance Mode**, **Switch Look** and **Switch Text Width**. Choices are saved with your account.
 
 ## Looks
 

@@ -6,6 +6,7 @@ import { BAR_COLOR, CANVAS, TINTED } from "./first-paint.ts";
 import { SKIN } from "./skins.ts";
 import type { ThemeData } from "./themes/theme.ts";
 import { mapTheme, PREFIX, SIDEBAR, type Tokens } from "./tokens.ts";
+import { WIDTH } from "./widths.ts";
 
 const mapped = { tinted: new WeakMap<ThemeData, Tokens>(), plain: new WeakMap<ThemeData, Tokens>() };
 
@@ -42,6 +43,7 @@ export function unpaint(): void {
 	for (const name of ours(root)) root.style.removeProperty(name);
 	root.removeAttribute(TINTED);
 	root.removeAttribute(SKIN);
+	root.removeAttribute(WIDTH);
 	document.head.querySelector(`meta[${BAR_COLOR}]`)?.remove();
 	announce(matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
 }

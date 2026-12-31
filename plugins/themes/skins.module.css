@@ -199,6 +199,27 @@
 }
 
 /*
+ * Text width (`widths.ts`): overrides the conversation column's max width on desktop across every look.
+ * "Default" puts no attribute on `<html>`, so Pi's own 48rem column (and Yohaku's prose measure) stay untouched.
+ * On a phone the viewport is narrower than every preset anyway.
+ */
+
+:root[data-ronsanzone-themes-width="narrow"]
+	:is([data-transcript-scroller] > [data-selectable], div:has(> :is([data-main-foot], [data-coding-start-composer]))) {
+	max-inline-size: calc(42rem + 2 * var(--transcript-column-padding));
+}
+
+:root[data-ronsanzone-themes-width="wide"]
+	:is([data-transcript-scroller] > [data-selectable], div:has(> :is([data-main-foot], [data-coding-start-composer]))) {
+	max-inline-size: calc(62rem + 2 * var(--transcript-column-padding));
+}
+
+:root[data-ronsanzone-themes-width="full"]
+	:is([data-transcript-scroller] > [data-selectable], div:has(> :is([data-main-foot], [data-coding-start-composer]))) {
+	max-inline-size: none;
+}
+
+/*
  * Yohaku: Pi as it comes, and calmer to read. MD, Midori's paper brand, says yohaku for the blank part of a page.
  * Lines end sooner, a question stands apart from the last answer, the person's bubble has a breath of the theme's
  * accent, and times show when one points. What rules can't know (where the conversation paused, which message was
@@ -206,12 +227,15 @@
  * plugin's rules.
  */
 
-:root[data-ronsanzone-themes-skin="yohaku"] {
-	/* Prose stops sooner than Pi's 48rem column; tables, code and pictures run to the column's edge. */
-	& [data-transcript-markdown] > div > :is(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote) {
-		max-inline-size: 42rem;
-	}
+/* Prose stops sooner than Pi's 48rem column when using the default width; an explicit width choice applies to prose too. */
+:root[data-ronsanzone-themes-skin="yohaku"]:not([data-ronsanzone-themes-width])
+	[data-transcript-markdown]
+	> div
+	> :is(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote) {
+	max-inline-size: 42rem;
+}
 
+:root[data-ronsanzone-themes-skin="yohaku"] {
 	/* Air before what a person says, so a question stands with its answer; none after the chat's start, nor between two
 	 * messages of people. Agents' reports are part of a turn. It hangs on the row above: as older rows load, the row the
 	 * reader is at must not change itself, or Safari lets go of it and throws them to the chat's start. */

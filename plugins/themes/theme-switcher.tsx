@@ -27,6 +27,7 @@ import { Dots, Sheet } from "./theme-card.tsx";
 import { type Appearance, isPair, sideOf, type ThemeData, themeOf, WEARABLES } from "./themes/catalogue.ts";
 import { laidOn, onPaper, papersFor } from "./themes/papers.ts";
 import styles from "./themes.module.css";
+import { nextWidth } from "./widths.ts";
 
 export const ChangeTheme: Command = {
 	id: themesPlugin.id("change-theme"),
@@ -57,6 +58,14 @@ export const SwitchLook: Command = {
 	icon: ThemesIcon,
 };
 
+/** Goes to the next text width (`widths.ts`), the first after the last. */
+export const SwitchTextWidth: Command = {
+	id: themesPlugin.id("switch-text-width"),
+	title: messages.message("switchTextWidth"),
+	searchTerms: [messages.message("switchTextWidthTerm")],
+	icon: ThemesIcon,
+};
+
 const THEME = "change-theme";
 const PAPER = "change-paper";
 
@@ -74,6 +83,10 @@ export function SwitcherHold() {
 	});
 	useCommand(SwitchLook, async () => {
 		const saved = await action.run((ctx) => look.setSkin(nextSkin(look.skin), ctx));
+		if (saved.kind === "failed") throw new Error(saved.error);
+	});
+	useCommand(SwitchTextWidth, async () => {
+		const saved = await action.run((ctx) => look.setWidth(nextWidth(look.width), ctx));
 		if (saved.kind === "failed") throw new Error(saved.error);
 	});
 	if (sheet.isOpen(THEME))

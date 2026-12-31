@@ -7,6 +7,7 @@ import { themesPlugin } from "./plugin.ts";
 import { DEFAULT_SKIN, SKINS, type Skin } from "./skins.ts";
 import { DEFAULT_PAIR, themesOf } from "./themes/catalogue.ts";
 import type { Papers as PapersByTheme } from "./themes/papers.ts";
+import { DEFAULT_WIDTH, WIDTHS, type Width } from "./widths.ts";
 
 /** The theme of the light appearance, by id. */
 export const LightTheme = themesPlugin.preference<string>("light", {
@@ -41,4 +42,11 @@ export const Look = themesPlugin.preference<Skin>("skin", {
 	version: 1,
 	schema: oneOf(...SKINS),
 	default: DEFAULT_SKIN,
+});
+
+/** How wide a conversation's column runs on desktop (`widths.ts`). */
+export const TextWidth = themesPlugin.preference<Width>("width", {
+	version: 1,
+	schema: oneOf(...WIDTHS),
+	default: DEFAULT_WIDTH,
 });

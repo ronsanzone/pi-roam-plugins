@@ -7,6 +7,7 @@ import { DEFAULT_SKIN, SKIN, type Skin } from "./skins.ts";
 import type { Papers } from "./themes/papers.ts";
 import type { Appearance } from "./themes/theme.ts";
 import type { Tokens } from "./tokens.ts";
+import { DEFAULT_WIDTH, WIDTH, type Width } from "./widths.ts";
 
 /** Pi's Theme preference: the appearance chosen, or the device's. */
 export type Mode = "system" | Appearance;
@@ -19,6 +20,7 @@ export type Choice = {
 	readonly papers: Papers;
 	readonly tint: boolean;
 	readonly skin: Skin;
+	readonly width: Width;
 };
 
 export type Kept = { readonly choice: Choice; readonly tokens: Readonly<Record<Appearance, Tokens>> };
@@ -56,10 +58,11 @@ export const HEAD_SCRIPT = `(() => {
 	try {
 		const kept = JSON.parse(localStorage.getItem(${JSON.stringify(KEY)}));
 		if (!kept) return;
-		const { mode, tint, skin } = kept.choice;
+		const { mode, tint, skin, width } = kept.choice;
 		const dark = mode === "system" ? matchMedia("(prefers-color-scheme: dark)").matches : mode === "dark";
 		const root = document.documentElement;
 		if (typeof skin === "string" && skin !== ${JSON.stringify(DEFAULT_SKIN)}) root.setAttribute(${JSON.stringify(SKIN)}, skin);
+		if (typeof width === "string" && width !== ${JSON.stringify(DEFAULT_WIDTH)}) root.setAttribute(${JSON.stringify(WIDTH)}, width);
 		const tokens = kept.tokens[dark ? "dark" : "light"];
 		for (const name in tokens) if (name.startsWith("--")) root.style.setProperty(name, tokens[name]);
 		if (!tint) return;
