@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.1]
+
+### Fixed
+
+- On other screens than the Duo, its rules no longer cost the browser anything.
+
 ## [0.6.0]
 
 ### Changed

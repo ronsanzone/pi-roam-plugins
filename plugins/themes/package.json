@@ -1,6 +1,6 @@
 {
 	"name": "@ronsanzone/pi-roam-plugin-themes",
-	"version": "0.8.1",
+	"version": "0.8.2",
 	"description": "Color themes, layout styles and a theme editor.",
 	"keywords": [
 		"pi-roam-plugin"
