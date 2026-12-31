@@ -89,13 +89,20 @@ export const GROUPS: readonly PluginGroup[] = [
 		],
 	},
 	{
-		title: "Themes and boards",
+		title: "Themes, boards and reminders",
 		plugins: [
 			{
 				slug: "themes",
 				line: "Color themes Yuki-akari, Yama-budo and Waffle Cat, layout styles and a theme editor.",
 				shots: ["wide", "phone"],
 				alt: "Theme settings: the pairs Yuki-akari and Yama-budo, seven papers and the color scheme",
+			},
+			{
+				slug: "apple",
+				line: "Shows this Mac's Reminders in a project and lets its agents add, change and tick them off.",
+				needs: "Pi running on a Mac that has your reminders, and Apple's command line tools.",
+				shots: ["wide", "phone"],
+				alt: "Reminders by list: a box to tick each one off, when it is due, and a field to add one at the bottom",
 			},
 			{
 				slug: "tldraw",

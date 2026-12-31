@@ -1,0 +1,33 @@
+{
+	"name": "@ronsanzone/pi-roam-plugin-apple",
+	"version": "0.1.0",
+	"description": "Shows this Mac's Reminders in a project and lets its agents add, change and tick them off.",
+	"keywords": [
+		"pi-roam-plugin"
+	],
+	"type": "module",
+	"license": "MIT",
+	"homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/apple/",
+	"exports": {
+		"./contract": "./contract.ts"
+	},
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.12.0"
+	},
+	"devDependencies": {
+		"@earendil-works/pi-roam": "1.12.0"
+	},
+	"roam": {
+		"owner": "ronsanzone",
+		"contributors": [],
+		"tags": [
+			"apple",
+			"mobile",
+			"reminders",
+			"tasks"
+		]
+	}
+}
