@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.4]
+
+### Changed
+
+- The zoom sets off at once, however long the changes beside it are, and is at rest sooner. It moves by itself now while the page is still busy; before, the browser first took a picture of everything. It looks as before, and a press during it still counts.
+
 ## [0.3.3]
 
 ### Fixed

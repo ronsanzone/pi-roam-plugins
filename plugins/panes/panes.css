@@ -40,15 +40,10 @@
 	}
 }
 
-/* A narrow pane keeps its zoom; the splits keep their keys. */
-[data-pane-group] {
-	container: pane-group / inline-size;
-}
-
-@container pane-group (width < 280px) {
-	[data-panes-act^="split"] {
-		display: none;
-	}
+/* A narrow pane keeps its zoom; the splits keep their keys. The mark is controls.tsx's: with the pane a container and
+   @container here, all in it is styled anew each time it gets wider or narrower, which a long diff feels. */
+[data-panes-narrow] [data-panes-act^="split"] {
+	display: none;
 }
 
 /* The list of tabs, once some are out of sight. */
@@ -93,7 +88,40 @@
 	}
 }
 
-/* ---- The movement (travel.ts). Each part of the pane goes from its old place to its new one, its corner and its words
+/* ---- The zoom's movement (grow.ts): the pane over all there is, on an empty sheet as large as it is by then. */
+[data-panes-sheet] {
+	pointer-events: none;
+	position: fixed;
+	/* Over all in the app, a bot at its message box too; the pane is at 101 (grow.ts). */
+	z-index: 100;
+
+	& > * {
+		inset: 0 auto auto 0;
+		position: absolute;
+		transform-origin: 0 0;
+	}
+	& > :first-child {
+		background: var(--semantic-color-background-canvas);
+		box-shadow: 0 0 0 1px var(--semantic-color-border-secondary);
+	}
+	& > :last-child {
+		background: var(--semantic-color-background-surface);
+	}
+}
+
+/* What a growing pane covers stays until it has: Pi takes it away, by its own style, before. */
+[data-panes-covered] {
+	/* biome-ignore lint/complexity/noImportantStyles: over Pi's own style on the element */
+	display: flex !important;
+}
+
+[data-panes-shield] {
+	inset: 0;
+	position: fixed;
+	z-index: 2147483647;
+}
+
+/* ---- A split's movement (travel.ts). Each part of the pane goes from its old place to its new one, its corner and its words
    staying put; what is around the pane stands still behind it. */
 [data-panes-moving] {
 	& > [data-pane-tabs] {
@@ -171,16 +199,6 @@
 
 	/* Its lines wrap anew: faded into each other the old and the new ones would stand double. */
 	&[data-panes-words="chat"]::view-transition-old(panes-body) {
-		opacity: 0;
-	}
-
-	&:is([data-panes-move="in"], [data-panes-move="out"])::view-transition-old(root),
-	&:is([data-panes-move="in"], [data-panes-move="out"])::view-transition-new(root) {
-		animation: none;
-	}
-
-	&[data-panes-move="in"]::view-transition-new(root),
-	&[data-panes-move="out"]::view-transition-old(root) {
 		opacity: 0;
 	}
 }
@@ -455,6 +473,7 @@
 		inline-size: 44px;
 	}
 
+	/* biome-ignore lint/style/noDescendingSpecificity: another icon than the lit one above, which no phone has */
 	& [data-icon-button] > svg {
 		block-size: 20px;
 		inline-size: 20px;

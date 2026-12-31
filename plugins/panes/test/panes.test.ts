@@ -345,12 +345,20 @@ describe("the panes of a session", BROWSER, () => {
 	});
 
 	it("zooms by icon and by key alike, over the sidebar, and back", async () => {
+		// Each movement lays a shield over the page and takes it away again.
 		await see(
-			"(() => { const start = document.startViewTransition.bind(document); window.moves = 0; document.startViewTransition = (change) => { window.moves++; return start(change); }; })()",
+			`(() => { window.moves = 0; new MutationObserver((all) => { for (const { addedNodes } of all) for (const node of addedNodes) if (node.nodeType === 1 && node.hasAttribute("data-panes-shield")) window.moves++; }).observe(document.body, { childList: true }); })()`,
+		);
+		const places = `JSON.stringify(${GROUPS}.map((g) => [g, ...g.children].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); })))`;
+		const before = await see<string>(places);
+		// The empty sheet under the pane goes with it: their corners are one, at any moment.
+		await see(
+			`(() => { window.apart = 0; const look = () => { const page = document.querySelector("[data-panes-sheet]")?.firstElementChild, group = document.querySelector("[data-panes-growing]"); if (page && group) { const a = page.getBoundingClientRect(), b = group.querySelector("[data-pane-tabs]").getBoundingClientRect(); window.apart = Math.max(window.apart, Math.abs(a.x - b.x), Math.abs(a.y - b.y)); } requestAnimationFrame(look); }; look(); })()`,
 		);
 		await act("zoom");
 		await when("the zoom", ZOOMED);
-		assert.equal(await see(SIDEBAR), false);
+		// It stays until the pane has covered it.
+		await when("the sidebar gone", `!${SIDEBAR}`);
 		await pause(450);
 		await pis(...ZOOM);
 		await when("the way back", `!${ZOOMED}`);
@@ -363,7 +371,10 @@ describe("the panes of a session", BROWSER, () => {
 		await act("zoom");
 		await when("the way back by icon", `!${ZOOMED}`);
 		await pause(450);
-		assert.equal(await see(`document.querySelectorAll("[data-panes-moving]").length`), 0);
+		assert.equal(await see<string>(places), before);
+		assert.ok((await see<number>("window.apart")) <= 1, `${await see("window.apart")} apart`);
+		const left = `[...document.querySelectorAll("[data-panes-sheet], [data-panes-shield], [data-panes-covered], [data-panes-growing]")].length + [...document.querySelectorAll("[data-coding-app] [style]")].filter((e) => e.getAttribute("style").includes("!important")).length`;
+		assert.equal(await see(left), 0);
 	});
 
 	it("stands still for a person who wants less motion", async () => {
