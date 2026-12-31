@@ -69,6 +69,8 @@ async function pose(size: typeof CLOSED): Promise<void> {
 const close = () => pose(CLOSED);
 const open = () => pose(OPEN);
 const TOP = `[...document.querySelectorAll("[data-transcript-scroller] p")].find((e) => e.getBoundingClientRect().bottom > document.querySelector("[data-transcript-scroller]").getBoundingClientRect().top + 24)?.innerText.split(" ")[1]`;
+/** Where a chat just opened comes to; until then Pi puts a scroll of ours back there. */
+const AT_END = `(() => { const e = document.querySelector("[data-transcript-scroller]"); return e.scrollHeight - e.clientHeight - e.scrollTop < 8; })()`;
 /** Whether nothing to read or press lies under the clock, CLOCK points of the strip. */
 const CLEAR = `[...document.querySelectorAll("a, button, p, h1, [role=textbox]")].every((e) => { const r = e.getBoundingClientRect(); return !e.checkVisibility() || r.width <= 1 || r.right <= innerWidth - 84 + 1 || r.top >= CLOCK; })`;
 const WIDE = `document.querySelector("[data-coding-rail-collapse]")?.getAttribute("aria-expanded") === "true"`;
@@ -129,6 +131,7 @@ describe("the page on an iPhone Duo", BROWSER, () => {
 		await close();
 		await page.browser.open(address);
 		await when("the conversation", TOP);
+		await when("its end", AT_END);
 	});
 	after(async () => {
 		await page?.close(context);
@@ -159,10 +162,7 @@ describe("the page on an iPhone Duo", BROWSER, () => {
 		);
 		await pause(300);
 		await open();
-		await when(
-			"the end",
-			`(() => { const e = document.querySelector("[data-transcript-scroller]"); return e.scrollHeight - e.clientHeight - e.scrollTop < 8; })()`,
-		);
+		await when("the end", AT_END);
 		await close();
 	});
 
