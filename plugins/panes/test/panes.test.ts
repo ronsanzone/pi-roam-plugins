@@ -392,9 +392,14 @@ describe("the panes of a session", BROWSER, () => {
 			window.watched = [parts.length, lines.length];
 			window.moved = [];
 			window.frames = 0;
+			window.cut = [];
 			const look = () => {
-				if (document.querySelector("[data-panes-growing]")) {
+				const growing = document.querySelector("[data-panes-growing]");
+				if (growing) {
 					window.frames++;
+					// Cut off at the right and below only: at its corner the cut trails, and takes the tab's name with it.
+					const { clipPath } = getComputedStyle(growing);
+					if (clipPath !== "none") window.cut.push(clipPath);
 					for (const [e, was] of parts) if (at(e) !== was) window.moved.push(Object.keys(e.dataset)[0] + " " + was + " > " + at(e));
 					const now = [...document.querySelectorAll("[data-pane-divider], [data-panes-line]")].map(at);
 					for (const line of lines) if (!now.includes(line)) window.moved.push("line " + line);
@@ -410,6 +415,9 @@ describe("the panes of a session", BROWSER, () => {
 		assert.deepEqual(await see("window.watched"), [10, 2]);
 		assert.ok((await see<number>("window.frames")) > 5);
 		assert.deepEqual(await see("[...new Set(window.moved)]"), []);
+		const cut = await see<string[]>("window.cut");
+		assert.ok(cut.length > 0);
+		for (const inset of cut) assert.match(inset, /^inset\(-\S+ \S+ \S+ -\S+\)$/);
 		await pis(...ZOOM);
 		await when("the way back", `!${ZOOMED}`);
 		await pause(500);
