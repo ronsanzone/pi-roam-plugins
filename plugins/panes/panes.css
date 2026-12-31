@@ -115,6 +115,12 @@
 	display: flex !important;
 }
 
+/* A line between two of them, which Pi takes out of the page: over them, under the sheet. */
+[data-panes-line] {
+	pointer-events: none;
+	z-index: 1;
+}
+
 [data-panes-shield] {
 	inset: 0;
 	position: fixed;

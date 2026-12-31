@@ -377,6 +377,48 @@ describe("the panes of a session", BROWSER, () => {
 		assert.equal(await see(left), 0);
 	});
 
+	it("leaves all that a growing pane covers where it is until it has, stacked panes and the lines between too", async () => {
+		// Files is over Terminals: from the chat both are the neighbours. Terminals is the one in use before and after.
+		await pis("ArrowLeft", "ArrowLeft", 37);
+		await when(
+			"the chat in use",
+			`document.querySelector("[data-pane-group][data-focused] [data-transcript-scroller]")`,
+		);
+		await pause(300);
+		await see(`(() => {
+			const at = (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); };
+			const parts = [...document.querySelectorAll("[data-pane-group]:not([data-focused])")].flatMap((g) => [g, ...g.children, ...g.querySelectorAll("[data-pane-tab], [data-panes-controls]")]).map((e) => [e, at(e)]);
+			const lines = [...document.querySelectorAll("[data-pane-divider]")].map(at);
+			window.watched = [parts.length, lines.length];
+			window.moved = [];
+			window.frames = 0;
+			const look = () => {
+				if (document.querySelector("[data-panes-growing]")) {
+					window.frames++;
+					for (const [e, was] of parts) if (at(e) !== was) window.moved.push(Object.keys(e.dataset)[0] + " " + was + " > " + at(e));
+					const now = [...document.querySelectorAll("[data-pane-divider], [data-panes-line]")].map(at);
+					for (const line of lines) if (!now.includes(line)) window.moved.push("line " + line);
+				}
+				window.look = requestAnimationFrame(look);
+			};
+			look();
+		})()`);
+		await pis(...ZOOM);
+		await when("the zoom", ZOOMED);
+		await when("rest", `!document.querySelector("[data-panes-growing]")`);
+		await see("cancelAnimationFrame(window.look)");
+		assert.deepEqual(await see("window.watched"), [10, 2]);
+		assert.ok((await see<number>("window.frames")) > 5);
+		assert.deepEqual(await see("[...new Set(window.moved)]"), []);
+		await pis(...ZOOM);
+		await when("the way back", `!${ZOOMED}`);
+		await pause(500);
+		await pis("ArrowRight", "ArrowRight", 39);
+		await pause(300);
+		await pis("ArrowDown", "ArrowDown", 40);
+		await pause(300);
+	});
+
 	it("stands still for a person who wants less motion", async () => {
 		await page.browser.call("Emulation.setEmulatedMedia", {
 			features: [{ name: "prefers-reduced-motion", value: "reduce" }],
