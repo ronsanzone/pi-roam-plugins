@@ -249,6 +249,42 @@ describe("the panes of a session", BROWSER, () => {
 		await key("Backspace", "Backspace", 8);
 	});
 
+	it("writes no pane key into the message, and leads the caret there with one that goes to the chat", async () => {
+		const box = `document.querySelector("[data-composer-field] [contenteditable]")`;
+		const words = () => see<string>(`${box}.innerText.trim()`);
+		// With its text, as a real press has it: what nobody takes is written.
+		const write = async (code: string, name: string, number: number) => {
+			const key = { key: name, code, windowsVirtualKeyCode: number };
+			await page.browser.call("Input.dispatchKeyEvent", { type: "keyDown", text: name, ...key });
+			await page.browser.call("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+		};
+		const pane = () => key("Semicolon", ";", 186, process.platform === "darwin" ? 4 : 2);
+		await see(`${box}.focus()`);
+		await pane();
+		await write("BracketLeft", "[", 219);
+		await pane();
+		await write("Digit1", "1", 49);
+		await pause(100);
+		assert.equal(await words(), "");
+		await write("BracketLeft", "[", 219);
+		await write("Digit1", "1", 49);
+		await pause(100);
+		assert.equal(await words(), "[1");
+		await act("split-right");
+		await choose("Files");
+		await when("a pane at the right", `${GROUPS}.length === 2`);
+		await pause(500);
+		assert.equal(await see(`${box}.contains(document.activeElement)`), false);
+		await pis("ArrowLeft", "ArrowLeft", 37);
+		await write("KeyA", "a", 65);
+		await pause(100);
+		assert.equal(await words(), "[1a");
+		for (let n = 0; n < 3; n++) await key("Backspace", "Backspace", 8);
+		await see(`[...document.querySelectorAll("[data-pane-close]")].at(-1).click()`);
+		await when("the chat alone", `${GROUPS}.length === 1`);
+		await pause(500);
+	});
+
 	it("keeps it where another pane was zoomed and one presses the way back, also while it still moves", async () => {
 		const chat = `document.querySelector("[data-transcript-scroller]")`;
 		const end = () => see<number>(`Math.round(${chat}.scrollHeight - ${chat}.clientHeight - ${chat}.scrollTop)`);
