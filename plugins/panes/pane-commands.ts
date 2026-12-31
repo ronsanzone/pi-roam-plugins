@@ -2,9 +2,10 @@
 // they do and show the same thing.
 import type { Command } from "@earendil-works/pi-roam/v1/web";
 import { commandsAt } from "@earendil-works/pi-roam/v1/web/kit";
+import { grow } from "./grow.ts";
 import { holdChat } from "./kept-places.ts";
 import { panesPlugin } from "./plugin.ts";
-import { type Move, travel } from "./travel.ts";
+import { endMoving, still, travel } from "./travel.ts";
 
 type Pis = "split-right" | "split-down" | "zoom" | "move-left" | "move-right" | "move-up" | "move-down";
 export type Edge = "right" | "down";
@@ -59,17 +60,36 @@ function run(group: HTMLElement, name: Pis): void {
 	}
 }
 
-export async function zoom(group: HTMLElement): Promise<void> {
-	await focus(group);
-	const zoomed = group.hasAttribute("data-zoomed");
-	const move: Move = zoomed ? "out" : "in";
-	await travel(group, move, async () => {
-		// Taken off first on the way out, and left to Pi's own mark on the way in (controls.tsx): the other way round a
-		// long diff is laid out twice.
-		if (zoomed) document.documentElement.removeAttribute("data-panes-zoomed");
-		run(group, "zoom");
-		await until(() => group.hasAttribute("data-zoomed") !== zoomed);
-	});
+let settled: Promise<void> = Promise.resolve();
+/** Zooms `group`, or back. One asked for during another comes after its change, not after its movement. */
+export function zoom(group: HTMLElement): Promise<void> {
+	endMoving();
+	// One that failed has said so already (the page's errors); the next goes on.
+	settled = settled
+		.catch(() => {})
+		.then(async () => {
+			await focus(group);
+			const zoomed = group.hasAttribute("data-zoomed");
+			const change = () => {
+				// Taken off first on the way out, and left to Pi's own mark on the way in (grow.ts): the other way round a long
+				// diff is laid out twice.
+				if (zoomed) document.documentElement.removeAttribute("data-panes-zoomed");
+				run(group, "zoom");
+			};
+			if (still()) {
+				change();
+				await until(() => group.hasAttribute("data-zoomed") !== zoomed);
+				return;
+			}
+			try {
+				await grow(group, zoomed, change);
+			} catch (error) {
+				// Nothing of it may stay over the page.
+				endMoving();
+				throw error;
+			}
+		});
+	return settled;
 }
 
 /** Splits the shown tab off a group of several. */
@@ -77,7 +97,7 @@ export async function split(group: HTMLElement, edge: Edge): Promise<void> {
 	await focus(group);
 	const count = () => document.querySelectorAll(GROUP).length;
 	const before = count();
-	await travel(group, "split", async () => {
+	await travel(group, async () => {
 		run(group, `split-${edge}`);
 		await until(() => count() !== before);
 	});
@@ -88,7 +108,7 @@ export async function split(group: HTMLElement, edge: Edge): Promise<void> {
  * split off it, all behind one movement.
  */
 export async function splitFor(group: HTMLElement, edge: Edge, open: () => void): Promise<void> {
-	await travel(group, "split", async () => {
+	await travel(group, async () => {
 		const putChatBack = holdChat(group);
 		await lead(group, edge, open);
 		await putChatBack();

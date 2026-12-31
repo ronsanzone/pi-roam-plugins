@@ -17,11 +17,15 @@ import { useSessionTabs } from "@earendil-works/pi-roam/v1/web/coding";
 import { useCommandsVersion } from "@earendil-works/pi-roam/v1/web/kit";
 import type { PaneTabMenuProps } from "@earendil-works/pi-roam/v1/web/layout";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { markZoom } from "./grow.ts";
 import { CloseFullscreenIcon, SplitDownIcon, SplitRightIcon } from "./icons.tsx";
 import { KeyedButton } from "./keyed-button.tsx";
 import { messages } from "./messages.ts";
 import { type Edge, groupOf, newestHandler, ours, Split, split, splitFor, Zoom, zoom } from "./pane-commands.ts";
 import { PhoneRow } from "./phone.tsx";
+
+/** So wide a pane has room for all its icons. */
+const ROOM = 280;
 
 export function Controls(props: PaneTabMenuProps) {
 	return useNarrowViewport() ? <PhoneRow {...props} /> : <Desk {...props} />;
@@ -32,6 +36,7 @@ function Desk({ tabs, shown, onShow }: PaneTabMenuProps) {
 	const [element, setElement] = useState<HTMLElement | null>(null);
 	const group = groupOf(element);
 	const { zoomed, focused } = useMarks(group);
+	useNarrow(group, element);
 	const alone = tabs.length === 1;
 	return (
 		<span data-panes-controls="" ref={setElement}>
@@ -115,11 +120,22 @@ function useMarks(group: HTMLElement | null): { readonly zoomed: boolean; readon
 	return marks;
 }
 
-/** Whether a pane is zoomed, said on the page: what lies around the panes leaves by it (panes.css). */
-function markZoom(): void {
-	const zoomed = document.querySelector('[data-coding-app="desktop"] [data-pane-group][data-zoomed]') !== null;
-	if (document.documentElement.hasAttribute("data-panes-zoomed") !== zoomed)
-		document.documentElement.toggleAttribute("data-panes-zoomed", zoomed);
+/** Marks `controls` where `group` has no room for all of them. */
+function useNarrow(group: HTMLElement | null, controls: HTMLElement | null): void {
+	useLayoutEffect(() => {
+		if (group === null || controls === null) return;
+		let narrow = false;
+		// By the size it is told: reading one here lays the page out once more.
+		const sizes = new ResizeObserver(([entry]) => {
+			const width = entry!.contentRect.width;
+			// Behind a zoomed pane it has none.
+			if (width === 0 || width < ROOM === narrow) return;
+			narrow = !narrow;
+			controls.toggleAttribute("data-panes-narrow", narrow);
+		});
+		sizes.observe(group);
+		return () => sizes.disconnect();
+	}, [group, controls]);
 }
 
 type SplitProps = {
