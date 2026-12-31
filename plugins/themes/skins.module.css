@@ -207,16 +207,9 @@
  */
 
 :root[data-ronsanzone-themes-skin="yohaku"] {
-	/* The column is as wide as 80 characters of code. A phone's is narrower anyway. */
-	@container (inline-size > 48rem) {
-		& :is([data-selectable], div:has(> [data-main-foot])) {
-			max-inline-size: calc(42rem + 2 * var(--transcript-column-padding));
-		}
-	}
-
-	/* Prose stops at about 80; tables, code and pictures run to the column's edge. */
+	/* Prose stops sooner than Pi's 48rem column; tables, code and pictures run to the column's edge. */
 	& [data-transcript-markdown] > div > :is(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote) {
-		max-inline-size: 33.5rem;
+		max-inline-size: 42rem;
 	}
 
 	/* Air before what a person says, so a question stands with its answer; none after the chat's start, nor between two

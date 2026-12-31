@@ -28,7 +28,7 @@ The command menu has **Change Theme…**, **Change Paper…**, **Switch Appearan
 - **Ledger:** 28px sidebar rows, underlined tabs, and lines instead of fills.
 - **Threads:** the session as a raised card, pill tabs, rounder corners.
 - **Yohaku:** only the conversation changes.
-  - Lines end at about 80 characters, with more space before each question.
+  - Prose stops sooner than code and tables, with more space before each question.
   - Times, **Copy** and **Quote** show when you point at a message or tap it.
   - A wave with the time marks a pause of an hour or more, with the date on a new day.
   - A ring in the sidebar marks a session that waits for your answer.
