@@ -7,6 +7,8 @@ import { type Movement, setMoving } from "./travel.ts";
 const TIME = { duration: 320, easing: "cubic-bezier(0.2, 0, 0, 1)", fill: "both" } as const;
 /** The icons' distance from the edge where nothing else is in their row (panes.css). */
 const EDGE = 20;
+/** So much earlier the page cuts off, in ms, about what it trails by. */
+const AHEAD = 24;
 const root = document.documentElement;
 
 type Box = { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
@@ -26,6 +28,7 @@ type Parts = {
 	readonly controls: Box | undefined;
 };
 const tabsOf = (group: Element) => group.querySelector<HTMLElement>(":scope > [data-pane-tabs]");
+const bodyOf = (group: Element) => group.querySelector<HTMLElement>(":scope > [data-pane-body]");
 const controlsOf = (group: Element) => group.querySelector<HTMLElement>("[data-panes-controls]");
 
 function partsOf(group: HTMLElement): Parts {
@@ -262,10 +265,10 @@ export async function grow(group: HTMLElement, zoomed: boolean, change: () => vo
 		const frame = boxOf(group);
 		const old = moves;
 		moves = [];
-		const move = (element: Element | null, frames: Keyframe[]) => {
+		const move = (element: Element | null, frames: Keyframe[], ahead = 0) => {
 			if (element === null) return;
 			const animation = element.animate(frames, TIME);
-			if (begun !== undefined) animation.startTime = begun;
+			if (begun !== undefined) animation.startTime = begun - ahead;
 			moves.push(animation);
 		};
 		const shift = (at: Parts) => [at.all.x - now.all.x, at.all.y - now.all.y] as const;
@@ -296,19 +299,24 @@ export async function grow(group: HTMLElement, zoomed: boolean, change: () => vo
 			move(controlsOf(group), [icons(a), icons(b)]);
 		}
 		// Laid out larger than the sheet is by now, it shows no further than that; what lies past the window's edge anyway
-		// needs no such care, which the graphics side can't take alone.
+		// needs no such care. The page itself draws this and trails the graphics side when it is busy: so it cuts only
+		// where something reaches too far, at the right and below, a little late rather than early, and never at the corner
+		// the pane goes by.
 		const small = now === a ? b : a;
 		if (now.all.w * now.all.h > small.all.w * small.all.h && (chat || !reaches(small.all, now.all))) {
 			const clip = (at: Parts) => {
-				const sides = [
-					at.all.y - frame.y,
-					right(frame) - right(at.all),
-					frame.y + frame.h - at.all.y - at.all.h,
-					at.all.x - frame.x,
-				];
-				return { clipPath: `inset(${sides.map((side) => px(side - 1)).join(" ")})` };
+				const past = [right(frame) - right(at.all), frame.y + frame.h - at.all.y - at.all.h];
+				return { clipPath: `inset(-100vmax ${past.map((side) => px(side - 1)).join(" ")} -100vmax)` };
 			};
-			move(group, [clip(a), clip(b)]);
+			move(group, [clip(a), clip(b)], AHEAD);
+			// A chat in the middle reaches too far at each side and above, with what is empty there.
+			if (chat) {
+				const around = (at: Parts) => {
+					const side = px((now.all.w - at.all.w) / 2 - 1);
+					return { clipPath: `inset(${px(now.all.h - now.tabs - at.all.h + at.tabs)} ${side} 0px)` };
+				};
+				move(bodyOf(group), [around(a), around(b)]);
+			}
 		}
 		for (const each of old) each.cancel();
 	};
@@ -346,10 +354,10 @@ export async function grow(group: HTMLElement, zoomed: boolean, change: () => vo
 		await Promise.race([twoFrames(), hurried]);
 		begun = (moves[0]?.startTime as number | null) ?? undefined;
 	};
-	const name = zoomed ? null : document.querySelector<HTMLElement>("[data-title-bar] [data-account]");
+	// The name in the window's corner lies over it all, and would shine through the icons going by.
+	const name = document.querySelector<HTMLElement>("[data-title-bar] [data-account]");
+	if (name !== null) undo.push(styled(name, { opacity: "0" }));
 	if (!zoomed) {
-		// The name in the window's corner would shine through the icons going by.
-		if (name !== null) undo.push(styled(name, { opacity: "0" }));
 		// Where it goes: over all there is, from the window's top.
 		const app = appOf(group);
 		const space = boxOf(group.closest("[data-pane-layout]") ?? root);
@@ -362,7 +370,7 @@ export async function grow(group: HTMLElement, zoomed: boolean, change: () => vo
 	const letAroundGo = over ? undefined : holdAround?.();
 	if (letAroundGo !== undefined) undo.push(letAroundGo);
 	// Pi gives the pane's icons its room.
-	if (!over && name !== null) undo.push(styled(name, { display: "none" }));
+	if (!over && !zoomed && name !== null) undo.push(styled(name, { display: "none" }));
 	let letPartsGo = () => {};
 	undo.push(() => letPartsGo());
 	if (!over && !(zoomed && chat)) {

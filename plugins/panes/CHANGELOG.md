@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.6]
+
+### Fixed
+
+- A growing pane keeps its tab's name and its left edge all the way. For a moment they were cut off or missing, in the chat and in panes with another one below.
+- On the way back its icons no longer cross your name in the window's corner.
+
 ## [0.3.5]
 
 ### Fixed
