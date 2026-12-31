@@ -1,6 +1,6 @@
 {
 	"name": "@ronsanzone/pi-roam-plugin-bots",
-	"version": "0.6.1",
+	"version": "0.6.2",
 	"description": "Shows a project in the sidebar as a figure with its status and the latest line it wrote.",
 	"keywords": [
 		"pi-roam-plugin"

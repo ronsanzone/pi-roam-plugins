@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "ronsanzone.bots",
-	"version": "0.6.1",
+	"version": "0.6.2",
 	"title": "Bots",
 	"description": "Shows a project in the sidebar as a figure with its status and the latest line it wrote.",
 	"icon": "smart_toy",
