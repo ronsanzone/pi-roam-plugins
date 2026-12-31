@@ -11,6 +11,7 @@ import { watchBars } from "./bars.ts";
 import { Controls } from "./controls.tsx";
 import { keepPlaces } from "./kept-places.ts";
 import { messages } from "./messages.ts";
+import { passPresses } from "./travel.ts";
 
 export default defineFacet((_host, self) => {
 	self.contribute(Translations, messages.translations);
@@ -21,5 +22,6 @@ export default defineFacet((_host, self) => {
 function Page() {
 	useEffect(watchBars, []);
 	useEffect(keepPlaces, []);
+	useEffect(passPresses, []);
 	return null;
 }

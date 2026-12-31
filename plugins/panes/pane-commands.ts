@@ -64,6 +64,8 @@ export async function zoom(group: HTMLElement): Promise<void> {
 	const zoomed = group.hasAttribute("data-zoomed");
 	const move: Move = zoomed ? "out" : "in";
 	await travel(group, move, async () => {
+		// Said first (controls.tsx says it again from Pi's own mark): the sidebar goes or comes in the same layout.
+		document.documentElement.toggleAttribute("data-panes-zoomed", !zoomed);
 		run(group, "zoom");
 		await until(() => group.hasAttribute("data-zoomed") !== zoomed);
 	});

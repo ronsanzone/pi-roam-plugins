@@ -170,17 +170,43 @@ export function keepPlaces(): () => void {
 		keep(scroller, place);
 		requestAnimationFrame(() => delete scroller.dataset.restoring);
 	};
+	/**
+	 * A pane was zoomed or is no more. A chat that was behind is shown again: were anything pressed meanwhile, as the way
+	 * back is, Pi takes it for read to its end and puts it there. And one that got wider or narrower wraps anew.
+	 */
+	const zoomed = (layout: Element) => {
+		const shown = layout.querySelector("[data-pane-group][data-zoomed]") ?? layout;
+		for (const [scroller, place] of places) {
+			if (place.end || !scroller.matches(CHAT) || !shown.contains(scroller)) continue;
+			// Pi's list is told to wait, as its Back tells it, until it has seen its new size and done what it does then.
+			// Nothing is measured before that: the page would be laid out twice.
+			scroller.dataset.restoring = "";
+			const laidOut = new ResizeObserver(() => {
+				laidOut.disconnect();
+				keep(scroller, place);
+				requestAnimationFrame(() =>
+					requestAnimationFrame(() => {
+						delete scroller.dataset.restoring;
+					}),
+				);
+			});
+			laidOut.observe(scroller);
+		}
+	};
 	stayAt = stay;
 	const caret = watchCaret();
 	const changes = new MutationObserver((records) => {
 		const moved: Node[] = [];
 		const back = new Set<Node>();
+		const layouts = new Set<Element>();
 		for (const { attributeName, target, addedNodes } of records)
-			if (attributeName === "data-restoring") back.add(target);
+			if (attributeName === "data-zoomed") layouts.add((target as Element).closest("[data-pane-layout]")!);
+			else if (attributeName === "data-restoring") back.add(target);
 			// Pi turns a chat to count from its other end as a run starts or stops (`cameBelow`).
 			else if (attributeName !== null) moved.push(target);
 			else if (!ANCHORS && cameBelow(target, addedNodes)) moved.push(target.parentElement!);
 			else for (const node of addedNodes) if (node instanceof Element && node.matches(PANE)) moved.push(node);
+		for (const layout of layouts) zoomed(layout);
 		const stays = staying && [...back].some((each) => (each as HTMLElement).dataset.restoring !== undefined);
 		if (moved.length === 0 && !stays) return;
 		if (stays) staying = false;
@@ -193,7 +219,7 @@ export function keepPlaces(): () => void {
 	changes.observe(document.body, {
 		childList: true,
 		subtree: true,
-		attributeFilter: ["data-restoring", "data-reversed"],
+		attributeFilter: ["data-restoring", "data-reversed", "data-zoomed"],
 	});
 	document.addEventListener("scroll", note, { capture: true, passive: true });
 	for (const kind of PERSON) document.addEventListener(kind, acted, { capture: true, passive: true });

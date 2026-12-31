@@ -249,6 +249,45 @@ describe("the panes of a session", BROWSER, () => {
 		await key("Backspace", "Backspace", 8);
 	});
 
+	it("keeps it where another pane was zoomed and one presses the way back, also while it still moves", async () => {
+		const chat = `document.querySelector("[data-transcript-scroller]")`;
+		const end = () => see<number>(`Math.round(${chat}.scrollHeight - ${chat}.clientHeight - ${chat}.scrollTop)`);
+		// A real press: Pi takes one made while the chat is out of sight for its reader's.
+		const press = async (selector: string) => {
+			const at = await see<{ x: number; y: number }>(
+				`(() => { const r = document.querySelector('${selector}').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`,
+			);
+			for (const type of ["mousePressed", "mouseReleased"])
+				await page.browser.call("Input.dispatchMouseEvent", {
+					type,
+					...at,
+					button: "left",
+					buttons: 1,
+					clickCount: 1,
+				});
+		};
+		await act("split-right");
+		await choose("Files");
+		await when("a pane at the right", `${GROUPS}.length === 2`);
+		await pause(500);
+		const wheel = { type: "mouseWheel", x: 500, y: 400, deltaX: 0, deltaY: -900 };
+		await page.browser.call("Input.dispatchMouseEvent", wheel);
+		await pause(500);
+		const read = await end();
+		assert.ok(read > 500, `${read} from the end`);
+		await press('[data-pane-group][data-focused] [data-panes-act="zoom"]');
+		await when("the zoom", ZOOMED);
+		await pause(120);
+		await press("[data-lit]");
+		await when("the way back, pressed early", `!${ZOOMED}`);
+		await pause(600);
+		assert.ok(Math.abs((await end()) - read) <= 1, `from ${read} to ${await end()} from the end`);
+		assert.equal(await see(SIDEBAR), true);
+		await see(`document.querySelector("[data-pane-close]").click()`);
+		await when("the chat alone", `${GROUPS}.length === 1`);
+		await pause(500);
+	});
+
 	it("asks what to open when a pane with one tab is split, by icon and by key", async () => {
 		await act("split-right");
 		await choose("Files");

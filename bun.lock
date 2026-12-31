@@ -20,7 +20,7 @@
     },
     "plugins/bots": {
       "name": "@ronsanzone/pi-roam-plugin-bots",
-      "version": "0.6.1",
+      "version": "0.6.2",
       "devDependencies": {
         "@earendil-works/pi-roam": "1.12.0",
       },
@@ -56,6 +56,16 @@
     "plugins/homescreen": {
       "name": "@ronsanzone/pi-roam-plugin-homescreen",
       "version": "0.1.1",
+      "devDependencies": {
+        "@earendil-works/pi-roam": "1.12.0",
+      },
+      "peerDependencies": {
+        "@earendil-works/pi-roam": "^1.12.0",
+      },
+    },
+    "plugins/outlet": {
+      "name": "@ronsanzone/pi-roam-plugin-outlet",
+      "version": "0.1.0",
       "devDependencies": {
         "@earendil-works/pi-roam": "1.12.0",
       },
@@ -406,6 +416,8 @@
     "@ronsanzone/pi-roam-plugin-gneiss": ["@ronsanzone/pi-roam-plugin-gneiss@workspace:plugins/gneiss"],
 
     "@ronsanzone/pi-roam-plugin-homescreen": ["@ronsanzone/pi-roam-plugin-homescreen@workspace:plugins/homescreen"],
+
+    "@ronsanzone/pi-roam-plugin-outlet": ["@ronsanzone/pi-roam-plugin-outlet@workspace:plugins/outlet"],
 
     "@ronsanzone/pi-roam-plugin-panes": ["@ronsanzone/pi-roam-plugin-panes@workspace:plugins/panes"],
 

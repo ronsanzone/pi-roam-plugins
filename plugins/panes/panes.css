@@ -23,9 +23,12 @@
 	position: absolute;
 }
 
-/* On the pane in use, and on the one the pointer is in the tab row of. */
+/* On the pane in use, and on the one the pointer is in the tab row of. :hover is asked of the row alone: asked of all in
+   a pane ("> :not(:hover)"), a long diff there is styled and laid out anew with each movement. */
 @media (hover: hover) {
-	[data-pane-group]:not([data-focused]) > :not(:hover) [data-panes-icon]:not(:focus-visible, [data-popup-open]) {
+	[data-pane-group]:not([data-focused])
+		> [data-pane-tabs]:not(:hover)
+		[data-panes-icon]:not(:focus-visible, [data-popup-open]) {
 		opacity: 0;
 	}
 }
@@ -80,8 +83,9 @@
 	translate: none;
 }
 
-/* Pi's zoom keeps the sidebar; this one covers it, by key as by icon. */
-:root:has([data-coding-app="desktop"] [data-pane-group][data-zoomed]) {
+/* Pi's zoom keeps the sidebar; this one covers it, by key as by icon. The mark on the page is controls.tsx's: asked with
+   :root:has() instead, the browser styles the whole page anew at each press and hover. */
+:root[data-panes-zoomed] {
 	& [data-coding-sidebar],
 	& [data-coding-splitter],
 	& [data-title-bar] [data-account] {
@@ -161,7 +165,13 @@
 	/* A chat stands in the middle and is read at its end. */
 	&[data-panes-words="chat"]::view-transition-old(panes-body),
 	&[data-panes-words="chat"]::view-transition-new(panes-body) {
+		animation: none;
 		object-position: 50% 100%;
+	}
+
+	/* Its lines wrap anew: faded into each other the old and the new ones would stand double. */
+	&[data-panes-words="chat"]::view-transition-old(panes-body) {
+		opacity: 0;
 	}
 
 	&:is([data-panes-move="in"], [data-panes-move="out"])::view-transition-old(root),
@@ -436,7 +446,8 @@
 		visibility 0s 320ms;
 	translate: -50% 90px;
 	visibility: hidden;
-	z-index: 4;
+	/* Over the page, which comes before it, and under a sheet, which comes after. */
+	z-index: 0;
 
 	& [data-icon-button] {
 		block-size: 44px;
