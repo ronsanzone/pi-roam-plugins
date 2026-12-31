@@ -274,7 +274,8 @@ describe("the panes of a session", BROWSER, () => {
 		await choose("Files");
 		await when("a pane at the right", `${GROUPS}.length === 2`);
 		await pause(500);
-		assert.equal(await see(`${box}.contains(document.activeElement)`), false);
+		const there = await see<boolean>(`${box}.contains(document.activeElement)`);
+		assert.equal(there, false);
 		await pis("ArrowLeft", "ArrowLeft", 37);
 		await write("KeyA", "a", 65);
 		await pause(100);

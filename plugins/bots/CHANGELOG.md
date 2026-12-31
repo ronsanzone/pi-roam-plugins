@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.3]
+
+### Fixed
+
+- In Chrome, a press or hover anywhere no longer makes the browser style the whole page anew: tabs switch sooner.
+
 ## [0.6.2]
 
 ### Fixed
