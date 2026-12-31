@@ -1,0 +1,163 @@
+/* Elanor's tokens only, so a theme applies; a list's own color is on its dot alone. */
+
+.page {
+	display: flex;
+	flex-direction: column;
+	block-size: 100%;
+	min-block-size: 0;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+}
+.scroll {
+	flex: 1;
+	min-block-size: 0;
+	overflow-y: auto;
+	padding-block: var(--semantic-dimension-space-padding-large);
+}
+.list,
+.add {
+	box-sizing: border-box;
+	inline-size: 100%;
+	max-inline-size: 42rem;
+	margin-inline: auto;
+	padding-inline: var(--semantic-dimension-space-padding-large);
+}
+.list + .list {
+	margin-block-start: var(--semantic-dimension-space-gap-large);
+}
+.head {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	margin: 0;
+	padding: var(--semantic-dimension-space-padding-x-small) 0;
+	border: 0;
+	background: none;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-label);
+}
+button.head {
+	color: var(--semantic-color-text-secondary);
+	cursor: pointer;
+}
+.dot {
+	inline-size: 0.625rem;
+	block-size: 0.625rem;
+	border-radius: 50%;
+	background: var(--list);
+}
+.count {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+}
+.chevron {
+	inline-size: 1rem;
+	block-size: 1rem;
+}
+[data-panel-open] > .chevron {
+	rotate: 180deg;
+}
+.rows {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.row {
+	display: flex;
+	align-items: flex-start;
+}
+/* As large as a thumb, around the box; a press on the words ticks nothing. */
+.tick {
+	display: grid;
+	flex: none;
+	place-items: center;
+	inline-size: 2.75rem;
+	block-size: 2.75rem;
+	margin-inline-start: -0.75rem;
+	cursor: pointer;
+}
+.what {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-inline-size: 0;
+	padding-block: 0.625rem;
+	overflow-wrap: anywhere;
+}
+.row + .row > .what {
+	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+.row[data-done] .title {
+	color: var(--semantic-color-text-secondary);
+	text-decoration: line-through;
+}
+.notes,
+.due {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+.notes {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+.due[data-late] {
+	color: var(--semantic-color-text-negative);
+}
+
+.add {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding-block: var(--semantic-dimension-space-padding-small)
+		calc(
+			var(--semantic-dimension-space-padding-small) +
+			var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
+		);
+}
+.line,
+.more {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+.line > :first-child {
+	flex: 1;
+	min-inline-size: 0;
+}
+.more {
+	flex-wrap: wrap;
+}
+/* Only once there is something to say it about. */
+.add:not([data-open]) .more {
+	display: none;
+}
+.native,
+.picker {
+	inline-size: auto;
+	max-inline-size: 100%;
+}
+
+.says {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--semantic-dimension-space-gap-medium);
+	box-sizing: border-box;
+	block-size: 100%;
+	padding: var(--semantic-dimension-space-padding-x-large);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: center;
+}
+.says > * {
+	max-inline-size: 26rem;
+	margin: 0;
+}
+.says h2 {
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-label);
+}

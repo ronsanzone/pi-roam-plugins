@@ -123,12 +123,8 @@ it("stands in the line over the message box only beside what is there, and speak
 });
 
 it("tells what an app is about from the words of its name", () => {
-	assert.deepEqual(["Consume list", "To-do", "TO DO", "Reading list", "Runs in May", "Vision board"].map(topicOf), [
-		"watching",
-		"tasks",
-		"tasks",
-		"books",
-		"exercise",
-		undefined,
-	]);
+	assert.deepEqual(
+		["Consume list", "To-do", "TO DO", "Reading list", "Runs in May", "Reminders", "Vision board"].map(topicOf),
+		["watching", "tasks", "tasks", "books", "exercise", "reminders", undefined],
+	);
 });

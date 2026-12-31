@@ -63,6 +63,13 @@
       "summary": "Shows a project as a bot: a small π with a mood, a bubble of what it is doing, and its chats behind it."
     },
     {
+      "slug": "apple",
+      "title": "Apple",
+      "pluginName": "ronsanzone.apple",
+      "roamManifestIcon": "task_alt",
+      "summary": "Apple Reminders in a project: lists on the phone, and an agent that adds and ticks off."
+    },
+    {
       "slug": "themes",
       "title": "Roam Themes",
       "pluginName": "ronsanzone.themes",

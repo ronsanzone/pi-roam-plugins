@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.4]
+
+### Changed
+
+- An app named Reminders has a bell, so it no longer looks like the To-do beside it.
+
 ## [0.6.3]
 
 ### Fixed
