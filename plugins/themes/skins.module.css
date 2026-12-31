@@ -130,10 +130,11 @@
 	box-shadow: var(--ronsanzone-themes-card-edge);
 }
 
-/* The title bar's items lie over the card's first row: they move in with it. */
+/* The title bar's items lie over the card's first row: they move in with it. The :has() is the bar's own: one on what
+ * holds the page makes the browser style all of it anew at each press and hover, in every look. */
 :root[data-ronsanzone-themes-skin="threads"]
-	[data-frame="app"]:has([data-coding-app="desktop"])
-	> header[data-title-bar] {
+	[data-frame="app"]
+	> header[data-title-bar]:has(~ main [data-coding-app="desktop"]) {
 	inset-block-start: 4px;
 	inset-inline-end: 4px;
 }

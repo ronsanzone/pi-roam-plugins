@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.3]
+
+### Fixed
+
+- A key for a pane that can't act, the next tab with one tab for example, writes nothing. Its letter went into the message, or into the terminal.
+- A key that leads to the chat puts the caret in the message box. What you typed next was lost.
+- A press while a pane still moves counts, and ends the movement. It was lost.
+- The chat keeps the line you read as it zooms, and as you come back from another pane's zoom. It went elsewhere, often to its end.
+- A chat's old and new words no longer stand double as it zooms.
+- On a phone the small bar no longer covers the last row of a menu.
+- In Chrome, splits and going to another pane start sooner.
+
 ## [0.3.2]
 
 ### Fixed

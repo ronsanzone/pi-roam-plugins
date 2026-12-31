@@ -121,7 +121,7 @@
 }
 
 /* While the sidebar shows the bot, he speaks there. */
-:root:has([data-coding-sidebar]:not([data-collapsed])) [data-bot-place] [data-peek] {
+:root[data-duo]:has([data-coding-sidebar]:not([data-collapsed])) [data-bot-place] [data-peek] {
 	display: none;
 }
 

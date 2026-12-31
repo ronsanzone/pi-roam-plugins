@@ -64,6 +64,9 @@ export async function zoom(group: HTMLElement): Promise<void> {
 	const zoomed = group.hasAttribute("data-zoomed");
 	const move: Move = zoomed ? "out" : "in";
 	await travel(group, move, async () => {
+		// Taken off first on the way out, and left to Pi's own mark on the way in (controls.tsx): the other way round a
+		// long diff is laid out twice.
+		if (zoomed) document.documentElement.removeAttribute("data-panes-zoomed");
 		run(group, "zoom");
 		await until(() => group.hasAttribute("data-zoomed") !== zoomed);
 	});

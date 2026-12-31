@@ -7,7 +7,7 @@
       "pluginName": "ronsanzone.bots",
       "packageName": "@ronsanzone/pi-roam-plugin-bots",
       "title": "Bots",
-      "version": "0.6.2",
+      "version": "0.6.3",
       "description": "Shows a project in the sidebar as a figure with its status and the latest line it wrote.",
       "icon": "smart_toy",
       "iconSvg": "plugins/bots/icon.svg",
@@ -47,7 +47,7 @@
       "pluginName": "ronsanzone.duo",
       "packageName": "@ronsanzone/pi-roam-plugin-duo",
       "title": "Duo",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "description": "Fits Pi to an iPhone Duo: the chat's buttons beside the clock, two columns that meet at the fold, and your place kept as you open and close it.",
       "icon": "dock_to_right",
       "iconSvg": "plugins/duo/icon.svg",
@@ -74,7 +74,7 @@
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
         "enable": "pi-roam plugin on ronsanzone.duo"
       },
-      "updatedAt": "2026-12-28",
+      "updatedAt": "2026-12-30",
       "owner": {
         "login": "ronsanzone",
         "url": "https://github.com/ronsanzone"
@@ -156,7 +156,7 @@
       "pluginName": "ronsanzone.panes",
       "packageName": "@ronsanzone/pi-roam-plugin-panes",
       "title": "Panes",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "description": "Icons at the end of each pane's tabs to split and zoom it, and a zoom that covers the sidebar too.",
       "icon": "dock_to_right",
       "iconSvg": "plugins/panes/icon.svg",
@@ -180,7 +180,7 @@
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
         "enable": "pi-roam plugin on ronsanzone.panes"
       },
-      "updatedAt": "2026-12-28",
+      "updatedAt": "2026-12-30",
       "owner": {
         "login": "ronsanzone",
         "url": "https://github.com/ronsanzone"
@@ -320,7 +320,7 @@
       "pluginName": "ronsanzone.themes",
       "packageName": "@ronsanzone/pi-roam-plugin-themes",
       "title": "Roam Themes",
-      "version": "0.8.1",
+      "version": "0.8.2",
       "description": "Color themes, layout styles and a theme editor.",
       "icon": "visibility",
       "iconSvg": "plugins/themes/icon.svg",
@@ -344,7 +344,7 @@
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
         "enable": "pi-roam plugin on ronsanzone.themes"
       },
-      "updatedAt": "2026-12-27",
+      "updatedAt": "2026-12-30",
       "owner": {
         "login": "ronsanzone",
         "url": "https://github.com/ronsanzone"

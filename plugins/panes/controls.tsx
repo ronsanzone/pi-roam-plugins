@@ -16,7 +16,7 @@ import {
 import { useSessionTabs } from "@earendil-works/pi-roam/v1/web/coding";
 import { useCommandsVersion } from "@earendil-works/pi-roam/v1/web/kit";
 import type { PaneTabMenuProps } from "@earendil-works/pi-roam/v1/web/layout";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CloseFullscreenIcon, SplitDownIcon, SplitRightIcon } from "./icons.tsx";
 import { KeyedButton } from "./keyed-button.tsx";
 import { messages } from "./messages.ts";
@@ -97,16 +97,29 @@ function Handler({ command, group, act, own }: Parameters<typeof Key>[0] & { rea
 /** What Pi marks on a pane's element. */
 function useMarks(group: HTMLElement | null): { readonly zoomed: boolean; readonly focused: boolean } {
 	const [marks, setMarks] = useState({ zoomed: false, focused: false });
-	useEffect(() => {
+	// Before the page is drawn: a chat may come with its zoom.
+	useLayoutEffect(() => {
 		if (group === null) return;
-		const look = () =>
+		const look = () => {
+			markZoom();
 			setMarks({ zoomed: group.hasAttribute("data-zoomed"), focused: group.hasAttribute("data-focused") });
+		};
 		look();
 		const changes = new MutationObserver(look);
 		changes.observe(group, { attributes: true, attributeFilter: ["data-zoomed", "data-focused"] });
-		return () => changes.disconnect();
+		return () => {
+			changes.disconnect();
+			markZoom();
+		};
 	}, [group]);
 	return marks;
+}
+
+/** Whether a pane is zoomed, said on the page: what lies around the panes leaves by it (panes.css). */
+function markZoom(): void {
+	const zoomed = document.querySelector('[data-coding-app="desktop"] [data-pane-group][data-zoomed]') !== null;
+	if (document.documentElement.hasAttribute("data-panes-zoomed") !== zoomed)
+		document.documentElement.toggleAttribute("data-panes-zoomed", zoomed);
 }
 
 type SplitProps = {
