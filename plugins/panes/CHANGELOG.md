@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.5]
+
+### Fixed
+
+- What a growing pane covers stays as it is until it is covered. Panes standing over each other vanished at once and left the ground empty, and the tabs and words of one alone jumped down a little.
+
 ## [0.3.4]
 
 ### Changed

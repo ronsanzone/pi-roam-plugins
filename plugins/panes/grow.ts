@@ -97,24 +97,39 @@ function around(group: HTMLElement): () => () => void {
 		start: layout === null ? 0 : boxOf(layout).x - app.x,
 		sides: sides.map((side) => [side, boxOf(side)] as const).filter(([, { w }]) => w > 0),
 	};
-	const others = new Set<HTMLElement>();
+	// Every part one sees is held by itself: Pi hides each cell a stack has too, and puts tabs that stand in the window's
+	// top row under it.
+	const cells = new Set<HTMLElement>();
+	const parts: HTMLElement[] = [];
+	const rows: (() => () => void)[] = [];
 	for (const other of layout?.querySelectorAll<HTMLElement>("[data-pane-group]") ?? []) {
-		if (other === group) continue;
-		let cell = other;
-		while (cell.parentElement !== null && !cell.parentElement.contains(group)) cell = cell.parentElement;
-		others.add(cell);
+		// One of a layout within a pane goes with that pane.
+		if (other === group || other.closest("[data-pane-layout]") !== layout || other.offsetWidth === 0) continue;
+		for (let at = other; !at.contains(group); at = at.parentElement!) if (at.matches("[data-share]")) cells.add(at);
+		parts.push(other, ...(other.children as Iterable<HTMLElement>));
+		rows.push(rowOf(other));
 	}
-	const hold = held([...others]);
+	const hold = held([...cells, ...parts]);
+	// Pi takes the lines between them out of the page.
+	const lines = [...(layout?.querySelectorAll<HTMLElement>("[data-pane-divider]") ?? [])]
+		.filter((line) => line.closest("[data-pane-layout]") === layout)
+		.map((line) => [boxOf(line), getComputedStyle(line).backgroundColor] as const);
 	return () => {
 		// Pi says display: none in the element's own style, so this is a rule's (panes.css).
-		for (const each of others) each.setAttribute("data-panes-covered", "");
-		const letGo = hold();
+		for (const each of cells) each.setAttribute("data-panes-covered", "");
+		const undo = [...rows.map((row) => row()), hold()];
+		for (const [box, background] of lines) {
+			const line = document.createElement("div");
+			line.setAttribute("data-panes-line", "");
+			styled(line, { ...placed(box), background });
+			layout!.closest("[data-coding-app]")?.append(line);
+			undo.push(() => line.remove());
+		}
 		// The panes reach under the sidebar until the pane has covered it (besideAgain says why).
-		const wide = layout === null ? undefined : styled(layout, { "margin-inline-start": px(-beside!.start) });
+		if (layout !== null) undo.push(styled(layout, { "margin-inline-start": px(-beside!.start) }));
 		return () => {
-			wide?.();
-			for (const each of others) each.removeAttribute("data-panes-covered");
-			letGo();
+			for (const each of cells) each.removeAttribute("data-panes-covered");
+			for (const each of undo) each();
 		};
 	};
 }
@@ -141,18 +156,15 @@ const placed = ({ x, y, w, h }: Box) => ({
 	"block-size": px(h),
 });
 
-/** The icons where they are in their row: Pi gives it other room as soon as the pane's own frame is another. */
+/** The tabs and icons where they are in their row: Pi gives it other room as soon as the pane's own frame is another. */
 function rowOf(group: HTMLElement): () => () => void {
 	const tabs = tabsOf(group);
 	const controls = controlsOf(group);
 	if (tabs === null || controls === null) return () => () => {};
-	const { paddingLeft, paddingRight } = getComputedStyle(tabs);
+	const { padding } = getComputedStyle(tabs);
 	const { marginRight } = getComputedStyle(controls);
 	return () => {
-		const undo = [
-			styled(tabs, { "padding-left": paddingLeft, "padding-right": paddingRight }),
-			styled(controls, { "margin-right": marginRight }),
-		];
+		const undo = [styled(tabs, { padding }), styled(controls, { "margin-right": marginRight })];
 		return () => {
 			for (const each of undo) each();
 		};
