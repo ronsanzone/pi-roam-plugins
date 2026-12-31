@@ -67,11 +67,18 @@ export function PlacedBot() {
 	const place = usePlace();
 	const root = useRootSeen();
 	const bot = useFirstBot(place === null ? undefined : root);
-	return place === null || bot === undefined ? null : createPortal(<Placed bot={bot} />, place);
+	return place === null || bot === undefined ? null : createPortal(<BotFace bot={bot} placed />, place);
 }
 
-function Placed({ bot }: { readonly bot: ChildRow }) {
-	return <BarFace bot={useBot(bot.name, useChildren(bot.workspace))} name={bot.name} project={bot.workspace} />;
+function BotFace({ bot, placed }: { readonly bot: ChildRow; readonly placed?: boolean }) {
+	return (
+		<BarFace
+			bot={useBot(bot.name, useChildren(bot.workspace))}
+			name={bot.name}
+			placed={placed}
+			project={bot.workspace}
+		/>
+	);
 }
 
 /** The title of what the coding app shows (see the file's head); the built-in's wherever no bot is concerned. */
@@ -106,7 +113,7 @@ function AppTitle({
 			<TitleBarTitle icon={<Icon />} title={<span data-bot-app-title="">{name}</span>} />
 			{placed ? null : (
 				<TitleBarItem id={FACE_ITEM}>
-					<Placed bot={bot} />
+					<BotFace bot={bot} />
 				</TitleBarItem>
 			)}
 		</>
@@ -196,12 +203,15 @@ function BarFace({
 	name,
 	project,
 	session,
+	placed = false,
 }: {
 	readonly bot: Bot;
 	readonly name: string;
 	readonly project: WorkspaceId;
-	/** The chat shown, whose message box it comes to with news; none where the page has a place for it. */
+	/** The chat shown, whose message box it comes to with news. An app has none: it waits in the bar and says nothing. */
 	readonly session?: string;
+	/** It is in the page's own place for it. */
+	readonly placed?: boolean | undefined;
 }) {
 	const { t } = useMessages(messages);
 	const links = useLinks();
@@ -210,7 +220,7 @@ function BarFace({
 	const news = standing.mood === "answer" || standing.mood === "failed";
 	const at = news ? `${standing.mood}:${standing.chat?.workspace}:${standing.chat?.touchedAt}` : undefined;
 	const stand = useStand(session, at);
-	const heard = session === undefined || (stand !== undefined && stand.room >= SPEAKS);
+	const heard = placed || (stand !== undefined && stand.room >= SPEAKS);
 	const peeks = usePeek(at, heard);
 	const apps = useApps(project);
 	const [open, setOpen] = useState(false);
@@ -247,13 +257,7 @@ function BarFace({
 					{figure}
 				</button>
 			)}
-			{peeks && heard ? (
-				session === undefined ? (
-					<PlacedBubble standing={standing} />
-				) : (
-					<Bubble peek standing={standing} />
-				)
-			) : null}
+			{peeks && heard ? placed ? <PlacedBubble standing={standing} /> : <Bubble peek standing={standing} /> : null}
 		</span>
 	);
 	stand?.element.style.setProperty("--bot-room", `${stand.room}px`);
