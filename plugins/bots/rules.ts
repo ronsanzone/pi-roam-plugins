@@ -169,7 +169,8 @@ export function roomOf(line: {
 
 /** What an app can be about, by the words its name has; the first that fits. */
 const TOPICS = {
-	tasks: /^(to-?do|tasks?|checklist|chores?|errands?|reminders?)$/,
+	reminders: /^(reminders?|alerts?|alarms?)$/,
+	tasks: /^(to-?do|tasks?|checklist|chores?|errands?)$/,
 	shopping: /^(shop|shopping|grocer(y|ies)|buy|wishlist)$/,
 	books: /^(read|reading|books?|library)$/,
 	games: /^(games?|gaming)$/,

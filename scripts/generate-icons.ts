@@ -85,6 +85,8 @@ export const ICON_ITEMS: readonly IconItem[] = [
 		"Notifications, iMessage and Hark on the lock screen, with quiet hours."),
 	plugin("bots", "Bots", "smart_toy",
 		"Shows a project as a bot: a small π with a mood, a bubble of what it is doing, and its chats behind it."),
+	plugin("apple", "Apple", "task_alt",
+		"Apple Reminders in a project: lists on the phone, and an agent that adds and ticks off."),
 	plugin("themes", "Roam Themes", "visibility",
 		"Color themes for light and dark, looks that reshape Pi, and a studio to make themes in."),
 	plugin("usage", "Usage", "monitoring",
@@ -345,6 +347,17 @@ export const ICON_SPECS: Record<string, IconGeometrySpec> = {
 					[2, 1, "yellow"],
 				],
 			},
+		],
+	},
+	apple: {
+		wire: [
+			`<rect x="14" y="13" width="36" height="38" rx="5"/>`,
+			`<path d="M30 23H43M30 32H43M30 41H38"/>`,
+		],
+		groups: [
+			{ originX: 19, originY: 20.5, cellSize: 5, cells: [[0, 0, "coral"]] },
+			{ originX: 19, originY: 29.5, cellSize: 5, cells: [[0, 0, "blue"]] },
+			{ originX: 19, originY: 38.5, cellSize: 5, cells: [[0, 0, "yellow"]] },
 		],
 	},
 	tldraw: {

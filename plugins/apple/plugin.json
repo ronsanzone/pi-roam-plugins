@@ -1,0 +1,10 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "ronsanzone.apple",
+	"version": "0.1.0",
+	"title": "Apple",
+	"description": "Shows this Mac's Reminders in a project and lets its agents add, change and tick them off.",
+	"icon": "task_alt",
+	"default": "off",
+	"requires": ["pi.harness"]
+}
