@@ -121,7 +121,9 @@ export class Scene {
 				const ys = points.map((p) => p[1]);
 				const [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
 				const side = this.subject.length ? 44 : this.size.w < 520 ? 12 : 26;
-				const [top, bottom] = [this.subject.length ? 62 : 58, 22 + this.under];
+				// Where nothing stands over the map it begins at the top.
+				const clear = this.size.w < 700 ? 14 : 58;
+				const [top, bottom] = [this.subject.length ? 62 : clear, 22 + this.under];
 				const [wide, high] = [(this.size.w - side * 2) / (r - l), (this.size.h - top - bottom) / (b - t)];
 				const k = Math.max(0.2, Math.min(wide, high, this.subject.length === 1 ? 1.36 : 1.2));
 				// Too small to read whole: as wide as there is room, from its top.

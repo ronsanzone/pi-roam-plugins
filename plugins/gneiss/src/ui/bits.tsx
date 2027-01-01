@@ -62,6 +62,18 @@ export function Declared({ symbol: { name, kind, change, sigOld, sigNew } }: { s
 	);
 }
 
+const STATE = { unread: "Not read", some: "Partly read", read: "Read", changed: "Changed since you read it" };
+/** How far a file or a part is read: a shape first, then a color. */
+export const Ring = ({ state }: { state: keyof typeof STATE }) => (
+	<i className="ring" data-state={state} role="img" aria-label={STATE[state]} title={STATE[state]} />
+);
+export function stateOf(files: string[], states: Map<string, string>): keyof typeof STATE {
+	const all = files.map((f) => states.get(f));
+	if (all.includes("changed")) return "changed";
+	const read = all.filter((s) => s === "read").length;
+	return read === 0 ? "unread" : read === all.length ? "read" : "some";
+}
+
 export const WORD: Record<Change, string> = { added: "new", removed: "gone", modified: "changed", same: "as before" };
 export function Mark({ change }: { change: Change }) {
 	return (

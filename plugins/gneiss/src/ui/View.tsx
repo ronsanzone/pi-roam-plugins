@@ -1,9 +1,16 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Find } from "./Find.tsx";
+import { FindingsPage } from "./Findings.tsx";
+import { Finish } from "./Finish.tsx";
+import { First } from "./First.tsx";
+import { Foot } from "./Foot.tsx";
 import { Player } from "./film/Player.tsx";
 import { type Host, HostContext } from "./host.ts";
 import { type Hover, Map_ } from "./map/Map.tsx";
-import { Thread, Tray } from "./notes/Thread.tsx";
+import { floats, Panel } from "./notes/Panel.tsx";
+import { Tray } from "./notes/Thread.tsx";
+import { backFrom } from "./Reach.tsx";
+import { Round } from "./Round.tsx";
 import { CodeWorkers } from "./reader/Code.tsx";
 import { Reader } from "./reader/Reader.tsx";
 import { Story } from "./Story.tsx";
@@ -12,28 +19,48 @@ import { Beside, Onward, Words } from "./tour/Tour.tsx";
 import { Caption, Sequence } from "./Walk.tsx";
 
 function App() {
-	const { atlas, index, view: asked, go, walk, film, tour, notes, openNote } = useDesk();
+	const {
+		review,
+		atlas,
+		index,
+		view: asked,
+		go,
+		walk,
+		film,
+		tour,
+		notes,
+		openNote,
+		finishing,
+		setFinishing,
+		tray,
+		setTray,
+		inDoc,
+	} = useDesk();
 	// A map drawn again may not have the part that was open.
 	const view = asked.part && !index.part.has(asked.part) ? { ...asked, part: undefined } : asked;
 	const [hover, setHover] = useState<Hover>({});
 	const [finding, setFinding] = useState(false);
-	const [tray, setTray] = useState(false);
+	const [tall, setTall] = useState(false);
 	const [watching, setWatching] = useState(false);
 	const flow = atlas.flows.find((f) => f.id === view.flow);
-	const touring = tour !== null && view.tour !== undefined && !view.part;
+	const round = view.round === true && !view.part;
+	const touring = tour !== null && view.tour !== undefined && !view.part && !round;
 
 	// Keys count while something in here has the focus: beside a chat they are the chat's.
 	const key = (e: KeyboardEvent) => {
-		if ((e.target as Element).closest("input,textarea")) return;
+		if ((e.target as Element).closest("input,textarea,select")) return;
 		if (e.key === "/" || (e.key === "k" && e.metaKey)) {
 			e.preventDefault();
 			return setFinding(true);
 		}
 		if (e.metaKey || e.ctrlKey || e.altKey) return;
+		if (e.key === "Escape" && view.finds !== undefined) return go({ finds: backFrom(view.finds) });
+		if (e.key === "Escape" && view.first) return go({ first: false });
+		if (view.finds !== undefined || view.first) return;
 		if (e.key === "Escape")
 			return go(
-				view.part
-					? { part: undefined, symbol: undefined, path: undefined }
+				view.part || round
+					? { part: undefined, symbol: undefined, path: undefined, round: false }
 					: view.tour !== undefined
 						? { tour: undefined }
 						: view.flow
@@ -79,7 +106,8 @@ function App() {
 		<main
 			ref={root}
 			tabIndex={-1}
-			data-reading={view.part ? true : undefined}
+			data-tall={tall || undefined}
+			data-reading={view.part || round ? true : undefined}
 			data-touring={touring ? (view.tour === 0 ? "opening" : "chapter") : undefined}
 			onKeyDown={key}
 			onClick={(e) => {
@@ -88,37 +116,41 @@ function App() {
 					root.current!.focus({ preventScroll: true });
 			}}
 		>
-			<Story watch={() => setWatching(true)} point={(parts) => setHover(parts ? { parts } : {})} />
+			<Story
+				watch={() => setWatching(true)}
+				find={() => setFinding(true)}
+				point={(parts) => setHover(parts ? { parts } : {})}
+			/>
 			{touring && (
 				<div className="said-here" key={view.tour}>
 					<Words />
 				</div>
 			)}
 			<div className="field">
-				{view.sequence && flow ? <Sequence /> : <Map_ hover={hover} setHover={setHover} />}
-				<div className="tools">
-					<button type="button" onClick={() => setFinding(true)}>
-						Find <kbd>/</kbd>
-					</button>
-					<button type="button" onClick={() => setTray(!tray)}>
-						Notes {notes.filter((n) => n.messages.length).length || ""}
-					</button>
+				<div className="within">
+					{view.sequence && flow ? <Sequence /> : <Map_ hover={hover} setHover={setHover} />}
+					<div className="tools">
+						<button type="button" onClick={() => setFinding(true)}>
+							Find <kbd>/</kbd>
+						</button>
+					</div>
+					<Caption hover={hover} />
 				</div>
-				<Caption hover={hover} />
-				{note && !(note.anchor.kind === "lines" && index.file.has(note.anchor.path)) && (
-					<div className="float">
-						<Thread key={note.id} id={note.id} open />
-					</div>
-				)}
-				{tray && (
-					<div className="float">
-						<Tray close={() => setTray(false)} />
-					</div>
-				)}
+				{note && floats(note, index.file, round || inDoc) && <Panel key={note.id} note={note} onTall={setTall} />}
 			</div>
 			{touring && <Beside />}
 			{touring && <Onward />}
 			{view.part && <Reader />}
+			{round && <Round key={review.id} />}
+			<Foot only={touring} tray={() => setTray(!tray)} finish={() => setFinishing(!finishing)} />
+			{tray && (
+				<div className="over-all">
+					<Tray close={() => setTray(false)} />
+				</div>
+			)}
+			{view.first && <First />}
+			{view.finds !== undefined && <FindingsPage />}
+			{finishing && <Finish close={() => setFinishing(false)} />}
 			{watching && film && (
 				<Player
 					close={() => {

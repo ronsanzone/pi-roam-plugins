@@ -9,6 +9,7 @@
 ### Changed
 
 - A tool that code needs and that isn't there, such as an MCP server that is away, no longer counts as a failure at once. The automation says what it waits for, and tries again at each due time for a day.
+- Automations are stored in a new way. An earlier version can't read them afterwards, so to go back you need a backup from before the update.
 
 ### Fixed
 
