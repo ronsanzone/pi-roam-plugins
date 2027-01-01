@@ -28,7 +28,9 @@ import {
 	makeAsAgents,
 	type SessionObjects,
 	thingTools,
+	topLevel,
 } from "@earendil-works/pi-roam/v1/worker/harness";
+import { type Act, type BoardId, BoardKind, type Elsewhere } from "./board.ts";
 import {
 	type ActionGiven,
 	type Automation,
@@ -46,7 +48,7 @@ import { serverZone, stamp, zoneOf } from "./trigger.ts";
 type Scope = Parameters<Parameters<typeof chord>[0]>[0];
 type Here = SessionObjects["here"];
 
-const WHICH = described(AutomationId, "From list or make");
+const WHICH = described(AutomationId, "From list or make: one of another session too");
 const TRIGGER =
 	'`trigger`, one of: `{ kind: "in", minutes: 20 }` and `{ kind: "once", at: "2027-01-31T17:00" }` run once; ' +
 	'`{ kind: "every", minutes: 30 }` (or `seconds`, `hours`; at least 15 seconds, a minute for a prompt); ' +
@@ -85,6 +87,8 @@ const RunTold = obj({
 const Told = obj({
 	automation: AutomationId,
 	name: str(),
+	/** Left out: yours. */
+	session: opt(obj({ id: str(), name: str(), archived: opt(bool()) })),
 	action: obj({ kind: str(), text: str(), to: opt(str()), model: opt(ModelChoice) }),
 	trigger: str(),
 	next: nullable(str()),
@@ -171,14 +175,46 @@ async function read(id: AutomationId, ctx: Scope): Promise<Automation> {
 	const ref = await getThingWith(AutomationKind, id, "read", ctx);
 	return (await until(ref.automation, (now) => now !== null, ctx))!;
 }
-/** The name of the session's automation `id`; refused when it has no such automation. */
-async function named(id: AutomationId, here: Here, ctx: Scope): Promise<string> {
-	const found = (await all(here, ctx)).find((each) => each.id === id);
-	if (found === undefined) throw invalid("args", `there is no automation ${id} in this session: see list`);
-	return found.name;
+/** An automation an agent names: one of its own session, or of another with the way to it. */
+type Found = {
+	readonly name: string;
+	readonly read: () => Promise<Automation>;
+	readonly elsewhere?: Pick<Elsewhere, "session" | "sessionName" | "archived">;
+	/** Does it to one of another session. */
+	readonly act?: (act: Act) => Promise<unknown>;
+};
+async function find(id: AutomationId, here: Here, main: () => Promise<boolean>, ctx: Scope): Promise<Found> {
+	const own = (await all(here, ctx)).find((each) => each.id === id);
+	if (own !== undefined) return { name: own.name, read: () => read(id, ctx) };
+	const board = await boardOf(here, main, ctx);
+	const found = await board.one({ thing: id }, ctx);
+	if (found === null) throw invalid("args", `there is no automation ${id}: see list`);
+	return {
+		name: found.name,
+		read: async () => (await board.one({ thing: id }, ctx))?.automation ?? found.automation,
+		elsewhere: found,
+		act: (act) => board.act({ thing: id, act }, ctx),
+	};
 }
-const one = async (id: AutomationId, here: Here, ctx: Scope, whole?: { readonly runs: number }) =>
-	told(id, await named(id, here, ctx), await read(id, ctx), whole);
+/** The way to the automations of other sessions: for the session's own agent, not for those it or an automation starts. */
+async function boardOf(here: Here, main: () => Promise<boolean>, ctx: Scope) {
+	if (!(await main())) throw invalid("args", "only a session's own agent reaches the automations of other sessions");
+	const things = await ctx.get(ThingsList, { workspace: await place(here, ctx), kind: BoardKind.name, from: "" });
+	const { rows } = await until(things.list, () => true, ctx);
+	const board = rows.filter((row) => !row.hidden).map((row) => idOf(BoardKind, row) as BoardId | undefined)[0];
+	if (board === undefined) throw invalid("args", "the automations of other sessions are hidden here");
+	return getThingWith(BoardKind, board, "manage", ctx);
+}
+const sessionOf = ({ session, sessionName, archived }: Pick<Elsewhere, "session" | "sessionName" | "archived">) => ({
+	session: { id: session as string, name: sessionName, ...(archived ? { archived } : {}) },
+});
+/** An automation as it is now, told. */
+async function tellOne(id: AutomationId, found: Found, whole?: { readonly runs: number }) {
+	return {
+		...told(id, found.name, await found.read(), whole),
+		...(found.elsewhere === undefined ? {} : sessionOf(found.elsewhere)),
+	};
+}
 
 /** An action as an agent gives it: a model by its id, or whole. */
 const ActionAsked = obj({
@@ -226,7 +262,13 @@ export default defineFacet((host, self) => {
 						await chord(async (ctx) => {
 							const input = { action: await actionFrom(action, here, ctx), ...rest };
 							const made = await makeAsAgents(here, undefined, AutomationKind, { name, input }, ctx);
-							return { ...clock(), saved: await one(made as AutomationId, here, ctx) };
+							return {
+								...clock(),
+								saved: await tellOne(
+									made as AutomationId,
+									await find(made as AutomationId, here, async () => false, ctx),
+								),
+							};
 						}, context),
 					),
 			}),
@@ -234,16 +276,23 @@ export default defineFacet((host, self) => {
 				name: "list",
 				description:
 					"Your session's automations in short: what each does, when it runs next and how its last run went. `get` " +
-					"tells one whole.",
-				parameters: obj({}),
+					"tells one whole. With `everywhere: true` those of all sessions: `session` says whose each is, and every tool " +
+					"here but make takes them as your own.",
+				parameters: obj({ everywhere: opt(bool()) }),
 				structuredOutputSchema: obj({ now: str(), automations: arr(Told) }),
 				replay: "safe",
-				execute: async (_args, _api, context) =>
+				execute: async ({ everywhere }, api, context) =>
 					answered(
 						await chord(async (ctx) => {
 							const automations = [];
 							for (const { id, name } of await all(here, ctx))
 								automations.push(told(id, name, await read(id, ctx)));
+							if (everywhere === true) {
+								const mine = (await place(here, ctx)) as string;
+								for (const one of await (await boardOf(here, () => topLevel(api, context), ctx)).every({}, ctx))
+									if (one.session !== mine)
+										automations.push({ ...told(one.thing, one.name, one.automation), ...sessionOf(one) });
+							}
 							return { ...clock(), automations };
 						}, context),
 					),
@@ -257,12 +306,12 @@ export default defineFacet((host, self) => {
 				parameters: obj({ automation: WHICH, runs: opt(int({ min: 1, max: 20 })) }),
 				structuredOutputSchema: obj({ now: str(), automation: Told }),
 				replay: "safe",
-				execute: async ({ automation, runs }, _api, context) =>
+				execute: async ({ automation, runs }, api, context) =>
 					answered(
-						await chord(
-							async (ctx) => ({ ...clock(), automation: await one(automation, here, ctx, { runs: runs ?? 5 }) }),
-							context,
-						),
+						await chord(async (ctx) => {
+							const found = await find(automation, here, () => topLevel(api, context), ctx);
+							return { ...clock(), automation: await tellOne(automation, found, { runs: runs ?? 5 }) };
+						}, context),
 					),
 			}),
 			defineTool({
@@ -279,9 +328,22 @@ export default defineFacet((host, self) => {
 					...Fields,
 				}),
 				structuredOutputSchema: obj({ now: str(), saved: Told }),
-				execute: async ({ automation, name, paused, action, ...rest }, _api, context) =>
+				execute: async ({ automation, name, paused, action, ...rest }, api, context) =>
 					answered(
 						await chord(async (ctx) => {
+							const found = await find(automation, here, () => topLevel(api, context), ctx);
+							if (found.act !== undefined) {
+								const change = {
+									...rest,
+									...(action === undefined ? {} : { action: await actionFrom(action, here, ctx) }),
+								};
+								await found.act({
+									...(Object.keys(change).length === 0 ? {} : { change }),
+									...(name === undefined ? {} : { name }),
+									...(paused === undefined ? {} : { paused }),
+								});
+								return { ...clock(), saved: await tellOne(automation, { ...found, name: name ?? found.name }) };
+							}
 							const ref = await open(automation, ctx);
 							const workspace = await ctx.get(Workspace, { workspace: await place(here, ctx) });
 							const rename = withTicks(workspace, "rename");
@@ -299,7 +361,7 @@ export default defineFacet((host, self) => {
 								await ref.change({}, ctx);
 							}
 							if (paused !== undefined) await ref.setPaused({ paused }, ctx);
-							return { ...clock(), saved: await one(automation, here, ctx) };
+							return { ...clock(), saved: await tellOne(automation, { ...found, name: name ?? found.name }) };
 						}, context),
 					),
 			}),
@@ -308,12 +370,17 @@ export default defineFacet((host, self) => {
 				description:
 					"Runs an automation now, beside its schedule, and answers what it came to; a prompt to you only starts: you get " +
 					"it once this turn ends. After two minutes it answers `started` alone while the run goes on: see `get`. Refused " +
-					"while a run of it is under way.",
+					"while a run of it is under way. One of another session only starts, whatever it does.",
 				parameters: obj({ automation: WHICH }),
 				structuredOutputSchema: obj({ started: bool(), run: opt(RunTold), state: opt(Json) }),
-				execute: async ({ automation }, _api, context) =>
+				execute: async ({ automation }, api, context) =>
 					answered(
 						await chord(async (ctx) => {
+							const { act } = await find(automation, here, () => topLevel(api, context), ctx);
+							if (act !== undefined) {
+								await act({ run: true });
+								return { started: true };
+							}
 							const ref = await open(automation, ctx);
 							await ref.runNow({}, ctx);
 							const mine = (now: Automation) => now.running !== null && isOwn(jobOf(now, now.running).action);
@@ -336,32 +403,40 @@ export default defineFacet((host, self) => {
 				description: "Stops an automation's run under way; its schedule goes on (pause it with change).",
 				parameters: obj({ automation: WHICH }),
 				structuredOutputSchema: obj({ stopped: bool() }),
-				execute: async ({ automation }, _api, context) =>
+				execute: async ({ automation }, api, context) =>
 					answered(
 						await chord(async (ctx) => {
-							const running = (await read(automation, ctx)).running !== null;
-							await (await open(automation, ctx)).stop({}, ctx);
+							const found = await find(automation, here, () => topLevel(api, context), ctx);
+							const running = (await found.read()).running !== null;
+							if (found.act !== undefined) await found.act({ stop: true });
+							else await (await open(automation, ctx)).stop({}, ctx);
 							return { stopped: running };
 						}, context),
 					),
 			}),
 			defineTool({
 				name: "remove",
-				description: "Deletes an automation with its history, for good, and stops its run under way.",
+				description:
+					"Deletes an automation with its history, for good, and stops its run under way. One of another session only when " +
+					"the person asked for that.",
 				parameters: obj({ automation: WHICH }),
 				structuredOutputSchema: obj({ removed: bool() }),
-				execute: async ({ automation }, { conversationId }, context) =>
+				execute: async ({ automation }, api, context) =>
 					answered(
 						await chord(async (ctx) => {
+							// The tick below deletes things of every kind: what this finds is an automation.
+							const found = await find(automation, here, () => topLevel(api, context), ctx);
+							if (found.act !== undefined) {
+								await found.act({ remove: true });
+								return { removed: true };
+							}
 							const workspace = await ctx.get(Workspace, { workspace: await place(here, ctx) });
 							const move = withTicks(workspace, "move");
 							if (move === undefined) throw invalid("args", "you may not delete things here");
-							// The tick deletes things of every kind.
-							await named(automation, here, ctx);
-							const now = await read(automation, ctx);
+							const now = await found.read();
 							const job = now.running === null ? undefined : jobOf(now, now.running).id;
 							// It may be answering this very automation: that answer goes on.
-							if (job !== undefined) deletedBy.set(job, conversationId);
+							if (job !== undefined) deletedBy.set(job, api.conversationId);
 							try {
 								await move.removeThing({ thing: automation }, ctx);
 							} catch (error) {

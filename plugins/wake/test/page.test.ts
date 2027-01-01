@@ -179,6 +179,7 @@ return { state: { last: output, seen: (state?.seen ?? 0) + 1 } };`,
 
 const SIDEBAR = "[data-automations-open]";
 const DETAIL = "[data-automation-detail]";
+const PANE = "[data-automations-pane]";
 const AHEAD = "[data-automation-ahead]";
 const ROW = (name: string) => `[data-automation-row][data-name="${name}"]`;
 
@@ -426,6 +427,25 @@ describe("the Automations page", () => {
 		await shot("archived-light");
 		await b.click("[data-automation-restore]");
 		await b.wait(says(DETAIL, "Needs a reply"));
+	});
+
+	it("stands beside its session's chat", BROWSER, async () => {
+		const b = page.browser;
+		await page.open(`/at/w/${day}`);
+		await b.click("[data-automations-here]");
+		await b.wait(says(PANE, "Morning brief"));
+		assert.ok(!(await b.evaluate<boolean>(says(PANE, "Nightly backup"))), "only the session's own");
+		await shot("pane-list-light");
+		await b.click(`${PANE} ${ROW("Morning brief")}`);
+		await b.wait(says(`${PANE} [data-automation-detail]`, "Needs a reply"));
+		await shot("pane-detail-light");
+		await b.colorScheme("dark");
+		await shot("pane-detail-dark");
+		await b.colorScheme("light");
+		await b.click(`${PANE} [data-automation-edit]`);
+		await b.wait(says(AHEAD, "Next: "));
+		await shot("pane-edit-light");
+		await b.click("[data-automation-cancel]");
 	});
 
 	it("is one screen at a time on a phone", BROWSER, async () => {

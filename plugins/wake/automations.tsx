@@ -55,7 +55,7 @@ const GROUPS = [
 	["completedGroup", isOver],
 ] as const;
 /** What failed first, then the soonest; without a next run, the one that ran last. */
-const inOrder = (a: BoardRow, b: BoardRow) =>
+export const inOrder = (a: BoardRow, b: BoardRow) =>
 	Number(isRed(b)) - Number(isRed(a)) ||
 	(a.next ?? Number.MAX_SAFE_INTEGER) - (b.next ?? Number.MAX_SAFE_INTEGER) ||
 	(b.last?.at ?? 0) - (a.last?.at ?? 0);
@@ -243,7 +243,7 @@ function Say() {
 
 const ICONS = { prompt: ChatBubbleIcon, code: CodeIcon, shell: TerminalIcon } as const;
 
-function Row({
+export function Row({
 	row,
 	selected,
 	onChoose,
@@ -305,7 +305,7 @@ const WHOLE = ["automation"] as const;
 const NOTHING = [] as const;
 type ChosenProps = { readonly row: BoardRow; readonly onGone: () => void };
 
-function Chosen(props: ChosenProps) {
+export function Chosen(props: ChosenProps) {
 	return props.row.archived ? <Away {...props} /> : <Here {...props} />;
 }
 

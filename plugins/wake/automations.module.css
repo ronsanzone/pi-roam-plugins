@@ -537,6 +537,11 @@ button.listLabel {
 	.side {
 		padding-inline: var(--semantic-dimension-space-padding-large);
 	}
+}
+
+/* ---- a narrow place: a phone, or the pane beside a chat */
+
+@container (max-width: 34rem) {
 	.runHead {
 		grid-template-columns: 1.25rem auto minmax(0, 1fr) auto;
 		min-block-size: var(--semantic-dimension-size-x-large);
@@ -560,6 +565,43 @@ button.listLabel {
 	.gap {
 		padding-inline-start: 0;
 	}
+}
+
+/* ---- beside a chat */
+
+.pane {
+	container-type: inline-size;
+	block-size: 100%;
+	overflow-y: auto;
+	padding: var(--semantic-dimension-space-padding-medium);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+}
+.pane .form {
+	margin-inline: 0;
+}
+.paneBack {
+	margin-block-end: var(--semantic-dimension-space-gap-small);
+}
+/* As the message box's other small facts. */
+.here {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	min-block-size: var(--semantic-dimension-size-small);
+	padding-inline: var(--semantic-dimension-space-padding-x-small);
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	line-height: 1;
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+}
+.here:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-text-primary);
 }
 
 /* ---- a run in the transcript */

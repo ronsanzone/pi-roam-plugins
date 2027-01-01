@@ -1,5 +1,5 @@
 // What the Automations app reads and does beyond one automation. `BoardKind` is a fixed thing of Pi: every automation
-// in short, for its admins. `Desk` is the owner's: a look ahead, and making one without an agent. Data only.
+// in short, for its admins, and a way for the agents of every session to manage those of another. `Desk` is the owner's: a look ahead, and making one without an agent. Data only.
 import {
 	admin,
 	arr,
@@ -10,12 +10,14 @@ import {
 	nullable,
 	obj,
 	oneOf,
+	opt,
 	Server,
 	type Static,
 	str,
+	viewer,
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
-import { AutomationId, MakeGiven, TriggerGiven } from "./contract.ts";
+import { Automation, AutomationId, ChangeGiven, MakeGiven, TriggerGiven } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { wakePlugin } from "./plugin.ts";
 import { Trigger } from "./trigger.ts";
@@ -41,10 +43,49 @@ export const BoardRow = obj({
 });
 export type BoardRow = Static<typeof BoardRow>;
 
+/** An automation as an agent of another session may see it. */
+export const Elsewhere = obj({
+	thing: AutomationId,
+	name: str(),
+	session: WorkspaceId,
+	/** What its session is called. */
+	sessionName: str(),
+	archived: bool(),
+	automation: Automation,
+});
+export type Elsewhere = Static<typeof Elsewhere>;
+/** What may be done with an automation of another session; what is given is done in this order. */
+export const Act = obj({
+	change: opt(ChangeGiven),
+	name: opt(str({ min: 1, max: 120 })),
+	paused: opt(bool()),
+	run: opt(bool()),
+	stop: opt(bool()),
+	remove: opt(bool()),
+});
+export type Act = Static<typeof Act>;
+
 export const BoardKind = wakePlugin.thing("board", {
-	version: 2,
+	version: 3,
 	state: { rows: arr(BoardRow) },
-	ticks: { read: { label: messages.message("tickRead"), gives: ["rows"], atLeast: admin } },
+	methods: {
+		/** All of them, without what their code keeps and with the newest run alone. */
+		every: method(obj({}), arr(Elsewhere)),
+		/** One whole; `null`: there is none, or its session has nothing to do with the others'. */
+		one: method(obj({ thing: AutomationId }), nullable(Elsewhere)),
+		act: method(obj({ thing: AutomationId, act: Act })),
+	},
+	ticks: {
+		read: { label: messages.message("tickRead"), gives: ["rows"], atLeast: admin },
+		// It comes down from Pi to every session, as agent to agent's does: by that any agent may ask another to do the
+		// same. Hidden in a session, its agents neither reach the others' automations nor are theirs reached.
+		manage: {
+			label: messages.message("tickManage"),
+			for: "agents",
+			gives: ["every", "one", "act"],
+			atLeast: viewer,
+		},
+	},
 	seed: { name: "Automations", input: {} },
 	input: obj({}),
 });
