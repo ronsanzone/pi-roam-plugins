@@ -23,6 +23,12 @@ export interface FileChange {
 	hunks: Hunk[];
 	/** Of this file's patch: another one means the file changed again. */
 	hash: string;
+	/**
+	 * The two contents it goes between, as git names them, with the mode where it is not a plain file's (`id:mode`);
+	 * `0` for none. Without them nothing can say that this was read.
+	 */
+	old?: string;
+	now?: string;
 }
 
 export interface Sym {
@@ -124,6 +130,14 @@ export interface Atlas {
 	by: "code" | "model";
 }
 
+/** `all` and the others are what one would type to get there. */
+export interface Scopes {
+	all: string;
+	uncommitted: boolean;
+	/** The newest first, without merges. */
+	commits: { spec: string; commit: string; title: string; at: number }[];
+}
+
 export interface ReviewSource {
 	/** `whole`: no change, all of the code as it is. */
 	kind: "working" | "range" | "pr" | "whole";
@@ -131,6 +145,22 @@ export interface ReviewSource {
 	base: string;
 	/** A commit, or the working tree. */
 	head: string | null;
+	/** What is read as the new side: the head, or a snapshot of the working tree. Everything of one review is from it. */
+	tree: string;
+	/** The folder of the objects Gneiss keeps for this repository. */
+	store: string;
+	/** The repository, whatever folder it is in: where what was read belongs. */
+	repoKey: string;
+	/** What is under review, whatever its latest state: where notes belong. */
+	place: string;
+	/** The names earlier versions had for it. */
+	was: string[];
+	/** How much of it is looked at. Maps and tours belong to one of these, notes and read marks to all. */
+	scope: { kind: "all" } | { kind: "uncommitted" } | { kind: "commit"; commit: string; title: string };
+	/** What can be looked at alone, where that can be chosen. */
+	scopes?: Scopes;
+	/** Files of the working tree that are not in it, and why. */
+	missing?: { path: string; why: "large" | "unreadable" }[];
 	label: string;
 	/** The branch checked out, for its work whether committed or not. */
 	branch?: string;

@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Link, Part, Sym } from "../../model/types.ts";
-import { Count, Declared, Weight } from "../bits.tsx";
+import { Count, Declared, Ring, stateOf, Weight } from "../bits.tsx";
 import { comesFrom } from "../flow.ts";
 import { homeOf, useDesk } from "../state.tsx";
 import { bestLie, type Lie, plan } from "./layout.ts";
@@ -14,7 +14,7 @@ export interface Hover {
 }
 
 export function Map_({ hover, setHover }: { hover: Hover; setHover(h: Hover): void }) {
-	const { atlas, index, view: asked, go, open, annotate, read, notes } = useDesk();
+	const { atlas, index, view: asked, go, open, annotate, states, notes } = useDesk();
 	const view = asked.part && !index.part.has(asked.part) ? { ...asked, part: undefined } : asked;
 	// A pointer on its way somewhere else lights nothing.
 	const waiting = useRef(0);
@@ -214,7 +214,8 @@ export function Map_({ hover, setHover }: { hover: Hover; setHover(h: Hover): vo
 						<path
 							ref={(el) => hold(scene.links, i, 1, el)}
 							className="grab"
-							onPointerEnter={() => point({ link: i })}
+							// A finger leaves nothing it was on.
+							onPointerEnter={(e) => e.pointerType === "mouse" && point({ link: i })}
 							onPointerLeave={() => point({})}
 							onClick={() => annotate({ kind: "link", part: link.from, to: link.to })}
 						/>
@@ -262,7 +263,7 @@ export function Map_({ hover, setHover }: { hover: Hover; setHover(h: Hover): vo
 								symbol={view.symbol}
 								off={lit !== null && !lit.has(part.id)}
 								hot={hover.part === part.id || (flow !== undefined && step?.part === part.id)}
-								read={part.files.filter((f) => read.has(f)).length}
+								state={stateOf(part.files, states)}
 								notes={notes.filter((n) => homeOf(n.anchor, index) === part.id && n.messages.length).length}
 								symbols={index.symbolsOf}
 								byId={index.symbol}
@@ -319,7 +320,7 @@ const Card = memo(function Card(props: {
 	symbol: string | undefined;
 	off: boolean;
 	hot: boolean;
-	read: number;
+	state: ReturnType<typeof stateOf>;
 	notes: number;
 	symbols: Map<string, Sym[]>;
 	byId: Map<string, Sym>;
@@ -327,7 +328,7 @@ const Card = memo(function Card(props: {
 	onOpen(to: { part: string; path: undefined; symbol: undefined; tab: "contracts" }): void;
 	onSymbol(id: string): void;
 }) {
-	const { part, scene, most, weight, opened, off, hot, read, notes, symbols } = props;
+	const { part, scene, most, weight, opened, off, hot, state, notes, symbols } = props;
 	const top = useMemo(
 		() =>
 			opened
@@ -350,13 +351,16 @@ const Card = memo(function Card(props: {
 			data-open={opened || undefined}
 			data-off={off || undefined}
 			data-hot={hot || undefined}
-			data-read={read === part.files.length || undefined}
+			data-read={state === "read" || undefined}
 			onClick={() => props.onOpen({ part: part.id, path: undefined, symbol: undefined, tab: "contracts" })}
-			onPointerEnter={() => props.onHover({ part: part.id })}
+			onPointerEnter={(e) => e.pointerType === "mouse" && props.onHover({ part: part.id })}
 			onPointerLeave={() => props.onHover({})}
 		>
 			<button type="button" className="face">
-				<span className="name">{part.name}</span>
+				<span className="name">
+					<span>{part.name}</span>
+					<Ring state={state} />
+				</span>
 				<span className="role">{part.role}</span>
 			</button>
 			{!opened && (
