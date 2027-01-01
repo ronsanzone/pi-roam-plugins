@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.3]
+
+### Fixed
+
+- In Pi's app on an Android home screen, notifications keep coming after the next Pi Roam release, which gives the app new addresses. Open the app once after that update, and the device moves over by itself.
+
 ## [0.4.2]
 
 ### Changed

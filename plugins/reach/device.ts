@@ -1,5 +1,8 @@
 // This browser as a device that takes notifications: whether it can, its subscription, turning it on and off.
-import { type Subscription, WORKER_PATH, WORKER_SCOPE } from "./contract.ts";
+import { APP, type Subscription, WORKER_PATH, WORKER_SCOPE } from "./contract.ts";
+
+/** Where this browser keeps its device's id: the list names no addresses. */
+export const HERE = "ronsanzone.reach.device";
 
 /** Why this browser can't take notifications now; `undefined`: it can. */
 export type Blocker = "insecure" | "homeScreen" | "unsupported" | "blocked";
@@ -31,19 +34,42 @@ export function labelOf(agent: string): string {
 	return `${browser} on ${system}`;
 }
 
-const registered = () => navigator.serviceWorker.getRegistration(WORKER_SCOPE);
+/** Our script for `scope`. Another worker of the origin (Roam's own) answers for a scope with none of its own. */
+async function scriptFor(scope: string): Promise<ServiceWorkerRegistration | undefined> {
+	const found = await navigator.serviceWorker.getRegistration(scope);
+	return found !== undefined && new URL(found.scope).pathname === scope ? found : undefined;
+}
+
+/** What the script's addresses begin with: `APP` in Roam's app on Android, and in a tab once the app has its script. */
+async function front(): Promise<string> {
+	const inApp = location.pathname.startsWith(`${APP}/`);
+	return inApp || (await scriptFor(APP + WORKER_SCOPE)) !== undefined ? APP : "";
+}
+
+const registered = async () => scriptFor((await front()) + WORKER_SCOPE);
 
 /** The endpoint this browser is subscribed at; `null`: none. */
 export async function endpointHere(): Promise<string | null> {
-	const registration = await registered();
-	// Another worker of the origin (Roam's own) answers for a scope with none of its own.
-	if (registration === undefined || !registration.scope.endsWith(WORKER_SCOPE)) return null;
-	return (await registration.pushManager.getSubscription())?.endpoint ?? null;
+	return (await (await registered())?.pushManager.getSubscription())?.endpoint ?? null;
+}
+
+/** Whether this is Roam's app on Android and the device still gets its notifications from before the app had a script. */
+export async function isBeforeApp(): Promise<boolean> {
+	if (blocker() !== undefined || Notification.permission !== "granted" || (await front()) === "") return false;
+	return ((await (await scriptFor(WORKER_SCOPE))?.pushManager.getSubscription()) ?? null) !== null;
+}
+
+/** Ends what `isBeforeApp` found, and its script. */
+export async function dropOld(): Promise<void> {
+	const old = await scriptFor(WORKER_SCOPE);
+	await (await old?.pushManager.getSubscription())?.unsubscribe();
+	await old?.unregister();
 }
 
 /** Subscribes this browser, signed for by `publicKey`. Its permission is asked for before, at the press. */
 export async function subscribe(publicKey: string): Promise<Subscription> {
-	const registration = await navigator.serviceWorker.register(WORKER_PATH, { scope: WORKER_SCOPE });
+	const at = await front();
+	const registration = await navigator.serviceWorker.register(at + WORKER_PATH, { scope: at + WORKER_SCOPE });
 	await active(registration);
 	const options = { userVisibleOnly: true, applicationServerKey: publicKey };
 	const subscription = await registration.pushManager.subscribe(options).catch(async (error: unknown) => {
@@ -60,9 +86,7 @@ export async function subscribe(publicKey: string): Promise<Subscription> {
 }
 
 export async function unsubscribe(): Promise<void> {
-	const registration = await registered();
-	if (registration === undefined || !registration.scope.endsWith(WORKER_SCOPE)) return;
-	await (await registration.pushManager.getSubscription())?.unsubscribe();
+	await (await (await registered())?.pushManager.getSubscription())?.unsubscribe();
 }
 
 /** Once the worker runs: a subscription before that is refused. */

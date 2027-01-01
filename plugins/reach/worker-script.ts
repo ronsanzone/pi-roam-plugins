@@ -1,5 +1,7 @@
 // The service worker that shows notifications, as the browser gets it. Roam's own worker (`/sw.js`) stays as it is: this
 // one controls no page and keeps nothing.
+import { APP, WORKER_SCOPE } from "./contract.ts";
+
 export const WORKER_SCRIPT = `
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("push", (event) => {
@@ -14,7 +16,8 @@ self.addEventListener("push", (event) => {
 });
 self.addEventListener("notificationclick", (event) => {
 	event.notification.close();
-	const url = new URL(event.notification.data?.url || "/", self.location.origin);
+	const front = self.registration.scope.endsWith(${JSON.stringify(APP + WORKER_SCOPE)}) ? ${JSON.stringify(APP)} : "";
+	const url = new URL(front + (event.notification.data?.url || "/"), self.location.origin);
 	if (url.origin !== self.location.origin) return;
 	event.waitUntil((async () => {
 		const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
