@@ -1,6 +1,6 @@
 {
 	"name": "@ronsanzone/pi-roam-plugin-reach",
-	"version": "0.4.2",
+	"version": "0.4.3",
 	"description": "Sends messages from agents to your phone by notification, iMessage or Hark.",
 	"keywords": [
 		"pi-roam-plugin"
