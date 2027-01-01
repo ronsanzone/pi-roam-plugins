@@ -30,17 +30,25 @@ const refused = (why: keyof typeof ANSWERS): HttpResponse => {
 /** A key as the store makes one. */
 const KEY = /^[\w-]{43}$/;
 
+/** The name this Pi answers to from elsewhere, of all it answers to: one with its port, as Tailscale serves it, first. */
+export const outsideOf = (hosts: Iterable<string>): string | undefined =>
+	[...hosts]
+		.filter((host) => !/^(localhost|127\.|\[::1\])/.test(host))
+		.sort((a, b) => b.split(":").length - a.split(":").length)[0];
+
 /** Serves the addresses; answers how to write one. */
 export function serveAddress(host: FacetHost<PiRoamPrincipal>): (key: string) => Address {
 	let origins = (): { here: string; outside: string | null } => ({ here: "", outside: null });
 	contribute(host, wakePlugin.id("address"), (self) => {
 		const runtime = self.registry(ServerRuntime);
 		const addresses = self.registry(PublicAddresses);
+		const http = self.registry(Http);
 		origins = () => {
 			const named = addresses.value?.find((each) => each.kind === "host");
+			const host = outsideOf(http.value?.hosts ?? []);
 			return {
 				here: `http://localhost:${runtime.value.listening()?.port ?? ""}`,
-				outside: named?.kind === "host" ? named.origin : null,
+				outside: named?.kind === "host" ? named.origin : host === undefined ? null : `https://${host}`,
 			};
 		};
 		const handler: HttpRoute = async (request, ctx) => {
