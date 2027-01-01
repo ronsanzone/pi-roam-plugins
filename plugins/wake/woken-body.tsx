@@ -5,11 +5,16 @@ import type { Woken } from "./contract.ts";
 import { useWords } from "./words.ts";
 
 export function WokenBody({ entry }: { readonly entry: { readonly data: Woken } }) {
-	const { due, late, manual, instruction } = entry.data;
+	const { due, late, manual, instruction, event } = entry.data;
 	const { t, moment } = useWords();
 	return (
 		<div className={styles.woken}>
-			<Text>{[manual ? t("byHand") : moment(due), ...(late > 0 ? [t("ranLate", late)] : [])].join(" · ")}</Text>
+			<Text>
+				{[
+					manual ? t("byHand") : moment(due),
+					...(event === true ? [t("byCall")] : late > 0 ? [t("ranLate", late)] : []),
+				].join(" · ")}
+			</Text>
 			<details>
 				<summary>{t("showInstruction")}</summary>
 				<p className={styles.instruction}>{instruction}</p>

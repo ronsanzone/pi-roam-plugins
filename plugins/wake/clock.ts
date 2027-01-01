@@ -7,6 +7,7 @@ import {
 	contribute,
 	type FacetHost,
 	idOf,
+	type JsonValue,
 	type PiRoamPrincipal,
 	sessionOf,
 	ThingsList,
@@ -16,6 +17,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import {
+	type Action,
 	AUTOMATIONS_MAX,
 	type Automation,
 	type AutomationId,
@@ -26,7 +28,7 @@ import {
 } from "./contract.ts";
 import { type Job, Runner } from "./own.ts";
 import { wakePlugin } from "./plugin.ts";
-import { cutOff, isOwn, jobOf, lateBy, PATIENCE, untilNext, wakeText } from "./rules.ts";
+import { cutOff, isOwn, jobOf, lateBy, PATIENCE, untilNext, wakeText, withEvent } from "./rules.ts";
 import { Automations, type Row } from "./store.ts";
 
 type Root = Ctx<PiRoamPrincipal>;
@@ -197,7 +199,8 @@ async function follow(thing: AutomationId, workspace: WorkspaceId, automation: A
 		return;
 	}
 	const runner = await root.get(Runner, { session: sessionOf(workspace) });
-	const job = jobFor(thing, name, automation, run);
+	const body = run.event === null ? null : await store.body({ id: run.event.id }, root);
+	const job = jobFor(thing, name, automation, run, body ?? "");
 	// Waking the session takes a while: it may have been stopped or deleted meanwhile.
 	const now = (await store.read({ thing }, root))?.routine;
 	if (now?.running == null || jobOf(now, now.running).id !== job.id) return;
@@ -236,22 +239,39 @@ async function patient<T>(run: Run, job: Job, work: Promise<T>) {
 	return Promise.race([work, tooLong]).finally(() => clearTimeout(timer));
 }
 
-function jobFor(thing: AutomationId, name: string, automation: Automation, run: Run): Job {
-	const { id, action } = jobOf(automation, run);
+function jobFor(thing: AutomationId, name: string, automation: Automation, run: Run, body: string): Job {
+	const { id, action: does } = jobOf(automation, run);
+	// What its code hands on is the code's own text: it has read the call.
+	const event = run.event === null || run.send !== null ? undefined : { at: run.event.at, data: dataOf(body) };
+	const action: Action =
+		does.kind === "shell" && event !== undefined ? { ...does, command: withEvent(does.command, body) } : does;
 	const woken: Woken | undefined =
 		action.kind === "prompt" && isOwn(action)
-			? { instruction: action.prompt, due: run.due, late: run.manual ? 0 : lateBy(run), manual: run.manual }
+			? {
+					...{ instruction: action.prompt, due: run.due, manual: run.manual, event: run.event !== null },
+					late: run.manual ? 0 : lateBy(run),
+				}
 			: undefined;
 	return {
 		id,
 		automation: thing,
 		name,
 		action,
-		text: action.kind === "prompt" ? wakeText(name, action, automation.trigger, run) : "",
+		text: action.kind === "prompt" ? wakeText(name, action, automation.trigger, run, event) : "",
 		...(woken === undefined ? {} : { entry: woken }),
-		input: { state: automation.state, now: run.at, runs: automation.runs },
+		input: { state: automation.state, now: run.at, runs: automation.runs, event: event ?? null },
 		until: cutOff(automation, run),
 	};
+}
+
+/** A call's text read where it is JSON; `null`: it brought none. */
+function dataOf(body: string): JsonValue {
+	if (body.trim() === "") return null;
+	try {
+		return JSON.parse(body);
+	} catch {
+		return body;
+	}
 }
 
 /** The automation's name, while it is in the session and not switched off there. */

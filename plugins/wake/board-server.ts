@@ -32,10 +32,11 @@ const inShort = (
 	{ thing, workspace, routine }: Row,
 	{ name, archived }: { readonly name: string; readonly archived: boolean },
 ): BoardRow => {
-	const { action, trigger, paused, next, running, history } = routine;
+	const { action, trigger, paused, next, running, history, waiting, waits, expires } = routine;
 	const last = history[0];
 	return {
-		...{ thing, workspace, name, archived, trigger, paused, next },
+		...{ thing, workspace, name, archived, trigger, paused, next, waiting, expires },
+		waits: waits?.for ?? null,
 		does: action.kind,
 		text: bodyOf(action).slice(0, SEARCHED),
 		running: running?.at ?? null,
@@ -111,12 +112,18 @@ export function serveBoard(host: FacetHost<PiRoamPrincipal>): () => void {
 						}));
 					}, ctx),
 				one: ({ thing }, ctx) => asServer((root) => oneOf(thing, board, root), ctx),
+				address: ({ thing, renew }, ctx) =>
+					asServer(async (root) => {
+						const found = await oneOf(thing, board, root);
+						if (found === null) throw invalid("args", `there is no automation ${thing}`);
+						return (await editing(found, root)).address({ ...(renew === undefined ? {} : { renew }) }, root);
+					}, ctx),
 				act: ({ thing, act }, ctx) =>
 					asServer(async (root) => {
 						const found = await oneOf(thing, board, root);
 						if (found === null) throw invalid("args", `there is no automation ${thing}`);
 						if (found.archived) throw invalid("args", `the session of ${thing} is archived: restore it first`);
-						await done(found, act, root);
+						await done(await editing(found, root), found.thing, act, root);
 						for (const reread of rereads) reread();
 						return null;
 					}, ctx),
@@ -171,10 +178,12 @@ async function openTo(workspace: WorkspaceId, board: BoardId, root: Scope): Prom
 	return (await until(info, () => true, root)).name;
 }
 
+const editing = async ({ thing, session }: Elsewhere, root: Scope) =>
+	withTicks(await root.get(AutomationKind.contract, { workspace: session, thing }), "edit")!;
+type Editing = Awaited<ReturnType<typeof editing>>;
 /** Does `act` to an automation through its own methods; what may be refused comes first. */
-async function done({ thing, session }: Elsewhere, act: Act, root: Scope): Promise<void> {
+async function done(ref: Editing, thing: AutomationId, act: Act, root: Scope): Promise<void> {
 	const things = await thingsOf(root);
-	const ref = withTicks(await root.get(AutomationKind.contract, { workspace: session, thing }), "edit")!;
 	if (act.change !== undefined) await ref.change(act.change, root);
 	if (act.name !== undefined) await things.rename({ thing, name: act.name }, root);
 	if (act.paused !== undefined) await ref.setPaused({ paused: act.paused }, root);

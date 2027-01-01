@@ -22,13 +22,15 @@ export const Trigger = union([
 	/** Every `seconds`, from when it was set. */
 	obj({ kind: oneOf("every"), seconds: Seconds }),
 	obj({ kind: oneOf("cron"), cron: CronText, zone: Zone }),
+	/** Whenever its address is called (`address.ts`). */
+	obj({ kind: oneOf("event") }),
 ]);
 export type Trigger = Static<typeof Trigger>;
 
 /** This server's time zone. */
 export const serverZone = () => Temporal.Now.timeZoneId();
 /** The zone a trigger's times are said in. */
-export const zoneOf = (trigger: Trigger) => (trigger.kind === "every" ? serverZone() : trigger.zone);
+export const zoneOf = (trigger: Trigger) => ("zone" in trigger ? trigger.zone : serverZone());
 
 const local = (at: number, zone: string) => Temporal.Instant.fromEpochMilliseconds(at).toZonedDateTimeISO(zone);
 const atOf = ({ at, zone }: Extract<Trigger, { kind: "once" }>) =>
@@ -43,6 +45,7 @@ export function inMinutes(minutes: number, now: number): Trigger {
 
 /** Why `trigger` can't be kept; `undefined`: it can. */
 export function problemOf(trigger: Trigger, now: number): string | undefined {
+	if (trigger.kind === "event") return undefined;
 	if (trigger.kind === "every") {
 		if (trigger.seconds < EVERY_MIN) return `an interval is ${EVERY_MIN} seconds or more`;
 		return trigger.seconds > EVERY_MAX ? "an interval is 31 days or less: use days or cron" : undefined;
@@ -68,6 +71,8 @@ export function problemOf(trigger: Trigger, now: number): string | undefined {
 /** The first time `trigger` is due after `after`, an interval counted on from `phase`; `null`: never again. */
 export function nextAfter(trigger: Trigger, after: number, phase = after): number | null {
 	switch (trigger.kind) {
+		case "event":
+			return null;
 		case "every": {
 			const every = trigger.seconds * 1000;
 			return phase + (Math.floor((after - phase) / every) + 1) * every;
@@ -91,8 +96,8 @@ export function timesIn(trigger: Trigger, due: number, last: number): number {
 	if (trigger.kind === "every") return Math.floor((last - due) / (trigger.seconds * 1000)) + 1;
 	const cron = trigger.kind === "cron" ? parseCron(trigger.cron) : "";
 	if (typeof cron === "string") return 1;
-	const first = local(due, trigger.zone);
-	const end = local(last, trigger.zone);
+	const first = local(due, zoneOf(trigger));
+	const end = local(last, zoneOf(trigger));
 	const days = first.toPlainDate().until(end.toPlainDate()).days;
 	let times = 0;
 	for (let n = 0; n <= days; n++) {

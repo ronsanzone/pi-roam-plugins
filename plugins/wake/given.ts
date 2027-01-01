@@ -27,6 +27,8 @@ export function triggerOf(given: TriggerGiven, now: number): Trigger | string {
 	const zone = given.zone ?? serverZone();
 	const seconds = secondsOf(given);
 	switch (given.kind) {
+		case "event":
+			return { kind: "event" };
 		case "in":
 			if (seconds === undefined || seconds < 60)
 				return 'in needs a time of a minute or more: { kind: "in", minutes: 20 }';

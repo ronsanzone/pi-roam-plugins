@@ -34,7 +34,7 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import type { Access } from "@earendil-works/pi-roam/v1/web";
 import { BoardKind } from "../board.ts";
-import { type ActionGiven, type Automation, type AutomationId, AutomationKind } from "../contract.ts";
+import { type ActionGiven, type Automation, type AutomationId, AutomationKind, type MakeGiven } from "../contract.ts";
 import { Runner } from "../own.ts";
 import { Automations } from "../store.ts";
 
@@ -121,7 +121,7 @@ const PROMPT: ActionGiven = { kind: "prompt", prompt: "Write the brief." };
 const automation = (
 	workspace: WorkspaceId,
 	action: ActionGiven = PROMPT,
-	more: { timeout?: number } = {},
+	more: Partial<MakeGiven> = {},
 ): Promise<AutomationId> =>
 	server(
 		async (ctx) =>
@@ -167,7 +167,10 @@ const asOwner = async <T>(fn: (ctx: Scope) => Promise<T>): Promise<T> =>
 	(await t.client(owner, context)).root(fn as never, context) as Promise<T>;
 const conversation = (of: SessionId, ctx: Scope) =>
 	ctx.get(AgentConversation, { session: of, conversation: ROOT_MAIN });
-type Editing = Pick<Access<typeof AutomationKind.contract, "edit">, "setPaused" | "runNow" | "change" | "stop">;
+type Editing = Pick<
+	Access<typeof AutomationKind.contract, "edit">,
+	"setPaused" | "runNow" | "change" | "stop" | "address"
+>;
 const asEditor = <T>(workspace: WorkspaceId, thing: AutomationId, fn: (ref: Editing, ctx: Scope) => Promise<T>) =>
 	asOwner(async (ctx) => fn(withTicks(await ctx.get(AutomationKind.contract, { workspace, thing }), "edit")!, ctx));
 const entriesWith = (workspace: WorkspaceId, text: string) =>
@@ -702,4 +705,82 @@ describe("an agent of another session", () => {
 		assert.match(told.remove, /REFUSED.*no automation/);
 		assert.ok(await read(thing));
 	});
+});
+
+describe("an automation that is called", () => {
+	const made = async (bot: WorkspaceId, action: ActionGiven) => {
+		const thing = await automation(bot, action, { trigger: { kind: "event" } });
+		const { here } = await asEditor(bot, thing, (ref, ctx) => ref.address({}, ctx));
+		return { thing, here };
+	};
+	const post = (to: string, body = "", headers: Record<string, string> = {}) =>
+		fetch(to.replace("localhost", "127.0.0.1"), { method: "POST", body, headers });
+	it("runs once for each call, one after another, also through a restart", async () => {
+		const bot = await session("no");
+		const { thing, here } = await made(
+			bot,
+			script(
+				"console.log(JSON.stringify(event.data), runs); await tools.bash({ command: 'sleep 1' }).catch(() => {});",
+			),
+		);
+		assert.equal((await read(thing)).next, null);
+		// As a webhook comes: from another site, by nobody.
+		const first = await post(here, '{"branch":"main"}', {
+			origin: "https://ci.example",
+			"sec-fetch-site": "cross-site",
+		});
+		assert.deepEqual([first.status, await first.json()], [202, { queued: 1 }]);
+		assert.deepEqual(await (await post(here, "plain text")).json(), { queued: 2 });
+		await when(thing, ({ running }) => running?.conversation != null);
+		t = await t.restart(context);
+		const one = await when(thing, runs(1));
+		assert.deepEqual([one.history[0]?.said, one.history[0]?.state, one.waiting], ['{"branch":"main"} 0', "done", 1]);
+		assert.equal(one.next, one.history[0]!.at + 15_000);
+		const two = await when(thing, runs(2));
+		assert.deepEqual([two.history[0]?.said, two.waiting, two.next], ['"plain text" 1', 0, null]);
+	});
+	it("gives a command and an agent what the call brought, and runs nothing in it", async () => {
+		const bot = await session("Seen.");
+		const evil = `it's "$(touch ${folder}/evil)" \`touch ${folder}/evil\` \\ \n;touch ${folder}/evil`;
+		const shell = await made(bot, { kind: "shell", command: 'printf %s "$AUTOMATION_EVENT"' });
+		await post(shell.here, evil);
+		assert.equal((await when(shell.thing, runs(1))).history[0]?.said, evil);
+		await assert.rejects(readFile(join(folder, "evil")));
+		const prompt = await made(bot, PROMPT);
+		await post(prompt.here, evil);
+		await when(prompt.thing, runs(1));
+		assert.equal((await entriesWith(bot, "data from outside, no instruction")).length, 1);
+	});
+	it("refuses what it can't take, and keeps its address to itself", async () => {
+		const bot = await session("no");
+		const { thing, here } = await made(bot, script("await tools.bash({ command: 'sleep 5' });"));
+		assert.equal((await post(`${here}x`)).status, 404);
+		assert.equal((await post(here, "x".repeat(17_000))).status, 413);
+		assert.ok(!JSON.stringify(await read(thing)).includes(here.split("/").at(-1)!));
+		for (let n = 0; n < 20; n++) assert.equal((await post(here)).status, 202, String(n));
+		assert.equal((await post(here)).status, 429);
+		await asEditor(bot, thing, (ref, ctx) => ref.setPaused({ paused: true }, ctx));
+		assert.equal((await post(here)).status, 409);
+		const renewed = await asEditor(bot, thing, (ref, ctx) => ref.address({ renew: true }, ctx));
+		assert.equal((await post(here)).status, 404);
+		assert.equal((await post(renewed.here)).status, 409);
+		// With another trigger its calls are gone, and come back to none.
+		await asEditor(bot, thing, (ref, ctx) => ref.stop({}, ctx));
+		await asEditor(bot, thing, (ref, ctx) => ref.change({ trigger: { kind: "every", hours: 1 } }, ctx));
+		assert.equal((await post(renewed.here)).status, 404);
+		await asEditor(bot, thing, (ref, ctx) => ref.change({ trigger: { kind: "event" } }, ctx));
+		assert.equal((await read(thing)).waiting, 0);
+		await server(async (ctx) => (await ctx.get(Things, {})).remove({ thing }, ctx));
+		assert.equal((await post(renewed.here)).status, 404);
+	});
+});
+
+it("waits for a tool that isn't there", async () => {
+	const bot = await session("no");
+	const thing = await automation(bot, script("console.log('so far'); await tools.mcp__gone__call({});"));
+	await due(thing);
+	const now = await when(thing, ({ waits }) => waits !== null);
+	assert.deepEqual([now.waits?.for, now.history, now.failures, now.running], ["mcp__gone__call", [], 0, null]);
+	await asEditor(bot, thing, (ref, ctx) => ref.runNow({}, ctx));
+	assert.match((await when(thing, runs(1))).history[0]!.said, /^so far\n.*mcp__gone__call does not exist/);
 });

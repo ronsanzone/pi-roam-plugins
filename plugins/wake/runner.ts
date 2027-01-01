@@ -611,7 +611,7 @@ const markOf = (id: string) => `automation-result-${id}`;
 /** `body` with its input, answering what it returns behind a mark, after anything it printed. */
 export const program = (body: string, input: JsonValue, id: string) =>
 	`// @options: {"max_output_tokens": 20000}
-const input = ${JSON.stringify(input)}; const { state, now, runs } = input ?? {};
+const input = ${JSON.stringify(input)}; const { state, now, runs, event } = input ?? {};
 const automationResult = await (async () => {
 ${body}
 })();
@@ -635,7 +635,7 @@ function codeEnd(id: string, { stopped, failed: threw, texts }: Called): Ended {
 	// The first text says how long it took.
 	const output = plain(texts.length > 1 ? texts.slice(1) : texts);
 	if (stopped) return { state: "stopped", said: "" };
-	if (threw) return failed(lined(output));
+	if (threw) return failed(lined(printed(output, id).said));
 	const { line, said } = printed(output, id);
 	let value: JsonValue = null;
 	try {

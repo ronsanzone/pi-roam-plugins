@@ -23,6 +23,7 @@ import {
 	WorkspaceKindOf,
 } from "@earendil-works/pi-roam/v1/server";
 import { SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { serveAddress } from "./address.ts";
 import { Desk, SHARED_SESSION } from "./board.ts";
 import { serveBoard } from "./board-server.ts";
 import { serveClock } from "./clock.ts";
@@ -93,6 +94,7 @@ function defined(given: ChangeGiven, old: Definition | undefined, now: number): 
 export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 	serveStore(host);
 	serveClock(host);
+	const addressOf = serveAddress(host);
 	const reread = serveBoard(host);
 
 	host.serve(
@@ -201,6 +203,12 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 					if ((await store.byHand({ thing, id: uuidv7(), now: Date.now() }, ctx)) === null)
 						throw refuse("its last run is still under way");
 					return null;
+				},
+				address: async ({ renew = false }, ctx) => {
+					const found = await store.read({ thing }, ctx);
+					if (found?.routine.trigger.kind !== "event")
+						throw refuse("only an automation started by a call has an address");
+					return addressOf((await store.key({ thing, renew }, ctx))!);
 				},
 				stop: async (_args, ctx) => {
 					const run = (await store.read({ thing }, ctx))?.routine.running;
