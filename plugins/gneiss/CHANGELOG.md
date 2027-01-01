@@ -11,6 +11,9 @@
 
 ### Changed
 
+- An open note can be as large as the whole pane. On a phone or tablet one with something to read opens that way. The newest answer starts at the top, and the field for your words takes one line until you use it.
+- What you wrote and haven't sent stays when you close a note or turn the phone, and so does your place in it.
+- On a low screen the map's header takes one line or two.
 - The map opens on the whole branch with its uncommitted work. One uncommitted edit no longer hides the commits.
 - A tour or an explainer stays when its code changes. The stops concerned say "code moved on".
 - Folding a file no longer marks it as read.

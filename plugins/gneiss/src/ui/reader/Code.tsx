@@ -11,6 +11,7 @@ import type { Anchor } from "../../model/marks.ts";
 import type { Since } from "../../model/seen.ts";
 import type { Sym } from "../../model/types.ts";
 import { useHost } from "../host.ts";
+import { floats } from "../notes/Panel.tsx";
 import { Thread } from "../notes/Thread.tsx";
 import { useDesk } from "../state.tsx";
 
@@ -67,6 +68,8 @@ export const OPTIONS = {
 const patches = new Map<string, FileDiffMetadata>();
 export function Code({ paths, split, since: only = false }: { paths: string[]; split: boolean; since?: boolean }) {
 	const { review, index, view, go, read, since, markRead, notes, openNote, annotate } = useDesk();
+	const shown = notes.find((n) => n.id === openNote);
+	const floating = shown !== undefined && floats(shown, index.file);
 	// Held once shown: read by now, a file's new edits stay what they were.
 	const news = useRef(new Map<string, Since>());
 	if (only) for (const path of paths) if (since.has(path)) news.current.set(path, since.get(path)!);
@@ -231,7 +234,7 @@ export function Code({ paths, split, since: only = false }: { paths: string[]; s
 				/>
 			)}
 			renderAnnotation={(...args) => (
-				<Thread id={args[0].metadata.note} open={openNote === args[0].metadata.note} inline />
+				<Thread id={args[0].metadata.note} open={openNote === args[0].metadata.note && !floating} inline />
 			)}
 		/>
 	);

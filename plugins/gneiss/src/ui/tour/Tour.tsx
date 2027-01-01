@@ -6,6 +6,7 @@ import { bare, type Place, type StandingTour } from "../../model/tour.ts";
 import type { Part } from "../../model/types.ts";
 import { Count } from "../bits.tsx";
 import { useHost } from "../host.ts";
+import { floats } from "../notes/Panel.tsx";
 import { Thread } from "../notes/Thread.tsx";
 import { OPTIONS, quote, useColors, usePoolReady } from "../reader/Code.tsx";
 import { type Index, useDesk } from "../state.tsx";
@@ -156,6 +157,8 @@ export function Beside() {
 /** Only the code a chapter speaks of, each piece under what it is and what to look for. */
 function Sights({ code, next }: { code: Place[]; next: Place[] }) {
 	const { review, index, open, notes, openNote, annotate } = useDesk();
+	const shown = notes.find((n) => n.id === openNote);
+	const floating = shown !== undefined && floats(shown, index.file);
 	const host = useHost();
 	const colors = useColors();
 	const ready = usePoolReady();
@@ -275,7 +278,7 @@ function Sights({ code, next }: { code: Place[]; next: Place[] }) {
 				);
 			}}
 			renderAnnotation={(...args) => (
-				<Thread id={args[0].metadata.note} open={openNote === args[0].metadata.note} inline />
+				<Thread id={args[0].metadata.note} open={openNote === args[0].metadata.note && !floating} inline />
 			)}
 		/>
 	);

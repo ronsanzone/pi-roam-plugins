@@ -1,5 +1,5 @@
 import type { WorkerInitializationRenderOptions } from "@pierre/diffs/react";
-import { createContext, useContext } from "react";
+import { type ComponentType, createContext, useContext } from "react";
 import type { Film } from "../model/film.ts";
 import type { MarkOp, Note } from "../model/marks.ts";
 import type { Since, Step } from "../model/seen.ts";
@@ -29,6 +29,8 @@ export interface Opened {
 
 /** What the page needs from where it runs: the standalone server, or Pi. It knows nothing else of either. */
 export interface Host {
+	/** Of this page and no other: what it held is found again when the host takes it down and puts it up elsewhere. */
+	id: string;
 	/** What to review: a commit, `a..b`, a pull request's address, or nothing for the work in the folder. */
 	spec: string;
 	review(): Promise<Opened>;
@@ -57,6 +59,8 @@ export interface Host {
 	watchMarks(place: string, on: (notes: Note[]) => void): () => void;
 	/** Told when the code of `review` is no longer what it was; again at the next look when `on` fails. */
 	watchCode(review: Review, on: () => Promise<void>): () => void;
+	/** A button with no more than a picture, as the host has them. */
+	Tool: ComponentType<{ icon: "expand" | "shrink"; label: string; press(): void }>;
 	/** Who answers. */
 	who: string;
 	worker(): Worker;

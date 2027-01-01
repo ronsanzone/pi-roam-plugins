@@ -4,7 +4,8 @@ import { Foot } from "./Foot.tsx";
 import { Player } from "./film/Player.tsx";
 import { type Host, HostContext } from "./host.ts";
 import { type Hover, Map_ } from "./map/Map.tsx";
-import { Thread, Tray } from "./notes/Thread.tsx";
+import { floats, Panel } from "./notes/Panel.tsx";
+import { Tray } from "./notes/Thread.tsx";
 import { CodeWorkers } from "./reader/Code.tsx";
 import { Reader } from "./reader/Reader.tsx";
 import { Story } from "./Story.tsx";
@@ -19,6 +20,7 @@ function App() {
 	const [hover, setHover] = useState<Hover>({});
 	const [finding, setFinding] = useState(false);
 	const [tray, setTray] = useState(false);
+	const [tall, setTall] = useState(false);
 	const [watching, setWatching] = useState(false);
 	const flow = atlas.flows.find((f) => f.id === view.flow);
 	const touring = tour !== null && view.tour !== undefined && !view.part;
@@ -80,6 +82,7 @@ function App() {
 		<main
 			ref={root}
 			tabIndex={-1}
+			data-tall={tall || undefined}
 			data-reading={view.part ? true : undefined}
 			data-touring={touring ? (view.tour === 0 ? "opening" : "chapter") : undefined}
 			onKeyDown={key}
@@ -96,21 +99,19 @@ function App() {
 				</div>
 			)}
 			<div className="field">
-				{view.sequence && flow ? <Sequence /> : <Map_ hover={hover} setHover={setHover} />}
-				<div className="tools">
-					<button type="button" onClick={() => setFinding(true)}>
-						Find <kbd>/</kbd>
-					</button>
-					<button type="button" onClick={() => setTray(!tray)}>
-						Notes {notes.filter((n) => n.messages.length).length || ""}
-					</button>
-				</div>
-				<Caption hover={hover} />
-				{note && !(note.anchor.kind === "lines" && index.file.has(note.anchor.path)) && (
-					<div className="float">
-						<Thread key={note.id} id={note.id} open />
+				<div className="within">
+					{view.sequence && flow ? <Sequence /> : <Map_ hover={hover} setHover={setHover} />}
+					<div className="tools">
+						<button type="button" onClick={() => setFinding(true)}>
+							Find <kbd>/</kbd>
+						</button>
+						<button type="button" onClick={() => setTray(!tray)}>
+							Notes {notes.filter((n) => n.messages.length).length || ""}
+						</button>
 					</div>
-				)}
+					<Caption hover={hover} />
+				</div>
+				{note && floats(note, index.file) && <Panel key={note.id} note={note} onTall={setTall} />}
 				{tray && (
 					<div className="float">
 						<Tray close={() => setTray(false)} />

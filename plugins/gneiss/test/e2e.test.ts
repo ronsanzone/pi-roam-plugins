@@ -582,6 +582,45 @@ it("shows what changed since it was read, once asked to, and a commit alone", { 
 	assert.deepEqual(await see(`window.__csp`), []);
 });
 
+it(
+	"opens a note as large as a phone, and keeps the words and the place as it is turned",
+	{ timeout: 60_000 },
+	async () => {
+		const size = (width: number, height: number, phone = true) => page.browser.size({ width, height, phone });
+		await press("Close", ".gneiss .reader .title");
+		assert.equal(await see(`getComputedStyle(document.querySelector(".gneiss .story")).flexDirection`), "column");
+		await size(390, 844);
+		await when("the map", `document.querySelector(".gneiss .tools")`);
+		await press("Notes", ".gneiss .tools");
+		await press("What if the last name is empty?", ".gneiss .tray");
+		await when("a large note", `document.querySelector(".gneiss .float[data-tall]")`);
+		const fills = `(() => { const [f, p] = [".gneiss .float", ".gneiss"].map((s) => document.querySelector(s).getBoundingClientRect()); return Math.abs(f.height - p.height) < 2 && Math.abs(f.width - p.width) < 2; })()`;
+		assert.ok(await see(fills));
+		await page.browser.type(".gneiss .float textarea", "And a first one?");
+		// Pi puts the pane up anew when it gets this much wider.
+		await size(844, 390);
+		const kept = `document.querySelector(".gneiss .float[data-tall] textarea")?.value === "And a first one?"`;
+		await when("the words still there", kept);
+		// As when a keyboard takes the rest: the field and its buttons in sight, and some of the thread.
+		await size(844, 260);
+		await when(
+			"room for both",
+			`(() => { const [said, field, ask] = [".said", "textarea", "form .main"].map((s) => { const b = document.querySelector(".gneiss .float " + s).getBoundingClientRect(); return Math.min(b.bottom, innerHeight) - b.top; }); return said > 40 && field >= 36 && ask >= 40; })()`,
+		);
+		await size(844, 390);
+		await see(`document.querySelector('.gneiss .float [aria-label="Make it small"]').click()`);
+		await when("a small one", `document.querySelector(".gneiss .float:not([data-tall])")`);
+		await press("Close", ".gneiss .float");
+		await when("it gone", `!document.querySelector(".gneiss .float")`);
+		await press("Close", ".gneiss .reader .title");
+		await press("Notes", ".gneiss .tools");
+		await press("What if the last name is empty?", ".gneiss .tray");
+		await when("the words back", kept);
+		assert.deepEqual(await see(`window.__csp`), []);
+		await size(1600, 950, false);
+	},
+);
+
 // GNEISS_BIG="<folder> <change>": a large change, for the eye and the clock.
 const [bigFolder, bigSpec] = (process.env.GNEISS_BIG ?? "").split(" ");
 it("holds a large change", { timeout: 120_000, skip: !bigFolder }, async () => {

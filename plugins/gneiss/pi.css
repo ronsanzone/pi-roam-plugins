@@ -3,6 +3,7 @@
 	padding: 0;
 }
 .gneiss-at {
+	position: relative;
 	flex: 1;
 	min-block-size: 0;
 	display: flex;
@@ -27,4 +28,9 @@
 	--on-way: var(--semantic-color-background-canvas);
 	--sans: var(--semantic-font-family-ui);
 	--mono: var(--semantic-font-family-code);
+}
+/* Of a set size: one that grows into its room counts as having no height when its styles ask how low it is. */
+.gneiss-at > .gneiss {
+	position: absolute;
+	inset: 0;
 }

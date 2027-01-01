@@ -1,4 +1,14 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import {
+	createContext,
+	type ReactNode,
+	useCallback,
+	useContext,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { checkAtlas, type Drawn } from "../engine/atlas-model.ts";
 import type { Film } from "../model/film.ts";
 import { type Anchor, applyMark, type MarkOp, type Message, type Note } from "../model/marks.ts";
@@ -110,6 +120,9 @@ interface Desk {
 	annotate(anchor: Anchor, question?: string): void;
 	openNote: string | undefined;
 	setOpenNote(id: string | undefined): void;
+	/** The size asked for the open note; until then it is as suits the screen. */
+	large: boolean | undefined;
+	setLarge(large: boolean): void;
 	say(id: string, text: string, asked?: Message["asked"]): void;
 	dropNote(id: string): void;
 	/** Answers being written, by note. */
@@ -127,9 +140,29 @@ function differing(was: Facts, now: Facts): number {
 	return changed + was.files.filter((f) => !after.has(f.path)).length;
 }
 
+/**
+ * What a page held as it went. Pi takes a pane down and puts it up again when a phone is turned: one that comes back
+ * within a moment goes on where it was. Opened anew later, it starts anew.
+ */
+interface Held {
+	loaded: Opened;
+	view: View;
+	openNote: string | undefined;
+	large: boolean | undefined;
+	draft: Note | undefined;
+	/** When it went; of one still there, never. */
+	left: number;
+}
+const held = new Map<string, Held>();
+const MOMENT = 3_000;
+
 export function DeskProvider({ children }: { children: ReactNode }) {
 	const host = useHost();
-	const [loaded, setLoaded] = useState<Opened | string | null>(null);
+	const [again] = useState(() => {
+		const was = held.get(host.id);
+		return was && Date.now() - was.left < MOMENT ? was : undefined;
+	});
+	const [loaded, setLoaded] = useState<Opened | string | null>(again?.loaded ?? null);
 	const [newer, setNewer] = useState<number>();
 	const refresh = useCallback(
 		() =>
@@ -142,7 +175,10 @@ export function DeskProvider({ children }: { children: ReactNode }) {
 			),
 		[host.review],
 	);
-	useEffect(() => void refresh(), [refresh]);
+	// biome-ignore lint: the first time is not when it comes back
+	useEffect(() => {
+		if (!again) void refresh();
+	}, [refresh]);
 	const shown = loaded && typeof loaded !== "string" ? loaded : undefined;
 	useEffect(() => {
 		if (!shown) return;
@@ -196,6 +232,7 @@ export function DeskProvider({ children }: { children: ReactNode }) {
 		<Desk
 			key={`${loaded.review.place} ${JSON.stringify(loaded.review.source.scope)}`}
 			{...loaded}
+			again={loaded === again?.loaded ? again : undefined}
 			newer={newer}
 			// Read anew: what was ticked since the code was looked at counts.
 			show={refresh}
@@ -237,21 +274,36 @@ function Desk({
 	tour: storedTour,
 	newer,
 	show,
+	again,
 	children,
-}: Opened & { newer: number | undefined; show(): Promise<void>; children: ReactNode }) {
+}: Opened & { again: Held | undefined; newer: number | undefined; show(): Promise<void>; children: ReactNode }) {
 	const host = useHost();
 	const [atlas, setAtlas] = useState(review.atlas);
 	const [drawing, setDrawing] = useState<Desk["drawing"]>({ state: drawn ? "done" : "none" });
 	const [older, setOlder] = useState(review.older === true);
-	const [view, setView] = useState<View>({ jump: 0, tab: "contracts", step: 0, sequence: false });
+	const [view, setView] = useState<View>(again?.view ?? { jump: 0, tab: "contracts", step: 0, sequence: false });
 	const [kept, setKept] = useState(storedNotes);
 	const [steps, setSteps] = useState(storedSteps);
 	const [film, setFilm] = useState(storedFilm);
 	const [filmState, setFilmState] = useState<Desk["filmState"]>(storedFilm ? "there" : "none");
 	const [tour, setTour] = useState(storedTour);
 	const [tourState, setTourState] = useState<Desk["tourState"]>(storedTour ? "there" : "none");
-	const [draft, setDraft] = useState<Note>();
-	const [openNote, setOpenNote] = useState<string>();
+	const [draft, setDraft] = useState(again?.draft);
+	const [openNote, setOpenNote] = useState(again?.openNote);
+	const [large, setLarge] = useState(again?.large);
+	// Written down at each change, as the next one may be up before this one is down.
+	const own = useRef<Held>(undefined);
+	useLayoutEffect(() => {
+		const loaded = { review, notes: kept, steps, since: storedSince, drawn, film, tour };
+		own.current = { loaded, view, openNote, large, draft, left: Number.POSITIVE_INFINITY };
+		held.set(host.id, own.current);
+	});
+	useEffect(
+		() => () => {
+			if (held.get(host.id) === own.current) own.current!.left = Date.now();
+		},
+		[host.id],
+	);
 	const [writing, setWriting] = useState<Map<string, string>>(new Map());
 
 	useEffect(() => {
@@ -395,10 +447,14 @@ function Desk({
 		},
 		[go, index],
 	);
+	const back = useRef(again !== undefined);
 	// biome-ignore lint: goes when the host says so
 	useEffect(() => {
 		const at = host.place?.at;
-		if (at === undefined) return;
+		if (at === undefined || back.current) {
+			back.current = false;
+			return;
+		}
 		if (index.part.has(at)) go({ part: at, path: undefined, symbol: undefined, tab: "contracts" });
 		else if (index.partOf.has(at.split("#")[0]!)) open(at);
 	}, [host.place]);
@@ -469,12 +525,16 @@ function Desk({
 			const there = notes.find((n) => JSON.stringify(n.anchor) === JSON.stringify(anchor));
 			const note = there ?? { id: crypto.randomUUID(), anchor, messages: [] };
 			setOpenNote(note.id);
+			setLarge(undefined);
 			if (question && !note.messages.length) say(note, question, "ask");
 			else if (!there) setDraft(note);
 		},
 		openNote,
+		large,
+		setLarge,
 		setOpenNote(id) {
 			setOpenNote(id);
+			setLarge(undefined);
 			if (id !== draft?.id) setDraft(undefined);
 		},
 		say: (id, text, asked) => say(notes.find((n) => n.id === id)!, text, asked),

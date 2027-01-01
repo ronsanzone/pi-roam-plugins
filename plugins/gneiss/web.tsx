@@ -1,8 +1,17 @@
 import "./dist/view.css";
 import "./pi.css";
+import { IconButton } from "@earendil-works/elanor-react";
 import { defineFacet, Translations, uuidv7 } from "@earendil-works/pi-roam/v1";
 import { type Location, ShownThings } from "@earendil-works/pi-roam/v1/harness";
-import { CheckRow, LayersIcon, useAction, useEvents, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
+import {
+	CheckRow,
+	LayersIcon,
+	OpenInFullIcon,
+	useAction,
+	useEvents,
+	useHeld,
+	useMessages,
+} from "@earendil-works/pi-roam/v1/web";
 import { switchesPage } from "@earendil-works/pi-roam/v1/web/harness";
 import { useConversationLocation, useSessionAgent } from "@earendil-works/pi-roam/v1/web/sessions";
 import { entryRenderer, SessionParts, type SidePartProps, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
@@ -24,6 +33,18 @@ import { MapPane } from "./web-token.ts";
 const { useCallback, useEffect, useMemo, useRef, useState } = React;
 /** How often a page in sight looks whether the code changed, while the agent works; otherwise a sixth as often. */
 const LOOK_MS = 10_000;
+/** close_fullscreen of Pi's icon set (Material Symbols), which its API has no counterpart for. */
+const ShrinkIcon = () => (
+	<svg aria-hidden="true" fill="currentColor" height="1em" viewBox="0 -960 960 960" width="1em">
+		<path d="m147-96-51-51 261-261H192v-72h288v288h-72v-165L147-96Zm333-384v-288h72v165l261-261 51 51-261 261h165v72H480Z" />
+	</svg>
+);
+const Tool: Host["Tool"] = ({ icon, label, press }) => (
+	<IconButton density="default" aria-label={label} title={label} hierarchy="secondary" onClick={press}>
+		{icon === "expand" ? <OpenInFullIcon /> : <ShrinkIcon />}
+	</IconButton>
+);
+
 type ViewType = React.ComponentType<{ host: Host }>;
 
 const SHARED: Record<string, unknown> = { react: React, "react-dom": ReactDOM, "react/jsx-runtime": jsxRuntime };
@@ -202,8 +223,10 @@ function Review({
 
 	const dark = useDark();
 	const root = useRef<HTMLDivElement>(null);
+	const id = `${session} ${conversation} ${at.machine} ${at.folder} ${spec}`;
 	const fixed = useMemo<Omit<Host, "dark" | "place">>(
 		() => ({
+			id,
 			spec,
 			review: async () => {
 				const opened = await engine<Omit<Opened, "notes" | "steps" | "since">>("open", spec);
@@ -339,6 +362,7 @@ function Review({
 					window.removeEventListener("focus", back);
 				};
 			},
+			Tool,
 			who: "The agent",
 			worker: () => new Worker(workerUrl, { type: "module" }),
 			colors: { theme: { light: "pi", dark: "pi" }, preferredHighlighter: "highlights" },
@@ -349,7 +373,7 @@ function Review({
 				if (readPlace(route.value).at !== to) route.go(placeOf(spec, to));
 			},
 		}),
-		[spec, engine, notes, act, watchDrawing, watchAnswered, watchBusy],
+		[id, spec, engine, notes, act, watchDrawing, watchAnswered, watchBusy],
 	);
 	const host = useMemo<Host>(() => ({ ...fixed, dark, place: target }), [fixed, dark, target]);
 	const wait = (
