@@ -37,8 +37,8 @@ export interface Host {
 	patches(id: string, paths: string[]): Promise<string[]>;
 	/** `from`: a content that was read, in place of the old one. */
 	files(id: string, path: string, from?: string): Promise<{ old: string; new: string }>;
-	/** Steps a person read, and those that are to count no more. */
-	read(review: Review, add: Way[], drop: Way[]): Promise<unknown>;
+	/** Steps a person read, and files that are unread again in this review. */
+	read(review: Review, add: Way[], clear: string[]): Promise<unknown>;
 	mark(place: string, op: MarkOp): Promise<unknown>;
 	draw(id: string): Promise<unknown>;
 	/** A change without a map or a tour gets them as it opens, unasked. */

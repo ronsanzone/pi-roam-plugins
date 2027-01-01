@@ -16,6 +16,20 @@ export interface Step {
 /** Read at a time nobody knows the content of any more: kept from an earlier version. */
 export const UNKNOWN = "?";
 export const NOTHING = "0";
+/**
+ * Said to be unread: a step to here, in the review it was said in. What other reviews had read until then no longer
+ * counts there, and stays theirs.
+ */
+export const CLEARED = "-";
+
+/** `steps` once these files are unread in `place`. The store does the same to what it keeps. */
+export function cleared(steps: Step[], paths: string[], place: string, at: number): Step[] {
+	const gone = new Set(paths);
+	return [
+		...steps.filter((s) => s.place !== place || !gone.has(s.path)),
+		...paths.map((path) => ({ path, from: CLEARED, to: CLEARED, place, at })),
+	];
+}
 
 export type ReadState = "unread" | "read" | "changed";
 
@@ -70,7 +84,11 @@ export interface Judged {
  * What the ids alone can tell. Steps of any review of the repository count when they are the whole way; what changed
  * since is asked of this review's own, or another branch would make a file nobody opened "changed". In doubt never read.
  */
-export function judge(files: FileChange[], steps: Step[], place: string): Judged {
+export function judge(files: FileChange[], marks: Step[], place: string): Judged {
+	const unread = new Map<string, number>();
+	for (const s of marks)
+		if (s.to === CLEARED && s.place === place) unread.set(s.path, Math.max(s.at, unread.get(s.path) ?? 0));
+	const steps = marks.filter((s) => s.to !== CLEARED);
 	const byPath = Map.groupBy(steps, (s) => s.path);
 	const states = new Map<string, ReadState>();
 	const ask: Judged["ask"] = [];
@@ -80,7 +98,8 @@ export function judge(files: FileChange[], steps: Step[], place: string): Judged
 		used.add(file.path);
 		if (file.oldPath) used.add(file.oldPath);
 		const all = [...(byPath.get(file.path) ?? []), ...(file.oldPath ? (byPath.get(file.oldPath) ?? []) : [])];
-		const known = all.filter((s) => s.to !== UNKNOWN);
+		const since = Math.max(unread.get(file.path) ?? -1, unread.get(file.oldPath ?? "") ?? -1);
+		const known = all.filter((s) => s.to !== UNKNOWN && (s.place === place || s.at > since));
 		const own = known.filter((s) => s.place === place);
 		if (covers(file, known)) states.set(file.path, "read");
 		else if (own.length) {

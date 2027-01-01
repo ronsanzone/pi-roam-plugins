@@ -238,11 +238,11 @@ export default defineFacet((host) => {
 					};
 					return gzipSync(JSON.stringify({ ok }), { level: 4 }).toString("base64");
 				},
-				read: async ({ at, place, repo, add, drop }, ctx) => {
+				read: async ({ at, place, repo, add, clear }, ctx) => {
 					if (principal.kind !== "person")
 						throw forbidden("gneiss: only a person reads", { message: messages.message("onlyPeople") });
 					await mayUse(at, ctx);
-					await store.read({ machine: at.machine, place, repo, add, drop, now: Date.now() }, ctx);
+					await store.read({ machine: at.machine, place, repo, add, clear, now: Date.now() }, ctx);
 					return null;
 				},
 				mark: async ({ at, place, op }, ctx) => {

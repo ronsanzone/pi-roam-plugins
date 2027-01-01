@@ -17,7 +17,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { judge, type Since, type Step } from "../src/model/seen.ts";
+import { toRead } from "../src/model/order.ts";
+import { cleared, judge, type Since, type Step } from "../src/model/seen.ts";
 
 const TMP = realpathSync(mkdtempSync(join(tmpdir(), "gneiss-seen-")));
 process.env.GNEISS_CACHE = join(TMP, "cache");
@@ -417,6 +418,71 @@ test("another branch's reading never makes a file nobody opened here changed", a
 	const now = await d.look();
 	// The very same edit, read before, is read.
 	assert.deepEqual([short(now["a.ts"]), short(now["b.ts"])], ["unread", "read"]);
+});
+
+test("a cleared tick makes a file unread in this review, in all its scopes, and in no other", async () => {
+	const d = desktop();
+	const { place } = await d.read();
+	// The same edit, read on another branch as well.
+	d.git("checkout", "-qb", "other");
+	const other = await d.read();
+	d.git("checkout", "-q", "work");
+	const now = Math.max(...d.steps.map((s) => s.at)) + 1;
+	d.steps.splice(0, d.steps.length, ...cleared(d.steps, ["a.ts"], place, now));
+	const states = async (spec = "") => Object.values(await d.look(spec)).map(short);
+	assert.deepEqual(await states(), ["unread", "read"]);
+	assert.deepEqual(await states(d.git("rev-parse", "HEAD").trim()), ["unread", "read"]);
+	d.git("checkout", "-q", "other");
+	assert.deepEqual(await states(), ["read", "read"]);
+	more(d);
+	assert.equal(short((await d.look())["a.ts"]), "+1 -1");
+	d.git("checkout", "-q", "--", "a.ts");
+	d.git("checkout", "-q", "work");
+	// Read elsewhere later on, it has been read.
+	const again = d.steps.find((s) => s.path === "a.ts" && s.place === other.place)!;
+	d.steps.push({ ...again, at: now + 1 });
+	assert.deepEqual(await states(), ["read", "read"]);
+	d.steps.pop();
+	// Ticked again here, it is read here.
+	await d.read("", ["a.ts"]);
+	assert.deepEqual(await states(), ["read", "read"]);
+});
+
+test("any look tidies the stores of all repositories, and touches nothing opened within 90 days", async () => {
+	const [old, late, here] = [desktop(), desktop(), desktop()];
+	const [a, b] = [await old.read(), await late.read()];
+	const held = (r: typeof a) =>
+		execFileSync("git", ["for-each-ref", `refs/seen/${r.place}`], { cwd: r.source.store, encoding: "utf8" }) !== "";
+	const age = (path: string, days: number) => {
+		const then = new Date(Date.now() - days * 86_400_000);
+		utimesSync(path, then, then);
+	};
+	age(join(a.source.store, "opened", a.place), 91);
+	age(join(b.source.store, "opened", b.place), 89);
+	const swept = join(a.source.store, "..", "swept");
+	// Done this week already.
+	await desk.open(here.dir, "");
+	assert.deepEqual([held(a), held(b)], [true, true]);
+	age(swept, 8);
+	await desk.open(here.dir, "");
+	assert.deepEqual([held(a), held(b)], [false, true]);
+	more(late);
+	assert.equal(short((await late.look())["a.ts"]), "+1 -1");
+});
+
+test("what to read next is code, before documents, and lists and settings last", () => {
+	const file = (path: string, add: number, more = {}) => ({ path, add, del: 0, test: false, ...more }) as never;
+	const parts = {
+		root: [file("catalog.json", 900), file(".gitignore", 3), file("bun.lock", 5000, { noise: "lockfile" })],
+		docs: [file("README.md", 400)],
+		code: [file("src/a.ts", 20), file("src/a.css", 5)],
+		shell: [file("Makefile", 6)],
+	};
+	const order = Object.entries(parts).sort(([, a], [, b]) => toRead(b) - toRead(a));
+	assert.deepEqual(
+		order.map(([name]) => name),
+		["code", "shell", "docs", "root"],
+	);
 });
 
 test("what was read is gone: changed, with all of it to read, and no word of read", async () => {

@@ -63,7 +63,7 @@ export function atlasFromCode(source: ReviewSource, facts: Facts): Atlas {
 			id: d.path || "root",
 			name: nameOf(d.path),
 			layer: "",
-			role: d.path || "Top folder",
+			role: d.path || AT_ROOT,
 			summary: "",
 			change: together(files),
 			files: files.map((f) => f.path),
@@ -95,10 +95,11 @@ export function atlasFromCode(source: ReviewSource, facts: Facts): Atlas {
 	};
 }
 
+const AT_ROOT = "Files at the root";
 const DULL = new Set(["src", "lib", "app", "packages", "apps", "server", "client", "internal"]);
 function nameOf(path: string): string {
 	const bits = path.split("/");
-	const last = bits.at(-1) || "Top folder";
+	const last = bits.at(-1) || AT_ROOT;
 	return DULL.has(last) && bits.length > 1 ? `${bits.at(-2)}/${last}` : last;
 }
 

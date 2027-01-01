@@ -25,7 +25,7 @@ Functions and calls are read from TypeScript, JavaScript, Python, Go, Rust and J
 
 - Nothing calls a model until you press a button. Drawing a map sends up to 300,000 characters of the change to the session's model, new files that git does not ignore included. A question, a tour or an explainer goes to the session's agent as your message, with what comes from the change marked as quoted.
 - Maps, tours and what was read from the code are in `~/.cache/gneiss` on the session's machine. What can be read again goes after a week unused; clones of pull requests' repositories stay.
-- The text of files you marked as read, and uncommitted work as it was looked at, is in `~/.local/share/gneiss` on that machine: it shows what changed since. It goes 90 days after you last opened the review. Your repository is only read.
+- The text of files you marked as read, and uncommitted work as it was looked at, is in `~/.local/share/gneiss` on that machine: it shows what changed since. 90 days after you last opened a review, its text goes the next time Gneiss tidies up: once a week, when you open any review. The marks stay. Your repository is only read.
 - Notes and read marks are in Pi's database, one set per branch. A pull request from a branch of the same repository shares the branch's. Everyone who may use the machine shares them.
 
 ## Limits

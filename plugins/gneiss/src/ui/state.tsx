@@ -2,7 +2,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { checkAtlas, type Drawn } from "../engine/atlas-model.ts";
 import type { Film } from "../model/film.ts";
 import { type Anchor, applyMark, type MarkOp, type Message, type Note } from "../model/marks.ts";
-import { judge, type ReadState, type Since } from "../model/seen.ts";
+import { CLEARED, cleared, judge, type ReadState, type Since } from "../model/seen.ts";
 import type { StandingTour } from "../model/tour.ts";
 import type { Atlas, Facts, FileChange, Part, Review, Sym } from "../model/types.ts";
 import { type Drawing, type Opened, useHost, type Way } from "./host.ts";
@@ -322,7 +322,11 @@ function Desk({
 		// Git's word is for the steps as they were when it was asked: one made since is the whole way, and needs none.
 		for (const [path, told] of Object.entries(storedSince)) {
 			const names = [path, index.file.get(path)?.oldPath, told.as];
-			if (judged.states.get(path) === "read" || !steps.some((s) => names.includes(s.path))) continue;
+			if (
+				judged.states.get(path) === "read" ||
+				!steps.some((s) => s.place === review.place && s.to !== CLEARED && names.includes(s.path))
+			)
+				continue;
 			judged.states.set(path, told.state);
 			if (told.state === "changed") since.set(path, told);
 		}
@@ -335,18 +339,18 @@ function Desk({
 			const add: Way[] = on
 				? files.flatMap((f) => (f.old && f.now ? [{ path: f.path, from: f.old, to: f.now }] : []))
 				: [];
-			const names = new Set(files.flatMap((f) => [f.path, f.oldPath, storedSince[f.path]?.as]));
-			const same = (a: Way, b: Way) => a.path === b.path && a.from === b.from && a.to === b.to;
-			const drop = on
-				? []
-				: steps.filter((s) => names.has(s.path)).map(({ path, from, to }) => ({ path, from, to }));
+			const names = files.flatMap((f) => [f.path, f.oldPath, storedSince[f.path]?.as]);
+			const clear = on ? [] : [...new Set(names.filter((n) => n !== undefined))];
 			const { place } = review;
+			// After all there is, also where the clock of who kept those is ahead of this one.
+			const at = steps.reduce((last, s) => Math.max(last, s.at + 1), Date.now());
+			const same = (a: Way, b: Way) => a.path === b.path && a.from === b.from && a.to === b.to;
 			setSteps((now) => [
-				...now.filter((s) => !drop.some((d) => same(d, s)) && !add.some((a) => same(a, s) && s.place === place)),
-				...add.map((a) => ({ ...a, place, at: Date.now() })),
+				...cleared(now, clear, place, at).filter((s) => !add.some((a) => same(a, s) && s.place === place)),
+				...add.map((a) => ({ ...a, place, at })),
 			]);
 			// One that was not kept must not look read.
-			host.read(review, add, drop).catch(() => setSteps(steps));
+			host.read(review, add, clear).catch(() => setSteps(steps));
 		},
 		[host.read, review, steps, storedSince],
 	);

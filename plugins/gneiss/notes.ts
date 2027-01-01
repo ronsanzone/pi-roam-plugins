@@ -20,6 +20,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { gneissPlugin } from "./plugin.ts";
 import { applyMark, type Kept, left, type MarkOp, type Note, type Taken, takenOf } from "./src/model/marks.ts";
+import { CLEARED } from "./src/model/seen.ts";
 
 const At = { machine: str(), place: str() };
 const Way = { path: str(), from: str(), to: str() };
@@ -53,7 +54,8 @@ export const MarksStore = gneissPlugin.local("marks", {
 		change: method(obj({ ...At, op: unknown(), now: int() }), obj({ place: opt(str()) })),
 		/** `Step`s of these files in any review, and all of this one's. */
 		steps: method(obj({ ...At, repo: str(), paths: arr(str()) }), arr(obj({ ...Way, place: str(), at: int() }))),
-		read: method(obj({ ...At, repo: str(), add: arr(obj(Way)), drop: arr(obj(Way)), now: int() })),
+		/** `clear`: files that are unread again in this review, and in no other. */
+		read: method(obj({ ...At, repo: str(), add: arr(obj(Way)), clear: arr(str()), now: int() })),
 	},
 });
 
@@ -179,15 +181,20 @@ export function serveMarksStore(host: FacetHost<PiRoamPrincipal>): void {
 					}
 					return [...found.values()];
 				}, ctx),
-			read: ({ machine, place, repo, add, drop, now }, ctx) =>
+			read: ({ machine, place, repo, add, clear, now }, ctx) =>
 				self.tx(async (tx) => {
-					// In every review: one that stayed would say read again at once.
-					for (let i = 0; i < drop.length; i += 1) {
-						const { path, from, to } = drop[i]!;
+					// As `cleared` of src/model/seen.ts.
+					for (let i = 0; i < clear.length; i += 500)
 						tx.deleteWhere(steps, (s) =>
-							and(eq(s.machine, machine), eq(s.repo, repo), eq(s.path, path), eq(s.from, from), eq(s.to, to)),
+							and(
+								eq(s.machine, machine),
+								eq(s.repo, repo),
+								eq(s.place, place),
+								inArray(s.path, clear.slice(i, i + 500)),
+							),
 						);
-					}
+					for (const path of clear)
+						tx.put(steps, { machine, repo, place, path, from: CLEARED, to: CLEARED, at: now });
 					for (const way of add) tx.put(steps, { machine, repo, place, ...way, at: now });
 					return null;
 				}, ctx),

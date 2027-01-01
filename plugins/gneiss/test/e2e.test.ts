@@ -23,7 +23,7 @@ import {
 import { MarksStore } from "../notes.ts";
 import { placeOf, readPlace } from "../place.ts";
 import type { Kept, Note } from "../src/model/marks.ts";
-import type { Step } from "../src/model/seen.ts";
+import { CLEARED, type Step } from "../src/model/seen.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const SHOTS = "/tmp/gneiss-shots";
@@ -340,16 +340,17 @@ it(
 			const same = { kept: before as never, was: "copy", repo: "r", steps: [], now: 1 };
 			await store.adopt({ machine: "m", place, ...same }, ctx);
 			const copies = (await store.notes({ machine: "m", place }, ctx)).length;
-			const steps = async () => (await store.steps({ ...at, repo: "r", paths: ["a"] }, ctx)) as Step[];
+			const steps = async () =>
+				((await store.steps({ ...at, repo: "r", paths: ["a"] }, ctx)) as Step[]).filter((s) => s.to !== CLEARED);
 			const held = await steps();
-			await store.read({ ...at, place: "q", repo: "r", add: [way], drop: [], now: 9 }, ctx);
+			await store.read({ ...at, place: "q", repo: "r", add: [way], clear: [], now: 9 }, ctx);
 			const two = await steps();
-			await store.read({ ...at, repo: "r", add: [], drop: [way], now: 9 }, ctx);
+			await store.read({ ...at, repo: "r", add: [], clear: ["a"], now: 9 }, ctx);
 			return { copies, ids: notes.map((n) => n.id), steps: [held.length, two.length, (await steps()).length] };
 		}, context);
 		assert.deepEqual([found.ids.length, found.copies], [42, 2]);
 		assert.deepEqual(found.ids.slice(0, 2), ["o1", "o3"]);
-		assert.deepEqual(found.steps, [1, 2, 0]);
+		assert.deepEqual(found.steps, [1, 2, 1], "the other branch keeps what was read there");
 	},
 );
 
@@ -545,6 +546,10 @@ it("shows what changed since it was read, once asked to, and a commit alone", { 
 	await when("still unread", `${ringOf("greet.ts")} === "unread"`);
 	await press("All read", ".gneiss .reader");
 	await when("read", `${ringOf("greet.ts")} === "read"`);
+	await see(`document.querySelector(".gneiss .readbox input").click()`);
+	await when("unread again", `${ringOf("greet.ts")} === "unread"`);
+	await see(`document.querySelector(".gneiss .readbox input").click()`);
+	await when("and read", `${ringOf("greet.ts")} === "read"`);
 	git("commit", "-qam", "Greets by both names");
 	await appendFile(join(folder, "greet.ts"), "\nexport const later = 1;\n");
 	// Somebody comes back to the page.

@@ -230,9 +230,9 @@ function Review({
 			goTo: (to) => now.current.route.go(placeOf(to, undefined)),
 			patches: (id, paths) => engine("patchesOf", id, paths),
 			files: (id, path, from) => engine("filesOf", id, path, ...(from === undefined ? [] : [from])),
-			async read({ id, place, source }, add, drop) {
+			async read({ id, place, source }, add, clear) {
 				await act((ctx) =>
-					now.current.held!.plain.read({ at: now.current.at, place, repo: source.repoKey, add, drop }, ctx),
+					now.current.held!.plain.read({ at: now.current.at, place, repo: source.repoKey, add, clear }, ctx),
 				);
 				// The mark is made. Without the contents the next change shows all of the file, so this may fail.
 				if (add.length)

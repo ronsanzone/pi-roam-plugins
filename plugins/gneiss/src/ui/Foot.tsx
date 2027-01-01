@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { toRead } from "../model/order.ts";
 import { num } from "./bits.tsx";
 import { useDesk } from "./state.tsx";
 import { partsOf } from "./tour/Tour.tsx";
@@ -15,7 +16,8 @@ export function Foot() {
 		return { all: sum(real), read: sum(real.filter((f) => read.has(f.path))), quiet: files.length - real.length };
 	}, [files, read]);
 	const changed = files.filter((f) => states.get(f.path) === "changed").length;
-	// First what changed since it was read; then the parts the tour goes through, as it does; then those with a question.
+	// First what changed since it was read; then the parts the tour goes through, as it does; then those with a question;
+	// and among equals where there is most code left to read.
 	const next = useMemo(() => {
 		const toured = tour
 			? partsOf(
@@ -26,8 +28,11 @@ export function Foot() {
 		const news = (p: (typeof atlas.parts)[number]) => p.files.some((f) => states.get(f) === "changed");
 		const rank = (p: (typeof atlas.parts)[number]) =>
 			news(p) ? -1 : toured.includes(p.id) ? toured.indexOf(p.id) : p.watch ? 1e3 : 1e4;
+		const left = new Map(
+			atlas.parts.map((p) => [p.id, toRead(p.files.filter((f) => !read.has(f)).map((f) => index.file.get(f)!))]),
+		);
 		return [...atlas.parts]
-			.sort((a, b) => rank(a) - rank(b))
+			.sort((a, b) => rank(a) - rank(b) || left.get(b.id)! - left.get(a.id)!)
 			.find(
 				(p) =>
 					p.id !== view.part &&
@@ -88,7 +93,7 @@ export function Foot() {
 						})
 					}
 				>
-					Read {next.name}
+					Next: {next.name}
 				</button>
 			)}
 		</footer>

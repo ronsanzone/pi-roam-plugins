@@ -55,8 +55,8 @@ export const Reviews = gneissPlugin.remote("reviews", {
 			obj({ at: LocationInput, id: str(), place: str(), repo: str(), was: arr(str()), paths: arr(str()) }),
 			str(),
 		),
-		/** Steps a person read, and those that are to count no more. */
-		read: method(obj({ at: LocationInput, place: str(), repo: str(), add: Ways, drop: Ways })),
+		/** Steps a person read, and files that are unread again in this review. */
+		read: method(obj({ at: LocationInput, place: str(), repo: str(), add: Ways, clear: arr(str()) })),
 		/** One change of a note (`MarkOp`). */
 		mark: method(obj({ at: LocationInput, place: str(), op: unknown() })),
 		/** The last thing said in a note, to the session's agent. */

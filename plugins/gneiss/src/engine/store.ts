@@ -191,6 +191,8 @@ export async function treeOf(repo: string, store: string, files: [path: string, 
 /** Keeps contents for `place`, also once the repository has let go of them. Those gone already are left out. */
 export async function hold(repo: string, store: string, place: string, ids: string[]): Promise<void> {
 	const ref = `refs/seen/${place}`;
+	// Before anything is kept: who sweeps at this moment leaves it alone.
+	await touch(store, place);
 	const env = reading(store);
 	for (let tries = 0; ; tries++) {
 		const before = (await git(store, "rev-parse", "--verify", "--quiet", ref).catch(() => "")).trim();
@@ -232,22 +234,41 @@ export async function hold(repo: string, store: string, place: string, ids: stri
 	}
 }
 
-/** Notes that a place is looked at. Once a week what no place needs goes, and places nobody opened for long. */
+const touch = async (store: string, place: string) => {
+	await mkdir(join(store, "opened"), { recursive: true });
+	await writeFile(join(store, "opened", place), "");
+};
+
+/**
+ * Notes that a place is looked at. Once a week, in the stores of all repositories: what was read in places nobody
+ * opened for long goes, and snapshots of more than two weeks ago.
+ */
 export async function tend(store: string, place: string): Promise<void> {
-	const opened = join(store, "opened");
-	await mkdir(opened, { recursive: true });
-	await writeFile(join(opened, place), "");
-	const swept = join(store, "swept");
+	await touch(store, place);
+	const swept = join(DATA, "swept");
 	const last = await stat(swept).catch(() => null);
 	if (last && Date.now() - last.mtimeMs < 7 * DAY) return;
 	await writeFile(swept, "");
-	if (!last) return;
-	for (const name of await readdir(opened)) {
-		const at = await stat(join(opened, name));
+	const stores = (await readdir(DATA)).filter((name) => name.endsWith(".git")).map((name) => join(DATA, name));
+	// One that can't be tidied is no reason not to open a review.
+	for (const each of stores) await forget(each).catch(() => {});
+	// By itself, after the page has its answer, and one after the other.
+	const tidy = 'for store; do git -C "$store" gc --quiet --prune=2.weeks.ago; done';
+	spawn("sh", ["-c", tidy, "sh", ...stores], { detached: true, stdio: "ignore" })
+		.on("error", () => {})
+		.unref();
+}
+
+/** Lets go of what was read in places nobody opened for long. Their marks stay, and then say "changed", never "read". */
+async function forget(store: string): Promise<void> {
+	const opened = join(store, "opened");
+	for (const place of await readdir(opened).catch(() => [])) {
+		const ref = `refs/seen/${place}`;
+		const held = (await git(store, "rev-parse", "--verify", "--quiet", ref).catch(() => "")).trim();
+		const at = await stat(join(opened, place));
 		if (Date.now() - at.mtimeMs < KEPT) continue;
-		await git(store, "update-ref", "-d", `refs/seen/${name}`).catch(() => {});
-		await rm(join(opened, name), { force: true });
+		// Only as it was when its age was looked at: what is kept meanwhile stays.
+		if (held) await git(store, "update-ref", "-d", ref, held);
+		await rm(join(opened, place), { force: true });
 	}
-	// By itself, after the page has its answer. Snapshots of the last two weeks stay.
-	spawn("git", ["gc", "--quiet", "--prune=2.weeks.ago"], { cwd: store, detached: true, stdio: "ignore" }).unref();
 }
