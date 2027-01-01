@@ -6,7 +6,7 @@ import { type, typed } from "./words.ts";
 
 /** The end of a round: what goes back, to whom, and as what. */
 export function Finish({ close }: { close(): void }) {
-	const { review, notes, drafts, states, newer, to, loop, finish, go: lead } = useDesk();
+	const { review, notes, drafts, states, newer, to, loop, finish, go: lead, ...asked } = useDesk();
 	const finds = useFinds();
 	const undecided = finds.open.length + finds.waiting.length;
 	const name = `word ${review.place}`;
@@ -17,7 +17,7 @@ export function Finish({ close }: { close(): void }) {
 	const [failed, setFailed] = useState<string>();
 	const [here, setHere] = useState(to.gone !== undefined);
 	const waiting = notes.filter((n) => ["back", "sent", "asked"].includes(stateOf(n))).length;
-	const [verdict, setVerdict] = useState<"changes" | "approved">(drafts.length || waiting ? "changes" : "approved");
+	const verdict = asked.verdict ?? (drafts.length || waiting ? "changes" : "approved");
 	const all = review.facts.files;
 	const unread = all.filter((f) => states.get(f.path) === "unread").length;
 	const changed = all.filter((f) => states.get(f.path) === "changed").length;
@@ -48,7 +48,7 @@ export function Finish({ close }: { close(): void }) {
 	};
 	const choice = (value: typeof verdict, title: string, about: string) => (
 		<label className="choice">
-			<input type="radio" name="verdict" checked={verdict === value} onChange={() => setVerdict(value)} />
+			<input type="radio" name="verdict" checked={verdict === value} onChange={() => asked.setVerdict(value)} />
 			<span>
 				<b>{title}</b>
 				<span>{about}</span>

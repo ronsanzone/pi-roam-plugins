@@ -14,6 +14,8 @@ import type { Followed } from "../engine/follow.ts";
 import { isDocument } from "../model/blocks.ts";
 import type { Film } from "../model/film.ts";
 import {
+	bySure,
+	byWeight,
 	effectText,
 	type Finding,
 	type Findings,
@@ -22,6 +24,8 @@ import {
 	type Offer,
 	type Pass,
 	type Reached,
+	standingOf,
+	said as told,
 	type Uses,
 } from "../model/findings.ts";
 import type { Loop } from "../model/loop.ts";
@@ -29,6 +33,7 @@ import { type Anchor, applyMark, type MarkOp, type Note, stateOf } from "../mode
 import { CLEARED, cleared, judge, type ReadState, type Since } from "../model/seen.ts";
 import type { StandingTour } from "../model/tour.ts";
 import type { Atlas, Facts, FileChange, Part, Review, Sym } from "../model/types.ts";
+import { nextOn, type Stop, wayOf } from "../model/way.ts";
 import { type Asked, type Drawing, type Left, type Opened, useHost, type Way } from "./host.ts";
 import { type, typed, typedName } from "./words.ts";
 
@@ -45,6 +50,10 @@ export interface View {
 	step: number;
 	sequence: boolean;
 	layer?: string;
+	/** The list of what to read first, over all of it. */
+	first?: boolean;
+	/** One thing of it, by its id: of the part that is open, or of several, no more than its files. */
+	stop?: string;
 	/** What the newest round says and changed, in place of a part. */
 	round?: boolean;
 	/** What fresh eyes found, over all of it: `list`, `ask` before they read, `left` what nobody read, or one finding's id. */
@@ -145,6 +154,13 @@ interface Desk {
 	/** What is new in files that changed since they were read. */
 	since: Map<string, Since>;
 	markRead(paths: string[], read: boolean): void;
+	/** What to read, in order: the one answer to what comes next, whoever asks. */
+	way: Stop[];
+	/** The next of them not read, after the one that is open. */
+	next: Stop | undefined;
+	goTo(stop: Stop): void;
+	/** What is open to read: a part, or a stop on the way. */
+	here: { name: string; files: string[]; stop?: Stop } | undefined;
 	/** Those said, and the one being started; those on lines where their lines are by now. */
 	notes: Note[];
 	/** What became of a note's lines, for those whose code went on. */
@@ -181,6 +197,12 @@ interface Desk {
 	/** The size asked for the open note; until then it is as suits the screen. */
 	large: boolean | undefined;
 	setLarge(large: boolean): void;
+	/** What one says at the end, chosen and not sent. */
+	verdict: "changes" | "approved" | undefined;
+	setVerdict(verdict: "changes" | "approved"): void;
+	/** Whether the list of notes is open. */
+	tray: boolean;
+	setTray(tray: boolean): void;
 	/** Whether the end of the round is open. */
 	finishing: boolean;
 	setFinishing(finishing: boolean): void;
@@ -227,6 +249,8 @@ interface Held {
 	large: boolean | undefined;
 	draft: Note | undefined;
 	finishing: boolean;
+	tray: boolean;
+	verdict: Desk["verdict"];
 	/** When it went; of one still there, never. */
 	left: number;
 }
@@ -357,6 +381,7 @@ function Desk({
 	drawn,
 	film: storedFilm,
 	tour: storedTour,
+	care,
 	newer,
 	show,
 	again,
@@ -385,6 +410,8 @@ function Desk({
 	const [large, setLarge] = useState(again?.large);
 	const [trouble, setTrouble] = useState<Desk["trouble"]>();
 	const [finishing, setFinishing] = useState(again?.finishing ?? false);
+	const [tray, setTray] = useState(again?.tray ?? false);
+	const [verdict, setVerdict] = useState(again?.verdict);
 	// Written down at each change, as the next one may be up before this one is down.
 	const own = useRef<Held>(undefined);
 	useLayoutEffect(() => {
@@ -400,8 +427,10 @@ function Desk({
 			drawn,
 			film,
 			tour,
+			care,
 		};
-		own.current = { loaded, view, openNote, large, draft, finishing, left: Number.POSITIVE_INFINITY };
+		const asked = { openNote, large, draft, finishing, tray, verdict };
+		own.current = { loaded, view, ...asked, left: Number.POSITIVE_INFINITY };
 		held.set(host.id, own.current);
 	});
 	useEffect(
@@ -565,7 +594,8 @@ function Desk({
 			const to = news ? { ...asked, tab: "since" as const } : asked;
 			setView((v) => ({
 				...v,
-				...(to.part ? { round: false, finds: undefined } : {}),
+				...(to.part ? { round: false, finds: undefined, first: false, stop: undefined } : {}),
+				...(to.round ? { first: false, finds: undefined, stop: undefined } : {}),
 				at: undefined,
 				// From a finding to its code, and back.
 				from: to.part && v.finds && (isClaim(v.finds) || v.finds.startsWith("uses ")) ? v.finds : undefined,
@@ -682,7 +712,40 @@ function Desk({
 			await look().catch(() => {});
 		}
 	};
-	const inside = (view.part && index.part.get(view.part)?.files) || [];
+	const way = useMemo(() => {
+		const there = new Set(kept.map((n) => n.id));
+		const stands = (f: Finding | Reached) => standingOf(f, (n) => there.has(n));
+		const at = (f: Finding | Reached) => followed[f.id]?.path ?? f.places[0]!.path;
+		const faults = finds.findings.filter((f) => stands(f) === "kept").sort(byWeight);
+		const effects = finds.reached
+			.filter((e) => e.kind === "effect")
+			.filter((e) => ["open", "kept"].includes(stands(e)))
+			.sort(bySure);
+		return wayOf({
+			...{ files: review.facts.files, states, parts: atlas.parts, care },
+			tour: tour?.chapters.map(({ title, code }) => ({ title, files: [...new Set(code.map((c) => c.file))] })),
+			said: [
+				...faults.map((f) => ({ path: at(f), says: `You kept: ${told(f).title}` })),
+				...effects.map((e) => ({ path: at(e), says: `Effect: ${told(e).title}` })),
+			],
+		});
+	}, [review, states, atlas, care, tour, finds, kept, followed]);
+	const stop = view.part === undefined ? undefined : way.find((s) => s.id === view.stop);
+	const part = view.part === undefined ? undefined : index.part.get(view.part);
+	const here: Desk["here"] = stop
+		? { name: stop.name, files: stop.files, stop }
+		: part && { name: part.name, files: part.files };
+	const next = nextOn(
+		way,
+		states,
+		here ? { id: stop?.id, files: here.files } : view.round ? way.find((s) => s.kind === "news") : undefined,
+	);
+	const goTo = (to: Stop) => {
+		const rest = { path: undefined, symbol: undefined, flow: undefined, layer: undefined, tour: undefined };
+		if (to.kind === "news") return go({ ...rest, round: true, part: undefined });
+		go({ ...rest, part: index.partOf.get(to.files[0]!)!, stop: to.id, tab: "code" });
+	};
+	const inside = here?.files ?? [];
 	const real = inside.filter((f) => !index.file.get(f)?.noise);
 	const inDoc =
 		inside.some(isDocument) &&
@@ -728,6 +791,7 @@ function Desk({
 		states,
 		since,
 		markRead,
+		...{ way, next, goTo, here },
 		notes,
 		followed,
 		loop,
@@ -793,8 +857,7 @@ function Desk({
 		inDoc,
 		openNote,
 		large,
-		finishing,
-		setFinishing,
+		...{ finishing, setFinishing, verdict, setVerdict, tray, setTray },
 		setLarge,
 		setOpenNote(id) {
 			setOpenNote(id);

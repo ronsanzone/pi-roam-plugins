@@ -200,8 +200,8 @@ export interface Offer {
 	second?: Model;
 	/** Why no second one is chosen. */
 	alone?: string;
-	/** By the choice of models, `first` alone and with each second: about so many dollars at list price. */
-	dollars: number;
+	/** By the choice of models, `first` alone and with each second: dollars at list price, from and to. */
+	dollars: [number, number];
 	minutes: [number, number];
 }
 

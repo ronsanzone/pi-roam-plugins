@@ -1,15 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { stateOf } from "../model/marks.ts";
-import { toRead } from "../model/order.ts";
 import { num } from "./bits.tsx";
 import { useDesk } from "./state.tsx";
-import { partsOf } from "./tour/Tour.tsx";
 
 /** Along the bottom: how far one is, what changed since, and what to read next. */
 /** `only` the news: the tour has a bar of its own. */
 export function Foot({ only, tray, finish }: { only: boolean; tray(): void; finish(): void }) {
-	const { review, atlas, index, view, go, read, states, tour, newer, show, notes, drafts, loop, to, working } =
-		useDesk();
+	const { review, view, go, read, states, way, next, goTo, newer, show, notes, drafts, loop, to, working } = useDesk();
 	const { again, nudge, showRound, trouble, forget, annotate, setOpenNote } = useDesk();
 	const { files } = review.facts;
 	// A large change takes seconds to read again.
@@ -28,29 +25,6 @@ export function Foot({ only, tray, finish }: { only: boolean; tray(): void; fini
 		return { all: sum(real), read: sum(real.filter((f) => read.has(f.path))), quiet: files.length - real.length };
 	}, [files, read]);
 	const changed = files.filter((f) => states.get(f.path) === "changed").length;
-	// First what changed since it was read; then the parts the tour goes through, as it does; then those with a question;
-	// and among equals where there is most code left to read.
-	const next = useMemo(() => {
-		const toured = tour
-			? partsOf(
-					tour.chapters.flatMap((c) => c.code),
-					index,
-				).map((p) => p.id)
-			: [];
-		const news = (p: (typeof atlas.parts)[number]) => p.files.some((f) => states.get(f) === "changed");
-		const rank = (p: (typeof atlas.parts)[number]) =>
-			news(p) ? -1 : toured.includes(p.id) ? toured.indexOf(p.id) : p.watch ? 1e3 : 1e4;
-		const left = new Map(
-			atlas.parts.map((p) => [p.id, toRead(p.files.filter((f) => !read.has(f)).map((f) => index.file.get(f)!))]),
-		);
-		return [...atlas.parts]
-			.sort((a, b) => rank(a) - rank(b) || left.get(b.id)! - left.get(a.id)!)
-			.find(
-				(p) =>
-					(p.id !== view.part || view.round === true) &&
-					p.files.some((f) => !read.has(f) && (!index.file.get(f)!.noise || states.get(f) === "changed")),
-			);
-	}, [atlas, tour, read, states, index, view.part, view.round]);
 	const ready = loop?.ready && !loop.ready.seen && loop.round > 0 && loop.state === "reading" ? loop.ready : undefined;
 	const count = (did: string) =>
 		ready?.claims.filter((c) => (c.did === "fixed" && c.seen === "none" ? "check" : c.did) === did).length ?? 0;
@@ -101,7 +75,12 @@ export function Foot({ only, tray, finish }: { only: boolean; tray(): void; fini
 						: undefined;
 	const waiting = notes.filter((n) => stateOf(n) === "back").length;
 	const open = notes.filter((n) => stateOf(n) !== "settled" && n.messages.length).length;
-	const calls = drafts.length > 0 || (!next && waiting === 0 && !away && loop?.state !== "approved");
+	const over = away || loop?.state === "approved";
+	// One thing to do next: read on, as long as something with a reason is left; else the end.
+	const reads = !news && next !== undefined && (next.kind !== "rest" || drafts.length === 0) && !over;
+	const calls = !reads && !news && !over && (drafts.length > 0 || waiting === 0);
+	const inside = view.part !== undefined || view.round === true;
+	const begun = way.some((s) => s.kind !== "news" && s.files.some((f) => read.has(f)));
 	const told = news && (
 		<output className="news">
 			<span>{failed ? `Not done: ${failed}` : news.says}</span>
@@ -133,10 +112,8 @@ export function Foot({ only, tray, finish }: { only: boolean; tray(): void; fini
 					`With ${to.name || "the agent"}`
 				) : changed > 0 ? (
 					<>
-						<b>
-							{num(changed)} {changed === 1 ? "file" : "files"} changed
-						</b>{" "}
-						<span className="quieter">since you read {changed === 1 ? "it" : "them"}</span>
+						{num(changed)} {changed === 1 ? "file" : "files"} changed since you read{" "}
+						{changed === 1 ? "it" : "them"}
 					</>
 				) : (
 					<>
@@ -159,19 +136,22 @@ export function Foot({ only, tray, finish }: { only: boolean; tray(): void; fini
 			{next && view.from === undefined && (
 				<button
 					type="button"
-					className={calls || tour ? "redraw" : "main"}
-					onClick={() =>
-						go({
-							part: next.id,
-							path: undefined,
-							symbol: undefined,
-							tab: "contracts",
-							flow: undefined,
-							layer: undefined,
-						})
-					}
+					className={reads ? "main" : "redraw"}
+					onClick={() => (inside || next.kind === "news" ? goTo(next) : go({ first: true }))}
 				>
-					Next<span>: {next.name}</span>
+					{inside ? (
+						<>
+							Next<span>: {next.name}</span>
+						</>
+					) : next.kind === "news" ? (
+						"See what is new"
+					) : begun ? (
+						"Read on"
+					) : (
+						<>
+							Read<span> this</span> first
+						</>
+					)}
 				</button>
 			)}
 			<button type="button" className="quiet" data-look={waiting > 0 || undefined} onClick={tray}>

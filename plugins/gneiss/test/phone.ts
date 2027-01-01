@@ -23,13 +23,14 @@ export const PHONE = { width: 390, height: 844, phone: true };
 
 export let page: OpenedPage;
 export type Make = <T>(kind: never, input: object, workspace: WorkspaceId, name: string) => Promise<T>;
-export async function start(): Promise<{ pi: WorkspaceId; make: Make }> {
+/** `root`: an earlier version to begin with, whose folder is then given another by who asks. */
+export async function start(root = ROOT): Promise<{ pi: WorkspaceId; make: Make; plugin: string }> {
 	process.env.GNEISS_CACHE = await mkdtemp(join(tmpdir(), "gneiss-cache-"));
 	const plugin = join(await realpath(await mkdtemp(join(tmpdir(), "gneiss-plugin-"))), "pi");
 	await mkdir(plugin);
-	for (const name of await readdir(ROOT))
+	for (const name of await readdir(root))
 		if (/\.(tsx?|json|css)$|^(dist|src)$/.test(name) && name !== "package-lock.json")
-			await cp(join(ROOT, name), join(plugin, name), { recursive: true });
+			await cp(join(root, name), join(plugin, name), { recursive: true });
 	page = await openPage(
 		{
 			plugins: [plugin, TEST_MODEL_PROVIDER],
@@ -53,7 +54,7 @@ export async function start(): Promise<{ pi: WorkspaceId; make: Make }> {
 					.workspace as T,
 			context,
 		);
-	return { pi, make };
+	return { pi, make, plugin };
 }
 export const see = <T>(e: string) =>
 	Promise.race([

@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.6.0]
+
+### Added
+
+- **Read this first.** A short list of what to read, with a reason for each, there as soon as the map opens and without a model. Without a tour the reasons come from the changed lines, such as "Deletes things" with the function that does. With a tour it goes by the tour, and what you keep of the findings and what the change reaches comes before both. The reasons say where care is due, not where the faults are.
+- Each opens as its files alone. **All read** ticks it and opens the next. **Not covered** always says what the list leaves out.
+- There is one answer to what comes next: the list, **Next** at the bottom and the end of the tour agree, and what changed since you read it comes first.
+
+### Changed
+
+- Less on a phone. The map page has three links where it had up to six: the tour, **Fresh eyes**, and **More** for what you need once in a while, such as the flows and **Find**. The map begins higher.
+- **Fresh eyes** is one way in to the findings and the blast radius. The list of notes and the page of a round no longer repeat it.
+- On a phone and beside a chat, what a part is about takes one line, and **More** shows the rest with its question.
+- What fresh eyes cost is a range, and says that a change that reaches far can cost more.
+
+### Fixed
+
+- Turning a phone no longer closes the list of notes or forgets that you chose **Approved**.
+
 ## [0.5.0]
 
 ### Added

@@ -214,7 +214,8 @@ export function Map_({ hover, setHover }: { hover: Hover; setHover(h: Hover): vo
 						<path
 							ref={(el) => hold(scene.links, i, 1, el)}
 							className="grab"
-							onPointerEnter={() => point({ link: i })}
+							// A finger leaves nothing it was on.
+							onPointerEnter={(e) => e.pointerType === "mouse" && point({ link: i })}
 							onPointerLeave={() => point({})}
 							onClick={() => annotate({ kind: "link", part: link.from, to: link.to })}
 						/>
@@ -352,7 +353,7 @@ const Card = memo(function Card(props: {
 			data-hot={hot || undefined}
 			data-read={state === "read" || undefined}
 			onClick={() => props.onOpen({ part: part.id, path: undefined, symbol: undefined, tab: "contracts" })}
-			onPointerEnter={() => props.onHover({ part: part.id })}
+			onPointerEnter={(e) => e.pointerType === "mouse" && props.onHover({ part: part.id })}
 			onPointerLeave={() => props.onHover({})}
 		>
 			<button type="button" className="face">

@@ -5,11 +5,13 @@ import type { Kept as KeptMarks, Note } from "../model/marks.ts";
 import { NOTHING, type Since, type Step, UNKNOWN } from "../model/seen.ts";
 import type { StandingTour, Tour } from "../model/tour.ts";
 import type { Atlas, Facts, FileChange, Review, ReviewSource } from "../model/types.ts";
+import type { Care } from "../model/way.ts";
 import { atlasFromCode } from "./atlas-code.ts";
 import { ATLAS_SCHEMA, checkAtlas, type Drawn, digest } from "./atlas-model.ts";
 import { checkClaims, type Said } from "./claims.ts";
 import { readFacts } from "./facts.ts";
 import { checkFilm, FILM_SCHEMA } from "./film.ts";
+import { careOf } from "./first.ts";
 import { type Followed, follow, type Lines } from "./follow.ts";
 import {
 	CACHE,
@@ -128,7 +130,7 @@ async function find(id: string): Promise<Kept> {
 export async function open(
 	repo: string,
 	spec: string,
-): Promise<{ review: Review; drawn: boolean; film: Film | null; tour: StandingTour | null }> {
+): Promise<{ review: Review; drawn: boolean; film: Film | null; tour: StandingTour | null; care: Care[] }> {
 	const timings: Record<string, number> = {};
 	let last = performance.now();
 	const lap = (name: string) => {
@@ -163,7 +165,8 @@ export async function open(
 	await save(file(id, "review"), { code, place, source } satisfies Opened);
 	if (!before) await prune();
 	await tend(source.store, place);
-	return { review, drawn: map !== null, film: await filmOf(id), tour: await tourOf(id) };
+	const care = source.kind === "whole" ? [] : careOf(facts, patches);
+	return { review, drawn: map !== null, film: await filmOf(id), tour: await tourOf(id), care };
 }
 
 /** What the code of a review is now, without reading it: another answer means it changed. */

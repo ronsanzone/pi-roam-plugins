@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { sight } from "../../model/slice.ts";
 import { bare, type Place, type StandingTour } from "../../model/tour.ts";
 import type { Part } from "../../model/types.ts";
+import { isRead } from "../../model/way.ts";
 import { Count } from "../bits.tsx";
 import { useHost } from "../host.ts";
 import { floats } from "../notes/Panel.tsx";
@@ -286,46 +287,29 @@ function Sights({ code, next }: { code: Place[]; next: Place[] }) {
 	);
 }
 
-/** The parts the tour did not open, or only touched: first those with a question of their own. */
+/** What is not read after the tour, as the list of what to read first has it, without the tour's own. */
 function LeftOut() {
-	const { atlas, tour, index, go, read } = useDesk();
+	const { tour, index, way, states, goTo } = useDesk();
 	const shown = new Set(tour!.chapters.flatMap((c) => c.code.map((p) => p.file)));
-	const rows = atlas.parts
-		.map((part) => {
-			const files = part.files.map((f) => index.file.get(f)!).filter((f) => !f.noise);
-			const rest = files.filter((f) => !shown.has(f.path));
-			const code = rest.reduce((n, f) => n + (f.test ? 0 : f.add + f.del), 0);
-			return {
-				part,
-				rest: rest.length,
-				files: files.length,
-				code,
-				visited: rest.length < files.length,
-				done: part.files.every((f) => read.has(f)),
-			};
-		})
-		.filter((r) => r.rest > 0 && !r.done)
-		.sort((a, b) => b.code - a.code);
+	const sum = (files: string[], of: "add" | "del") => files.reduce((n, f) => n + index.file.get(f)![of], 0);
 	return (
 		<div className="leftout">
 			<div className="inwords">
 				<Words />
 			</div>
-			<h3>Not shown, by part of the map</h3>
-			{rows.map((r) => (
-				<button
-					type="button"
-					key={r.part.id}
-					onClick={() => go({ part: r.part.id, path: undefined, symbol: undefined, tab: "contracts" })}
-				>
-					<b>{r.part.name}</b>
-					<Count add={index.weight.get(r.part.id)!.add} del={index.weight.get(r.part.id)!.del} />
-					<span>{r.part.summary}</span>
-					<small>
-						{r.visited ? `${r.rest} of ${r.files} files` : `${r.files} ${r.files === 1 ? "file" : "files"}`}
-					</small>
-				</button>
-			))}
+			<h3>Not shown, in the order to read it</h3>
+			{way
+				.filter((s) => !isRead(s, states) && !s.files.every((f) => shown.has(f)))
+				.map((s) => (
+					<button type="button" key={s.id} onClick={() => goTo(s)}>
+						<b>{s.name}</b>
+						<Count add={sum(s.files, "add")} del={sum(s.files, "del")} />
+						<span>{s.why.join(". ") || index.part.get(index.partOf.get(s.files[0]!)!)?.summary}</span>
+						<small>
+							{s.files.length} {s.files.length === 1 ? "file" : "files"}
+						</small>
+					</button>
+				))}
 		</div>
 	);
 }
@@ -359,7 +343,7 @@ export function Onward() {
 			<button
 				type="button"
 				className="main"
-				onClick={() => go({ tour: page === names.length - 1 ? undefined : page + 1 })}
+				onClick={() => go(page === names.length - 1 ? { tour: undefined, first: true } : { tour: page + 1 })}
 			>
 				{page === names.length - 1 ? "Done" : "Next"}
 			</button>

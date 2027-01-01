@@ -375,6 +375,7 @@ it("has the session's model draw the map", { timeout: 60_000 }, async () => {
 
 it("opens a part's code, colored in workers, with nothing blocked", { timeout: 60_000 }, async () => {
 	await press("Greeter", ".gneiss .card");
+	await press("More", ".gneiss .reader .gist");
 	await when("its question", has("What if the last name is empty?"));
 	await press("Code", ".gneiss nav");
 	const spans = `[...document.querySelectorAll(".gneiss diffs-container")].flatMap((e) => [...e.shadowRoot.querySelectorAll("[data-line] span")])`;
@@ -464,6 +465,7 @@ it("comes back to the same place after a reload", { timeout: 60_000 }, async () 
 
 it("has the agent write an explainer, which plays and leads into the code", { timeout: 60_000 }, async () => {
 	await press("Close", ".gneiss .reader .title");
+	await press("More", ".gneiss .story");
 	await press("Make an explainer");
 	await when("the ask in the chat", `document.body.innerText.includes("Make an explainer of this change.")`);
 	await when(
@@ -572,7 +574,6 @@ it("shows what changed since it was read, once asked to, and a commit alone", { 
 		`[...document.querySelectorAll(".gneiss .card")].find((c) => c.innerText.includes("greet")).querySelector("button, .face").click()`,
 	);
 	await when("the file changed since", `${ringOf("greet.ts")} === "changed"`);
-	await when("how many", has("1 file changed"));
 	await press("Since you read it", ".gneiss .reader nav");
 	const added = `[...document.querySelectorAll(".gneiss diffs-container")].flatMap((e) => [...e.shadowRoot.querySelectorAll('[data-line-type="change-addition"][data-line]')]).map((e) => e.textContent.trim()).filter(Boolean).join()`;
 	await when("only the new line", `${added} === "export const later = 1;"`);
@@ -593,10 +594,11 @@ it("shows what changed since it was read, once asked to, and a commit alone", { 
 	// What the explainer shows is no more.
 	await writeFile(join(folder, "person.ts"), "export interface Person {\n\tfirst: string;\n}\n");
 	await page.open(`/w/${pi}/${home}/${session}/-/~side/ronsanzone.gneiss.map/-/-?app=pi.coding.app`);
-	await when(
-		"that the explainer is of earlier code, and a way to a new one",
-		has("It is of earlier code. Make it again"),
-	);
+	await when("the map", `document.querySelector(".gneiss .card")`);
+	await new Promise((done) => setTimeout(done, 500));
+	await press("More", ".gneiss .story");
+	await when("that the explainer is of earlier code", has("It is of earlier code"));
+	await when("a way to a new one", has("Make the explainer again"));
 	assert.deepEqual(await see(`window.__csp`), []);
 });
 

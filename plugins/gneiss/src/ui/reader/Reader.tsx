@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { isDocument } from "../../model/blocks.ts";
 import type { Sym } from "../../model/types.ts";
 import { Count, Mark, Ring } from "../bits.tsx";
+import { Words } from "../Findings.tsx";
 import { type Index, useDesk } from "../state.tsx";
 import { Code, Contracts } from "./Code.tsx";
 import { Docs, documentsOf } from "./Doc.tsx";
@@ -17,10 +18,14 @@ export function readingOrder(paths: string[], index: Index): string[] {
 }
 
 export function Reader() {
-	const { atlas, index, view, go, annotate, read, states, markRead, inDoc } = useDesk();
+	const { atlas, index, view, go, goTo, here, next, annotate, read, states, markRead, inDoc } = useDesk();
 	const part = index.part.get(view.part!)!;
 	const [split, setSplit] = useState(false);
-	const paths = useMemo(() => readingOrder(part.files, index), [part, index]);
+	const [whole, setWhole] = useState(false);
+	const { stop, name, files } = here!;
+	const list = files.join("\n");
+	// The same files are the same list, or the code would be laid out anew each time.
+	const paths = useMemo(() => readingOrder(list.split("\n").filter(Boolean), index), [list, index]);
 	const contracts = useMemo(() => {
 		const weight = (s: Sym) =>
 			(index.callers.get(s.id)?.length ?? 0) * 10 +
@@ -35,10 +40,11 @@ export function Reader() {
 	const outward = atlas.links.filter((l) => l.from === part.id);
 	const changed = useMemo(() => paths.filter((p) => states.get(p) === "changed"), [paths, states]);
 	// What was new and is read by now stays in sight until one leaves, or it would be gone under the finger.
-	const [news, setNews] = useState<{ part: string; files: string[] }>({ part: part.id, files: changed });
-	const held = news.part === part.id ? news.files.filter((f) => paths.includes(f)) : [];
+	const open = stop?.id ?? part.id;
+	const [news, setNews] = useState<{ part: string; files: string[] }>({ part: open, files: changed });
+	const held = news.part === open ? news.files.filter((f) => paths.includes(f)) : [];
 	const fresh = [...held, ...changed.filter((f) => !held.includes(f))];
-	if (news.part !== part.id || fresh.length !== held.length) setNews({ part: part.id, files: fresh });
+	if (news.part !== open || fresh.length !== held.length) setNews({ part: open, files: fresh });
 	const docs = useMemo(() => documentsOf(paths), [paths]);
 	const only = docs.length > 0 && paths.every((p) => docs.includes(p) || index.file.get(p)!.noise !== undefined);
 	const tab = inDoc
@@ -49,18 +55,29 @@ export function Reader() {
 				? "contracts"
 				: "code";
 	const rest = paths.length - fresh.length;
-	const allRead = part.files.every((f) => read.has(f));
+	const allRead = files.every((f) => read.has(f));
+	const why = stop?.why.join(". ") || part.summary;
+	const more = part.watch || inward.length > 0 || outward.length > 0 || (stop && part.summary);
 
 	return (
-		<section className="reader">
+		<section className="reader" data-whole={whole || undefined}>
 			<header>
 				<div className="title">
-					<h2>{part.name}</h2>
-					<Mark change={part.change} />
+					<h2>{name}</h2>
+					{stop ? <span className="mark" /> : <Mark change={part.change} />}
 					<button type="button" className="quiet" onClick={() => annotate({ kind: "part", part: part.id })}>
 						Note
 					</button>
-					<button type="button" className="quiet" onClick={() => markRead(part.files, !allRead)}>
+					<button
+						type="button"
+						className="quiet"
+						onClick={() => {
+							markRead(files, !allRead);
+							// On the way, what is read leads to what is not.
+							if (!stop || allRead) return;
+							next ? goTo(next) : go({ part: undefined, first: true });
+						}}
+					>
 						{allRead ? "Not read" : "All read"}
 					</button>
 					<button
@@ -71,19 +88,40 @@ export function Reader() {
 						Close
 					</button>
 				</div>
-				{part.summary && <p>{part.summary}</p>}
-				{part.watch && (
-					<button
-						type="button"
-						className="watch"
-						onClick={() => annotate({ kind: "part", part: part.id }, part.watch)}
-					>
-						<span>{part.watch}</span>
-						<em>Ask this</em>
-					</button>
+				{(why || more) && (
+					// Where there is little room it takes a line or two, and a tap shows the rest.
+					<div className="gist">
+						{why && (
+							<p>
+								<Words text={why} />
+							</p>
+						)}
+						{more && (
+							<button type="button" className="redraw" onClick={() => setWhole(!whole)}>
+								{whole ? "Less" : "More"}
+							</button>
+						)}
+					</div>
 				)}
-				<Ways label="From" links={inward.map((l) => ({ id: l.from, label: l.label, change: l.change }))} />
-				<Ways label="To" links={outward.map((l) => ({ id: l.to, label: l.label, change: l.change }))} />
+				<div className="about">
+					{stop && part.summary && (
+						<p>
+							<b>{part.name}.</b> {part.summary}
+						</p>
+					)}
+					{part.watch && (
+						<button
+							type="button"
+							className="watch"
+							onClick={() => annotate({ kind: "part", part: part.id }, part.watch)}
+						>
+							<span>{part.watch}</span>
+							<em>Ask this</em>
+						</button>
+					)}
+					<Ways label="From" links={inward.map((l) => ({ id: l.from, label: l.label, change: l.change }))} />
+					<Ways label="To" links={outward.map((l) => ({ id: l.to, label: l.label, change: l.change }))} />
+				</div>
 				<nav>
 					{docs.length > 0 && only && (
 						<button type="button" data-on={tab === "doc" || undefined} onClick={() => go({ tab: "doc" })}>

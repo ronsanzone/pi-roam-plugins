@@ -755,7 +755,8 @@ export function secondFor(first: Offered, models: Offered[]): Offered | undefine
 /** Words opened by one who follows effects, however small the change: it goes on to who calls it, and to who calls that. */
 const FOLLOWED = 70_000;
 /**
- * About what it came to when it was tried: what each opens itself and writes, and the change, which a provider takes at
+ * About what it came to when it was tried; the real cost of twelve runs was 0.36 to 1.3 times this, and of a refactor
+ * that reached nobody a fifth. What each opens itself and writes, and the change, which a provider takes at
  * its full price once for each model and piece, and for a fraction from then on.
  */
 function dollars(
@@ -872,7 +873,7 @@ export async function prepare(
 			first: named(first),
 			...(second && looks ? { second: named(second) } : {}),
 			...(why ? { alone: why } : {}),
-			dollars: sum,
+			dollars: [sum * 0.35, sum * 1.5],
 			minutes: large < 40_000 ? (follows ? [1, 4] : [1, 3]) : large < 150_000 ? [2, 5] : [3, 6],
 		},
 	};

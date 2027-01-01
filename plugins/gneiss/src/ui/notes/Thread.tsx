@@ -3,8 +3,6 @@ import type { Loop } from "../../model/loop.ts";
 import { type Anchor, type Claim, type Note, stateOf } from "../../model/marks.ts";
 import type { Atlas } from "../../model/types.ts";
 import { Prose } from "../bits.tsx";
-import { FindsButton } from "../Findings.tsx";
-import { ReachButton } from "../Reach.tsx";
 import { homeOf, type Index, useDesk } from "../state.tsx";
 import { begun, type, typed, typedName } from "../words.ts";
 
@@ -434,9 +432,6 @@ export function Tray({ close }: { close(): void }) {
 					Close
 				</button>
 			</div>
-			<p className="to-finds">
-				<FindsButton main={false} /> <ReachButton />
-			</p>
 			{kept.length + halves.length === 0 && (
 				<p>None yet. Choose line numbers, or press Note on a part or a function.</p>
 			)}

@@ -2,6 +2,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Find } from "./Find.tsx";
 import { FindingsPage } from "./Findings.tsx";
 import { Finish } from "./Finish.tsx";
+import { First } from "./First.tsx";
 import { Foot } from "./Foot.tsx";
 import { Player } from "./film/Player.tsx";
 import { type Host, HostContext } from "./host.ts";
@@ -31,13 +32,14 @@ function App() {
 		openNote,
 		finishing,
 		setFinishing,
+		tray,
+		setTray,
 		inDoc,
 	} = useDesk();
 	// A map drawn again may not have the part that was open.
 	const view = asked.part && !index.part.has(asked.part) ? { ...asked, part: undefined } : asked;
 	const [hover, setHover] = useState<Hover>({});
 	const [finding, setFinding] = useState(false);
-	const [tray, setTray] = useState(false);
 	const [tall, setTall] = useState(false);
 	const [watching, setWatching] = useState(false);
 	const flow = atlas.flows.find((f) => f.id === view.flow);
@@ -53,7 +55,8 @@ function App() {
 		}
 		if (e.metaKey || e.ctrlKey || e.altKey) return;
 		if (e.key === "Escape" && view.finds !== undefined) return go({ finds: backFrom(view.finds) });
-		if (view.finds !== undefined) return;
+		if (e.key === "Escape" && view.first) return go({ first: false });
+		if (view.finds !== undefined || view.first) return;
 		if (e.key === "Escape")
 			return go(
 				view.part || round
@@ -113,7 +116,11 @@ function App() {
 					root.current!.focus({ preventScroll: true });
 			}}
 		>
-			<Story watch={() => setWatching(true)} point={(parts) => setHover(parts ? { parts } : {})} />
+			<Story
+				watch={() => setWatching(true)}
+				find={() => setFinding(true)}
+				point={(parts) => setHover(parts ? { parts } : {})}
+			/>
 			{touring && (
 				<div className="said-here" key={view.tour}>
 					<Words />
@@ -141,6 +148,7 @@ function App() {
 					<Tray close={() => setTray(false)} />
 				</div>
 			)}
+			{view.first && <First />}
 			{view.finds !== undefined && <FindingsPage />}
 			{finishing && <Finish close={() => setFinishing(false)} />}
 			{watching && film && (

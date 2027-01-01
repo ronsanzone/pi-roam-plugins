@@ -142,6 +142,21 @@
 		color: var(--way);
 	}
 
+	.calls {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 18px;
+		margin-bottom: 10px;
+	}
+	/* What the page shows elsewhere too, while there is room. */
+	.scope [role="menu"] > button[data-only] {
+		display: none;
+	}
+	/* What a part is about; only where there is little room it is folded. */
+	.gist .redraw {
+		display: none;
+	}
+
 	.redraw {
 		color: var(--way);
 		font-weight: 600;
@@ -339,7 +354,7 @@
 		padding: 5px;
 		box-shadow: 0 10px 34px -14px color-mix(in oklab, var(--ink) 45%, transparent);
 	}
-	.scope [role="menuitemradio"] {
+	.scope [role^="menuitem"] {
 		display: block;
 		width: 100%;
 		padding: 7px 10px;
@@ -347,16 +362,16 @@
 		font-size: 14px;
 		color: var(--ink);
 	}
-	.scope [role="menuitemradio"]:hover,
+	.scope [role^="menuitem"]:hover,
 	.scope [aria-checked="true"] {
 		background: color-mix(in oklab, var(--way) 12%, transparent);
 	}
-	.scope [role="menuitemradio"] b {
+	.scope [role^="menuitem"] b {
 		display: block;
 		font-weight: 600;
 		overflow-wrap: anywhere;
 	}
-	.scope [role="menuitemradio"] span {
+	.scope [role^="menuitem"] span {
 		color: var(--soft);
 		font-size: 13px;
 	}
@@ -2535,6 +2550,40 @@
 	.finds-rows li {
 		border-bottom: 1px solid var(--rule);
 	}
+	.first .soft {
+		margin: 0 0 14px;
+	}
+	.first-rows li {
+		display: flex;
+		align-items: stretch;
+	}
+	.first-rows label {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 48px;
+		margin-right: -12px;
+		cursor: pointer;
+	}
+	.first-rows input {
+		width: 20px;
+		height: 20px;
+		accent-color: var(--way);
+	}
+	.first-rows li > i {
+		flex: none;
+		width: 9px;
+		height: 9px;
+		margin: 17px 9px 0 19px;
+		border-radius: 50%;
+		background: var(--way);
+	}
+	.first-rows [data-next] {
+		background: color-mix(in oklab, var(--way) 9%, transparent);
+	}
+	.first-rows button[aria-expanded="true"]::after {
+		transform: rotate(135deg);
+	}
 	.finds-rows.stated li {
 		padding: 9px 18px;
 		overflow-wrap: anywhere;
@@ -3082,6 +3131,13 @@
 		.said-now > p {
 			font-size: 17px;
 		}
+		.scope [role="menu"] > button[data-only="narrow"] {
+			display: block;
+		}
+		.tools,
+		.flows {
+			display: none;
+		}
 		main,
 		main[data-reading] {
 			grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
@@ -3192,28 +3248,6 @@
 		.story .size {
 			display: none;
 		}
-		.flows {
-			display: flex;
-			gap: 6px;
-			overflow-x: auto;
-			flex: none;
-			scrollbar-width: none;
-		}
-		.flows h3,
-		.flows span {
-			display: none;
-		}
-		.flows button {
-			flex: none;
-			width: auto;
-			margin: 0;
-			padding: 5px 10px 7px;
-			border: 1px solid var(--rule);
-			font-size: 13px;
-		}
-		.flows i {
-			margin-top: 4px;
-		}
 	}
 	/* A low pane, such as beside a phone's keyboard or on its side: what it is about takes a line or two. */
 	@container (max-width: 900px) and (max-height: 700px) {
@@ -3242,7 +3276,17 @@
 		}
 	}
 	@container (max-width: 900px) and (max-height: 480px) {
-		/* One line, which goes sideways. */
+		/* One line, which goes sideways: what it is, and one button for all there is to do with it. */
+		.scope [role="menu"] > button[data-only] {
+			display: block;
+		}
+		.story .calls > button {
+			display: none;
+		}
+		.story .calls {
+			margin: 0;
+			order: -1;
+		}
 		.story {
 			flex-direction: row;
 			align-items: center;
@@ -3274,9 +3318,6 @@
 		}
 		.reader > header {
 			padding-top: 6px;
-		}
-		.reader header > :is(p, .ways) {
-			display: none;
 		}
 		.reader .watch {
 			padding-block: 4px;
@@ -3334,6 +3375,49 @@
 		}
 	}
 	@container (max-width: 700px) {
+		.reader .mark {
+			visibility: hidden;
+			width: 0;
+		}
+		.title h2 {
+			min-width: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		.gist {
+			display: flex;
+			align-items: baseline;
+			gap: 10px;
+			margin: 4px 0 2px;
+		}
+		.reader .gist p {
+			flex: 1;
+			min-width: 0;
+			margin: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		.reader .gist .redraw {
+			display: block;
+			flex: none;
+			padding-block: 6px;
+		}
+		.reader .about {
+			display: none;
+		}
+		.reader[data-whole] .gist {
+			display: block;
+		}
+		.reader[data-whole] .gist p {
+			white-space: normal;
+		}
+		.reader[data-whole] .about {
+			display: block;
+			max-height: 34cqh;
+			overflow: auto;
+		}
 		.story .thesis {
 			display: -webkit-box;
 			-webkit-box-orient: vertical;
@@ -3497,7 +3581,15 @@
 		.along,
 		.along[data-told] {
 			padding-inline: 8px;
-			gap: 4px;
+			gap: 6px;
+			font-size: 13px;
+		}
+		.along > button {
+			flex: none !important;
+			padding-inline: 8px;
+		}
+		.along > .quiet {
+			padding-inline: 2px;
 		}
 		.along > p,
 		.along[data-told] p,

@@ -32,24 +32,6 @@ export function backFrom(page: string): string | undefined {
 	return page === "left" ? "list" : undefined;
 }
 
-/** The way in. Without a reader it holds who uses what changed, so it is always there. */
-export function ReachButton() {
-	const { go, review } = useDesk();
-	const { standing, live, reach } = useFinds();
-	if (review.source.kind === "whole") return null;
-	const n = standing.length;
-	return (
-		<button type="button" className="redraw" onClick={() => go({ finds: "reach" })}>
-			Blast radius
-			{n
-				? `: ${num(n)} ${n === 1 ? "effect" : "effects"}${live && live.wants !== "faults" ? " so far" : ""}`
-				: reach.read && !live
-					? ": no effect found"
-					: ""}
-		</button>
-	);
-}
-
 export function ReachPage({ what }: { what: string }) {
 	const { finds } = useDesk();
 	const one = finds.reached.find((e) => e.id === what);

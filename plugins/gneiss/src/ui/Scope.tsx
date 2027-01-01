@@ -1,11 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useHost } from "./host.ts";
 import { useDesk } from "./state.tsx";
 
-/** What of the change is looked at: all of it, only what is not committed, or one commit. */
-export function ScopeButton() {
-	const { review } = useDesk();
-	const { goTo } = useHost();
+export interface Choice {
+	key: string;
+	name: string;
+	about?: string;
+	/** Of several of which one is on. */
+	on?: boolean;
+	/** Only where the page shows it nowhere else: `narrow` beside a chat or on a phone, `low` on one held sideways. */
+	only?: "narrow" | "low";
+	does(): void;
+}
+/** A button with a few things to choose from, over the map. */
+export function Menu({ label, name, rows, look }: { label: ReactNode; name?: string; rows: Choice[]; look?: string }) {
 	const [open, setOpen] = useState(false);
 	// Under the button and within the map, over what would clip it.
 	const [at, setAt] = useState({ left: 0, top: 0, width: 0, maxHeight: 0 });
@@ -14,30 +22,10 @@ export function ScopeButton() {
 		if (!open) return;
 		const away = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
 		document.addEventListener("pointerdown", away);
-		root.current?.querySelector<HTMLElement>("[aria-checked=true]")?.focus();
+		const first = root.current?.querySelector<HTMLElement>("[aria-checked=true]");
+		(first ?? root.current?.querySelector<HTMLElement>("[role^=menuitem]"))?.focus();
 		return () => document.removeEventListener("pointerdown", away);
 	}, [open]);
-	const { scope, scopes } = review.source;
-	// One thing to look at is no choice.
-	if (!scopes || (scope.kind === "all" && scopes.commits.length + (scopes.uncommitted ? 1 : 0) < 2)) return null;
-	const { commits, uncommitted } = scopes;
-	const count =
-		commits.length === 200
-			? "200 or more commits"
-			: `${commits.length} ${commits.length === 1 ? "commit" : "commits"}`;
-	const inAll = [commits.length ? count : "", uncommitted ? "uncommitted work" : ""].filter(Boolean).join(" and ");
-	const rows = [
-		{ spec: scopes.all, name: "Everything", about: inAll, on: scope.kind === "all" },
-		...(uncommitted || scope.kind === "uncommitted"
-			? [{ spec: "uncommitted", name: "Only uncommitted work", about: "", on: scope.kind === "uncommitted" }]
-			: []),
-		...commits.map(({ spec, commit, title, at }) => ({
-			spec,
-			name: title,
-			about: `${commit.slice(0, 7)}, ${ago(at)}`,
-			on: scope.kind === "commit" && scope.commit === commit,
-		})),
-	];
 	return (
 		<span
 			className="scope"
@@ -52,14 +40,18 @@ export function ScopeButton() {
 				const by = { ArrowDown: 1, ArrowUp: -1 }[e.key];
 				if (!by) return;
 				e.preventDefault();
-				const all = [...root.current!.querySelectorAll<HTMLElement>("[role=menuitemradio]")];
+				const all = [...root.current!.querySelectorAll<HTMLElement>("[role^=menuitem]")].filter(
+					(one) => one.offsetParent !== null,
+				);
 				all[(all.indexOf(document.activeElement as HTMLElement) + by + all.length) % all.length]?.focus();
 			}}
 		>
 			<button
 				type="button"
+				className={look}
 				aria-haspopup="menu"
 				aria-expanded={open}
+				{...(name ? { "aria-label": name } : {})}
 				onClick={(e) => {
 					const button = e.currentTarget.getBoundingClientRect();
 					const map = e.currentTarget.closest(".gneiss")!.getBoundingClientRect();
@@ -74,23 +66,19 @@ export function ScopeButton() {
 					setOpen(!open);
 				}}
 			>
-				{scope.kind === "all"
-					? "Everything"
-					: scope.kind === "uncommitted"
-						? "Only uncommitted work"
-						: "One commit"}
+				{label}
 			</button>
 			{open && (
 				<span role="menu" style={at}>
 					{rows.map((r) => (
 						<button
 							type="button"
-							role="menuitemradio"
-							aria-checked={r.on}
-							key={r.spec}
+							{...(r.on === undefined ? { role: "menuitem" } : { role: "menuitemradio", "aria-checked": r.on })}
+							data-only={r.only}
+							key={r.key}
 							onClick={() => {
 								setOpen(false);
-								if (!r.on) goTo(r.spec);
+								if (!r.on) r.does();
 							}}
 						>
 							<b>{r.name}</b>
@@ -101,6 +89,37 @@ export function ScopeButton() {
 			)}
 		</span>
 	);
+}
+
+/** What of the change is looked at: all of it, only what is not committed, or one commit. */
+export function ScopeButton() {
+	const { review } = useDesk();
+	const { goTo } = useHost();
+	const { scope, scopes } = review.source;
+	// One thing to look at is no choice.
+	if (!scopes || (scope.kind === "all" && scopes.commits.length + (scopes.uncommitted ? 1 : 0) < 2)) return null;
+	const { commits, uncommitted } = scopes;
+	const count =
+		commits.length === 200
+			? "200 or more commits"
+			: `${commits.length} ${commits.length === 1 ? "commit" : "commits"}`;
+	const inAll = [commits.length ? count : "", uncommitted ? "uncommitted work" : ""].filter(Boolean).join(" and ");
+	const row = (spec: string, name: string, about: string, on: boolean): Choice => ({
+		...{ key: spec, name, about, on },
+		does: () => goTo(spec),
+	});
+	const rows = [
+		row(scopes.all, "Everything", inAll, scope.kind === "all"),
+		...(uncommitted || scope.kind === "uncommitted"
+			? [row("uncommitted", "Only uncommitted work", "", scope.kind === "uncommitted")]
+			: []),
+		...commits.map(({ spec, commit, title, at }) =>
+			row(spec, title, `${commit.slice(0, 7)}, ${ago(at)}`, scope.kind === "commit" && scope.commit === commit),
+		),
+	];
+	const label =
+		scope.kind === "all" ? "Everything" : scope.kind === "uncommitted" ? "Only uncommitted work" : "One commit";
+	return <Menu label={label} rows={rows} />;
 }
 
 function ago(at: number): string {

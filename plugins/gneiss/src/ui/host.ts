@@ -8,6 +8,7 @@ import type { MarkOp, Note } from "../model/marks.ts";
 import type { Since, Step } from "../model/seen.ts";
 import type { StandingTour } from "../model/tour.ts";
 import type { Review } from "../model/types.ts";
+import type { Care } from "../model/way.ts";
 
 export interface Drawing {
 	/** The review it is of. */
@@ -46,6 +47,8 @@ export interface Opened extends Left {
 	drawn: boolean;
 	film: Film | null;
 	tour: StandingTour | null;
+	/** Files whose changed lines do something that wants care, and what. */
+	care: Care[];
 }
 
 /** Who is to read, and what. */

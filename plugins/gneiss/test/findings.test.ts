@@ -148,7 +148,8 @@ after(async () => {
 
 it("shows who uses what changed before anybody presses anything", { timeout: 90_000 }, async () => {
 	await page.open(url);
-	await press("Blast radius");
+	await press("Fresh eyes", ".gneiss .story");
+	await press("Blast radius", FINDS);
 	await when("what the code shows", has("1 place uses what changed", FINDS), 60_000);
 	await shot("0-reach-free");
 	await press("Uses that did not change", FINDS);
@@ -161,7 +162,7 @@ it("shows who uses what changed before anybody presses anything", { timeout: 90_
 });
 
 it("says what it sends, to whom and for how much, before anybody presses anything", { timeout: 90_000 }, async () => {
-	await press("Have it read by fresh eyes");
+	await press("Fresh eyes", ".gneiss .story");
 	await when("what it takes", has("at list price", FINDS), 60_000);
 	await when("what it sends", has("6 lines of the change in 2 files", FINDS));
 	assert.ok(await see(has("One test is named and not shown", FINDS)));
@@ -276,7 +277,7 @@ it("holds what is open against newer code, and nothing dropped comes back", { ti
 	edit("src/clock.ts", "if (tries > 5) return true;", "if (tries > 5) return false;");
 	git("commit", "-qam", "Stop says when it found nothing");
 	await page.browser.reload();
-	await press("Findings", ".gneiss .story");
+	await press("Fresh eyes", ".gneiss .story");
 	await when("newer code", has("The code went on since", FINDS), 30_000);
 	assert.ok(await see(has("The code here changed since", FINDS)), "git alone says no more than that");
 	await press("Read what is new", FINDS);
@@ -303,7 +304,7 @@ it("holds what is open against newer code, and nothing dropped comes back", { ti
 
 it("stops, and keeps what was found", { timeout: 90_000 }, async () => {
 	await page.browser.reload();
-	await press("Findings", ".gneiss .story");
+	await press("Fresh eyes", ".gneiss .story");
 	await press("Have it read again", FINDS);
 	await when("what it takes", has("at list price", FINDS), 30_000);
 	await press("Start", FINDS);
@@ -312,4 +313,29 @@ it("stops, and keeps what was found", { timeout: 90_000 }, async () => {
 	const { passes } = await kept();
 	assert.equal(passes.at(-1)!.state, "stopped");
 	assert.ok(passes.at(-1)!.readers.every((r) => r.state !== "reading" && r.state !== "waiting"));
+});
+
+it("leads through what is to be read, one answer wherever one asks", { timeout: 60_000 }, async () => {
+	const LIST = ".gneiss .first";
+	const title = `document.querySelector(".gneiss .reader h2")?.textContent`;
+	await page.browser.reload();
+	await press("Close", ".gneiss .reader .title");
+	await press("Read this first", ".gneiss .along");
+	await when("what is not covered", has("Not covered", LIST));
+	const names = await see<string[]>(`[...document.querySelectorAll("${LIST} li .go b")].map((b) => b.textContent)`);
+	assert.ok(await see(has(`Read ${names[0]}`, `${LIST} footer`)), "the button is the first of the list");
+	await shot("10-first");
+	await press(`Read ${names[0]}`, `${LIST} footer`);
+	await when("no more than it", `${title} === ${JSON.stringify(names[0])}`);
+	const next = (
+		await see<string>(
+			`[...document.querySelectorAll(".gneiss .along button")].map((b) => b.textContent).find((t) => t.startsWith("Next"))`,
+		)
+	).replace("Next: ", "");
+	await press("All read", ".gneiss .reader .title");
+	await when("the tick opens the next", `${title} === ${JSON.stringify(next)}`);
+	await press("Close", ".gneiss .reader .title");
+	await press("Read on", ".gneiss .along");
+	await when("the same one in the list", has(`Read ${next}`, `${LIST} footer`));
+	assert.equal(await see(`document.querySelector("${LIST} li input").checked`), true);
 });

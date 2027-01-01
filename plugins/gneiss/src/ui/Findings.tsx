@@ -71,9 +71,18 @@ export function useFinds() {
 		const order = [...open, ...waiting, ...some("fixed", "kept", "done", "dropped", "refused")];
 		const effects = reached.filter((e) => e.kind === "effect").filter((e) => of.get(e.id) !== "same");
 		const stays = reached.filter((e) => e.kind === "same").filter((e) => of.get(e.id) !== "same");
+		const faults = line("faults");
+		const undecided = open.length + waiting.length;
 		return {
-			...{ of, some, last, live, open, waiting, order, effects, stays },
-			faults: line("faults"),
+			...{ of, some, last, live, open, waiting, order, effects, stays, faults },
+			to: passes.length ? (last?.wants === "effects" && !faults.read ? "reach" : "list") : "ask",
+			says: live
+				? "Fresh eyes are reading"
+				: undecided
+					? `Fresh eyes: ${undecided} to decide`
+					: faults.newer
+						? "Fresh eyes: new code"
+						: "Fresh eyes",
 			reach: line("effects"),
 			count: findings.filter((f) => of.get(f.id) !== "same").length,
 			/** Those that stand, or may: what was refused or struck out is no effect, and one that ended is none any more. */
@@ -83,34 +92,15 @@ export function useFinds() {
 	}, [finds, notes, review, index]);
 }
 
-/** The way in, in words that say how far it is. */
-export function FindsButton({ main }: { main: boolean }) {
-	const { go, review, finds } = useDesk();
-	const { live, open, waiting, faults, count } = useFinds();
+/** The way in to both, in words that say how far it is. */
+export function FindsButton() {
+	const { go, review } = useDesk();
+	const { says, to } = useFinds();
 	// All of the code is no change that anybody could have made a mistake in.
 	if (review.source.kind === "whole") return null;
-	const undecided = open.length + waiting.length;
-	const calls = main && open.length > 0;
-	const reads = live && live.wants !== "effects";
 	return (
-		<button
-			type="button"
-			className={calls ? "main" : "redraw"}
-			onClick={() => go({ finds: finds.passes.length ? "list" : "ask" })}
-		>
-			{finds.passes.length === 0
-				? "Have it read by fresh eyes"
-				: reads
-					? `Fresh eyes are reading${count ? `: ${count} so far` : ""}`
-					: undecided
-						? `Findings: ${undecided} to decide`
-						: faults.newer
-							? "Findings: the code went on"
-							: count
-								? "Findings"
-								: faults.read
-									? "Findings: none, which is not all clear"
-									: "Findings: nobody looked yet"}
+		<button type="button" className="redraw" onClick={() => go({ finds: to })}>
+			{says}
 		</button>
 	);
 }
@@ -130,17 +120,22 @@ export function FindingsPage() {
 
 /** The two lists, each a tap from the other. */
 function Tabs({ on }: { on: "list" | "reach" }) {
-	const { go } = useDesk();
+	const { go, finds } = useDesk();
 	const { count, standing } = useFinds();
-	const tab = (to: "list" | "reach", name: string, n: number) => (
-		<button type="button" role="tab" aria-selected={on === to} onClick={() => go({ finds: to })}>
+	const tab = (to: "list" | "reach" | "ask", name: string, n: number) => (
+		<button
+			type="button"
+			role="tab"
+			aria-selected={on === (to === "ask" ? "list" : to)}
+			onClick={() => go({ finds: to })}
+		>
 			{name}
 			{n > 0 && <small>{num(n)}</small>}
 		</button>
 	);
 	return (
 		<div role="tablist" className="finds-tabs">
-			{tab("list", "Findings", count)}
+			{tab(finds.passes.length ? "list" : "ask", "Findings", count)}
 			{tab("reach", "Blast radius", standing.length)}
 		</div>
 	);
@@ -271,6 +266,7 @@ function Ask({ kind, wants }: { kind: Asked["kind"]; wants: Wants }) {
 	return (
 		<Page
 			title="Fresh eyes"
+			{...(back === null ? { tabs: "list" as const } : {})}
 			back={back}
 			foot={
 				<button
@@ -381,14 +377,20 @@ function Ask({ kind, wants }: { kind: Asked["kind"]; wants: Wants }) {
 					<h3>What it takes</h3>
 					<p>
 						About {told.minutes[0]} to {told.minutes[1]} minutes, and {dollars(told.dollars)} at list price. On a
-						subscription it counts as use.
+						subscription it counts as use.{" "}
+						{plan.slices.length > 1
+							? "None this large was measured, so it can cost more."
+							: "A change that reaches far can cost more."}
 					</p>
 				</>
 			)}
 		</Page>
 	);
 }
-const dollars = (n: number) => (n < 0.1 ? "less than $0.10" : `about $${n < 2 ? n.toFixed(2) : `${n.toFixed(1)}0`}`);
+const dollars = ([from, to]: [number, number]) => {
+	const say = (n: number) => `$${n < 1 ? n.toFixed(2) : n < 10 ? (Math.round(n * 10) / 10).toFixed(2) : Math.ceil(n)}`;
+	return to < 0.1 ? "less than $0.10" : `${say(from)} to ${say(to)}`;
+};
 
 /** What they will not see, or did not. */
 function LeftOut({ plan: { left, slices } }: { plan: Pick<Offer["plan"], "left" | "slices"> }) {
