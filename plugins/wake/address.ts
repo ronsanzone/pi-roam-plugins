@@ -2,7 +2,13 @@
 // a Shortcut. Whoever has the key may call, from anywhere this Pi is reached: it is the whole permission, so it is in no
 // state and no list, and an unknown one is told nothing.
 import { type Ctx, contribute, type FacetHost, type PiRoamPrincipal, uuidv7 } from "@earendil-works/pi-roam/v1";
-import { Http, type HttpRoute, PublicAddresses, ServerRuntime } from "@earendil-works/pi-roam/v1/server";
+import {
+	Http,
+	type HttpResponse,
+	type HttpRoute,
+	PublicAddresses,
+	ServerRuntime,
+} from "@earendil-works/pi-roam/v1/server";
 import type { Address } from "./contract.ts";
 import { wakePlugin } from "./plugin.ts";
 import { Automations } from "./store.ts";
@@ -16,6 +22,13 @@ const ANSWERS = {
 	over: [410, "It has ended."],
 	full: [429, "Too many calls wait already."],
 } as const;
+
+const refused = (why: keyof typeof ANSWERS): HttpResponse => {
+	const [status, message] = ANSWERS[why];
+	return { kind: "error", status, message };
+};
+/** A key as the store makes one. */
+const KEY = /^[\w-]{43}$/;
 
 /** Serves the addresses; answers how to write one. */
 export function serveAddress(host: FacetHost<PiRoamPrincipal>): (key: string) => Address {
@@ -31,17 +44,18 @@ export function serveAddress(host: FacetHost<PiRoamPrincipal>): (key: string) =>
 			};
 		};
 		const handler: HttpRoute = async (request, ctx) => {
+			const key = request.params.key ?? "";
+			if (!KEY.test(key)) return refused("unknown");
 			const chunks = [];
 			for await (const chunk of request.body(BODY_MAX)) chunks.push(chunk);
-			const call = { key: request.params.key ?? "", id: uuidv7(), now: Date.now() };
-			const body = Buffer.concat(chunks).toString("utf8");
+			const call = { key, id: uuidv7(), now: Date.now() };
+			const body = Buffer.concat(chunks).toString("utf8").replaceAll("\0", "");
 			const { came, waiting } = await runtime.value.host.root(
 				async (root) => (await root.get(Automations, {})).call({ ...call, body }, root),
 				ctx as Ctx<PiRoamPrincipal>,
 			);
 			if (came === "queued") return { kind: "json", status: 202, value: { queued: waiting } };
-			const [status, message] = ANSWERS[came];
-			return { kind: "error", status, message };
+			return refused(came);
 		};
 		self.contribute(Http, { routes: { [`POST ${PATH}/:key`]: { handler, crossSite: true } } });
 	});

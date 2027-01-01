@@ -17,7 +17,6 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import {
-	type Action,
 	AUTOMATIONS_MAX,
 	type Automation,
 	type AutomationId,
@@ -28,7 +27,7 @@ import {
 } from "./contract.ts";
 import { type Job, Runner } from "./own.ts";
 import { wakePlugin } from "./plugin.ts";
-import { cutOff, isOwn, jobOf, lateBy, PATIENCE, untilNext, wakeText, withEvent } from "./rules.ts";
+import { cutOff, isOwn, jobOf, lateBy, PATIENCE, untilNext, wakeText } from "./rules.ts";
 import { Automations, type Row } from "./store.ts";
 
 type Root = Ctx<PiRoamPrincipal>;
@@ -240,11 +239,9 @@ async function patient<T>(run: Run, job: Job, work: Promise<T>) {
 }
 
 function jobFor(thing: AutomationId, name: string, automation: Automation, run: Run, body: string): Job {
-	const { id, action: does } = jobOf(automation, run);
+	const { id, action } = jobOf(automation, run);
 	// What its code hands on is the code's own text: it has read the call.
 	const event = run.event === null || run.send !== null ? undefined : { at: run.event.at, data: dataOf(body) };
-	const action: Action =
-		does.kind === "shell" && event !== undefined ? { ...does, command: withEvent(does.command, body) } : does;
 	const woken: Woken | undefined =
 		action.kind === "prompt" && isOwn(action)
 			? {
@@ -260,6 +257,7 @@ function jobFor(thing: AutomationId, name: string, automation: Automation, run: 
 		text: action.kind === "prompt" ? wakeText(name, action, automation.trigger, run, event) : "",
 		...(woken === undefined ? {} : { entry: woken }),
 		input: { state: automation.state, now: run.at, runs: automation.runs, event: event ?? null },
+		...(action.kind === "shell" && event !== undefined ? { event: body } : {}),
 		until: cutOff(automation, run),
 	};
 }

@@ -59,7 +59,7 @@ const TRIGGER =
 	'`curl -d \'{"branch":"main"}\' <address>`, from a git hook, a build or a Shortcut, on this machine at `address.here`, ' +
 	"from elsewhere at `address.outside`. At most 16 KB, JSON or text. Code reads it as `event.data`, a command in " +
 	"`$AUTOMATION_EVENT`, a prompt gets it below. Each call is one run, one after another; 20 may wait. The address is a " +
-	"secret: put it only where it is called from.";
+	"secret: put it only where it is called from. A run by hand has no call: `event` is null then, so write `event?.data`.";
 const ACTION =
 	'`action`, one of:\n- `{ kind: "prompt", prompt }` starts an agent: you, in this conversation, which every run makes ' +
 	'longer; or with `to: "fresh"` a new agent each time that knows only the prompt (cheaper; its answer is kept with ' +
@@ -231,12 +231,14 @@ async function boardOf(here: Here, main: () => Promise<boolean>, ctx: Scope) {
 const sessionOf = ({ session, sessionName, archived }: Pick<Elsewhere, "session" | "sessionName" | "archived">) => ({
 	session: { id: session as string, name: sessionName, ...(archived ? { archived } : {}) },
 });
-/** An automation as it is now, told; with its address where it has one, or a new one. */
-async function tellOne(id: AutomationId, found: Found, whole?: { readonly runs: number }, renew = false) {
+/** An automation as it is now, told; with its address, or a `"new"` one, where it is called and that is asked for. */
+async function tellOne(id: AutomationId, found: Found, whole?: { readonly runs: number }, address?: "its" | "new") {
 	const now = await found.read();
 	return {
 		...told(id, found.name, now, whole),
-		...(now.trigger.kind === "event" ? { address: await found.address(renew) } : {}),
+		...(now.trigger.kind === "event" && address !== undefined
+			? { address: await found.address(address === "new") }
+			: {}),
 		...(found.elsewhere === undefined ? {} : sessionOf(found.elsewhere)),
 	};
 }
@@ -292,6 +294,8 @@ export default defineFacet((host, self) => {
 								saved: await tellOne(
 									made as AutomationId,
 									await find(made as AutomationId, here, async () => false, ctx),
+									undefined,
+									"its",
 								),
 							};
 						}, context),
@@ -335,7 +339,7 @@ export default defineFacet((host, self) => {
 					answered(
 						await chord(async (ctx) => {
 							const found = await find(automation, here, () => topLevel(api, context), ctx);
-							return { ...clock(), automation: await tellOne(automation, found, { runs: runs ?? 5 }) };
+							return { ...clock(), automation: await tellOne(automation, found, { runs: runs ?? 5 }, "its") };
 						}, context),
 					),
 			}),
@@ -359,6 +363,8 @@ export default defineFacet((host, self) => {
 					answered(
 						await chord(async (ctx) => {
 							const found = await find(automation, here, () => topLevel(api, context), ctx);
+							// Told again only where it may be news: it is a secret.
+							const address = newAddress === true ? "new" : rest.trigger === undefined ? undefined : "its";
 							if (found.act !== undefined) {
 								const change = {
 									...rest,
@@ -371,12 +377,7 @@ export default defineFacet((host, self) => {
 								});
 								return {
 									...clock(),
-									saved: await tellOne(
-										automation,
-										{ ...found, name: name ?? found.name },
-										undefined,
-										newAddress,
-									),
+									saved: await tellOne(automation, { ...found, name: name ?? found.name }, undefined, address),
 								};
 							}
 							const ref = await open(automation, ctx);
@@ -398,7 +399,7 @@ export default defineFacet((host, self) => {
 							if (paused !== undefined) await ref.setPaused({ paused }, ctx);
 							return {
 								...clock(),
-								saved: await tellOne(automation, { ...found, name: name ?? found.name }, undefined, newAddress),
+								saved: await tellOne(automation, { ...found, name: name ?? found.name }, undefined, address),
 							};
 						}, context),
 					),

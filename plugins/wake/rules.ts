@@ -74,6 +74,7 @@ export function dueAt(automation: Automation, id: string, now: number, event?: R
 	const due = automation.next;
 	if (automation.paused || due === null || due > now) return automation;
 	if (automation.trigger.kind === "event") {
+		if (isOver(automation, now)) return { ...automation, next: null };
 		if (automation.running !== null || event == null) return automation;
 		return started({ ...automation, next: null }, { id, due: event.at, manual: false, event }, now);
 	}
@@ -113,7 +114,19 @@ const MISSING = [
 	/\bMCP server "([^"]+)" is not connected\b/,
 	/\bmcp: server (\S+) is not connected\b/,
 ];
-const missingIn = (said: string) => MISSING.map((each) => each.exec(said)?.[1]).find((name) => name !== undefined);
+/** The tool that `said` ends on the lack of: only in the error thrown last, as anything may be printed before. */
+const missingIn = (said: string) => {
+	const lines = said.split("\n");
+	const thrown = lines
+		.slice(
+			Math.max(
+				0,
+				lines.findLastIndex((line) => /^\w*Error: /.test(line)),
+			),
+		)
+		.join("\n");
+	return MISSING.map((each) => each.exec(thrown)?.[1]).find((name) => name !== undefined);
+};
 
 /** What a run came to. */
 export type Outcome = {
