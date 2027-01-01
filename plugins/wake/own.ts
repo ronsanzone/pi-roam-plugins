@@ -25,6 +25,8 @@ export const Job = obj({
 	text: str(),
 	/** The transcript entry of a prompt to the session's own agent (`Woken`). */
 	entry: opt(Json),
+	/** The text of the call that started a command, for its variable. */
+	event: opt(str()),
 	/** What code reads as `input`. */
 	input: Json,
 	/** When the run is cut off. */
@@ -45,7 +47,7 @@ export type Ended = Static<typeof Ended>;
 
 const One = obj({ id: str() });
 export const Runner = wakePlugin.remote("runner", {
-	version: 2,
+	version: 3,
 	params: { session: SessionId },
 	hostAddress: ({ session }) => Session({ session }),
 	admission: obj({}),

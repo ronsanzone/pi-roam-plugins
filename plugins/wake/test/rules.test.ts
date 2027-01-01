@@ -191,6 +191,7 @@ describe("one that is called", () => {
 		const now = dueAt(due, "a", NOW, from);
 		assert.deepEqual([now.running?.event, now.running?.due, now.running?.missed, now.next], [from, from.at, 0, null]);
 		assert.equal(dueAt(called(now, 2, from.at), "b", NOW, from).running?.id, "a", "one at a time");
+		assert.equal(dueAt({ ...due, expires: NOW }, "a", NOW, from).running, null, "its end is its end");
 		assert.ok(!isDone(event()));
 		assert.ok(isDone(event({ expires: NOW })));
 	});
@@ -253,5 +254,7 @@ describe("a tool that isn't there", () => {
 		])
 			assert.ok(settled(dueAt({ ...hourly, next: NOW }, "a", NOW), lacks(said), NOW).waits, said);
 		assert.equal(settled(dueAt({ ...hourly, next: NOW }, "a", NOW), lacks("Error: 500"), NOW).waits, null);
+		const printed = "note: Tool foo is not available in this plan\nError: the API answered 500";
+		assert.equal(settled(dueAt({ ...hourly, next: NOW }, "a", NOW), lacks(printed), NOW).waits, null);
 	});
 });

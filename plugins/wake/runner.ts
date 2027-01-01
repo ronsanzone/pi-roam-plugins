@@ -56,7 +56,7 @@ import { type AutomationId, type CodeResult, TroubleEntry, WokenEntry } from "./
 import { modelOf } from "./models.ts";
 import { type Begun, type Ended, type Job, Runner } from "./own.ts";
 import { wakePlugin } from "./plugin.ts";
-import { isOwn, resultOf } from "./rules.ts";
+import { isOwn, resultOf, withEvent } from "./rules.ts";
 
 type Scope = Ctx<PiRoamPrincipal>;
 /** What a job started: a tool call's task, or an agent's input, in the automation's conversation at `entry`. */
@@ -401,7 +401,7 @@ async function started(job: Job, place: Place, ctx: Scope): Promise<Started> {
 	if (action.kind !== "prompt") {
 		const [tool, args] =
 			action.kind === "shell"
-				? ["bash", { command: action.command }]
+				? ["bash", { command: job.event === undefined ? action.command : withEvent(action.command, job.event) }]
 				: [CODEMODE_TOOL_NAME, { code: program(action.code, job.input, job.id) }];
 		const run = await open.durable.commit((tx) => startCall(tx, job.id, conversation, tool, args), ctx);
 		open.durable.resume();

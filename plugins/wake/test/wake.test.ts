@@ -743,9 +743,13 @@ describe("an automation that is called", () => {
 		const bot = await session("Seen.");
 		const evil = `it's "$(touch ${folder}/evil)" \`touch ${folder}/evil\` \\ \n;touch ${folder}/evil`;
 		const shell = await made(bot, { kind: "shell", command: 'printf %s "$AUTOMATION_EVENT"' });
-		await post(shell.here, evil);
+		await post(shell.here, `${evil}\0`);
 		assert.equal((await when(shell.thing, runs(1))).history[0]?.said, evil);
 		await assert.rejects(readFile(join(folder, "evil")));
+		// Quoted, this is longer than a command may be.
+		const long = await made(bot, { kind: "shell", command: 'printf %s "$AUTOMATION_EVENT" | wc -c' });
+		await post(long.here, "'".repeat(6_000));
+		assert.equal((await when(long.thing, runs(1))).history[0]?.said.trim(), "6000");
 		const prompt = await made(bot, PROMPT);
 		await post(prompt.here, evil);
 		await when(prompt.thing, runs(1));
