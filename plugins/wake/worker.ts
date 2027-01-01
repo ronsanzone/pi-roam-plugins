@@ -40,7 +40,7 @@ import {
 } from "./contract.ts";
 import { modelOf } from "./models.ts";
 import { isOwn, jobOf, LIMIT } from "./rules.ts";
-import { runnerExtension, serveRunner, spared } from "./runner.ts";
+import { deletedBy, runnerExtension, serveRunner } from "./runner.ts";
 import { serverZone, stamp, zoneOf } from "./trigger.ts";
 
 type Scope = Parameters<Parameters<typeof chord>[0]>[0];
@@ -350,7 +350,7 @@ export default defineFacet((host, self) => {
 				description: "Deletes an automation with its history, for good, and stops its run under way.",
 				parameters: obj({ automation: WHICH }),
 				structuredOutputSchema: obj({ removed: bool() }),
-				execute: async ({ automation }, _api, context) =>
+				execute: async ({ automation }, { conversationId }, context) =>
 					answered(
 						await chord(async (ctx) => {
 							const workspace = await ctx.get(Workspace, { workspace: await place(here, ctx) });
@@ -358,10 +358,16 @@ export default defineFacet((host, self) => {
 							if (move === undefined) throw invalid("args", "you may not delete things here");
 							// The tick deletes things of every kind.
 							await named(automation, here, ctx);
-							const { running, ...rest } = await read(automation, ctx);
+							const now = await read(automation, ctx);
+							const job = now.running === null ? undefined : jobOf(now, now.running).id;
 							// It may be answering this very automation: that answer goes on.
-							if (running !== null) spared.add(jobOf({ running, ...rest }, running).id);
-							await move.removeThing({ thing: automation }, ctx);
+							if (job !== undefined) deletedBy.set(job, conversationId);
+							try {
+								await move.removeThing({ thing: automation }, ctx);
+							} catch (error) {
+								if (job !== undefined) deletedBy.delete(job);
+								throw error;
+							}
 							return { removed: true };
 						}, context),
 					),

@@ -81,10 +81,10 @@ const JobsDoc = defineDoc<Kept>({
 /** Stopped before it started. */
 class StoppedEarly extends Error {}
 /**
- * The jobs whose automation an agent of this session deleted: one it is answering isn't cut off, as that would be the
- * answer it is giving. In memory alone: it deletes in the middle of a call, which no restart outlives.
+ * The jobs whose automation an agent of this session deleted, and that agent's conversation: what it is answering itself
+ * isn't cut off. In memory alone: it deletes in the middle of a call, which no restart outlives.
  */
-export const spared = new Set<string>();
+export const deletedBy = new Map<string, ConversationId>();
 
 /** Owns an automation's conversation, in the background of the main one: a Stop there never reaches it. */
 const Anchor = defineTask<null, { phase: "done" }, null>({
@@ -150,7 +150,7 @@ export function serveRunner(host: FacetHost<PiRoamPrincipal>): void {
 				finish: (job, ctx) => tried(ctx, (place) => limited(job, place, ctx), threw),
 				stop: async ({ id }, ctx) => stop(id, await at(ctx), ctx),
 				forget: async ({ id }, ctx) => {
-					spared.delete(id);
+					deletedBy.delete(id);
 					await keep(
 						await at(ctx),
 						(doc) => {
@@ -250,16 +250,17 @@ async function named(ended: Ended, { open }: Place, ctx: Scope): Promise<Ended> 
 	return { ...ended, result: { ...result, send: { ...result!.send, to: { ...to, model } } } as JsonValue };
 }
 
-/** Stops job `id` by hand: now, or as it starts. */
+/** Stops job `id`, by hand or as its automation is deleted: now, or as it starts. */
 async function stop(id: string, place: Place, ctx: Scope): Promise<boolean> {
-	if (!spared.has(id))
-		await keep(
-			place,
-			(doc) => {
-				if (doc.runs[id] === undefined) doc.stopped = { ...doc.stopped, [id]: true };
-			},
-			ctx,
-		);
+	const by = deletedBy.get(id);
+	if (by !== undefined && (await isAnswering(by, id, place, ctx))) return false;
+	await keep(
+		place,
+		(doc) => {
+			if (doc.runs[id] === undefined) doc.stopped = { ...doc.stopped, [id]: true };
+		},
+		ctx,
+	);
 	return stopJob(id, place, ctx);
 }
 const isStopped = ({ id }: Pick<Job, "id">, place: Place, ctx: Scope) =>
@@ -276,10 +277,16 @@ async function stopJob(id: string, place: Place, ctx: Scope): Promise<boolean> {
 	const input = await inputOf({ id }, conversation, place, ctx);
 	if (input === undefined || input.status === "done" || input.status === "unanswered") return false;
 	if (input.status === "queued" && (await open.durable.abortSubmission(input.id, ctx)) === "aborted") return true;
-	const live = await open.durable.snapshot(LiveDoc, conversation, ctx);
-	if (live?.run?.inputs.includes(input.id) !== true || spared.has(id)) return false;
+	if (!(await isAnswering(conversation, id, place, ctx))) return false;
 	await stopConversation(open, conversationKey(conversation), ctx);
 	return true;
+}
+
+/** Whether `conversation` is at work on the prompt of job `id`. */
+async function isAnswering(conversation: ConversationId, id: string, place: Place, ctx: Scope): Promise<boolean> {
+	const input = await inputOf({ id }, conversation, place, ctx);
+	const live = await place.open.durable.snapshot(LiveDoc, conversation, ctx);
+	return input !== undefined && live?.run?.inputs.includes(input.id) === true;
 }
 
 /** Tells the session's people, starting nothing: a line in its transcript, and Reach's notice where there is one. */

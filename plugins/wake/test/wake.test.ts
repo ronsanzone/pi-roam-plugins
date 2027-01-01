@@ -599,6 +599,36 @@ it("lets the agent delete an automation from its own answer to it, and nothing t
 	assert.deepEqual(await server(async (ctx) => (await ctx.get(Automations, {})).all({}, ctx)), []);
 });
 
+/** Deletes the session's automation, in a script. */
+const REMOVES = `const r = "ronsanzone__wake__routine__"; await tools[r + "remove"]({ automation: (await tools[r + "list"]({})).automations[0].automation });`;
+
+it("stops a new agent's run when another agent deletes its automation", async () => {
+	const [begun, log] = [join(folder, "begun"), join(folder, "log")];
+	// Both hear the same script: the first is the automation's, the second the session's.
+	const code = `const { exitCode } = await tools.bash({ command: "mkdir ${begun}" });
+		if (exitCode === 0) await tools.bash({ command: "sleep 4; echo x >> ${log}" }); else { ${REMOVES} }`;
+	const bot = await session(callAnswer("codemode", { code }), "Over.");
+	await due(await automation(bot, { ...PROMPT, to: "fresh" }));
+	while (!(await readdir(folder)).includes("begun")) await pause(50);
+	await say(bot, "Delete it.");
+	await heard(bot, "Over.");
+	await pause(5_000);
+	assert.equal(await lines(log), 0);
+});
+
+it("lets a new agent delete its own automation and go on, within the time limit", async () => {
+	const log = join(folder, "log");
+	const code = `${REMOVES} ${appends(log)} await tools.bash({ command: "sleep 6; echo x >> ${log}" });`;
+	const bot = await session(callAnswer("codemode", { code }), "Over.");
+	const thing = await automation(bot, { ...PROMPT, to: "fresh" }, { timeout: 4 });
+	await due(thing);
+	for (let n = 0; n < 200 && (await lines(log)) === 0; n++) await pause(50);
+	await pause(1_500);
+	assert.equal(await lines(log), 1, "it goes on after the deletion");
+	await pause(7_000);
+	assert.equal(await lines(log), 1, "the time limit ends it");
+});
+
 it("belongs in a session", async () => {
 	await assert.rejects(automation(home), /an automation belongs in a session/);
 });
