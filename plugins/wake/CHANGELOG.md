@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.4.2]
+
+### Fixed
+
+- **Stop** pressed while a run is still starting keeps it from running. It said "Stopped", and the run went on.
+- An agent asked to delete an automation can delete nothing but an automation of its session. Given the id of something else, such as a document, it deleted that.
+- Unsaved changes in one automation's Settings no longer show up in another's, where Save would have put them.
+- An automation that pauses itself, or a one-time run that fails, also says so when its session had stopped answering.
+- An agent can delete an automation while it answers it, and finishes that answer.
+- An automation due at the moment Pi looks for what is due could start up to 30 seconds late.
+- A change that is refused leaves the name as it was.
+- After a while away, the page says how many due times were missed. It always said one.
+- A run that ended in time no longer counts as failed when Pi hears of it only after its time limit.
+- Code that hands on a prompt that is too long, or names a thinking level there isn't, fails at once and says why. It used to hang until its time limit.
+
 ## [0.4.1]
 
 ### Fixed

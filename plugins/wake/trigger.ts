@@ -83,6 +83,27 @@ export function nextAfter(trigger: Trigger, after: number, phase = after): numbe
 	}
 }
 
+/**
+ * How many times `trigger` is due from its due time `due` to `last`. A cron's are counted by the day, as stepping through
+ * a week of minutes takes seconds: where the clocks change among them it may be a few off.
+ */
+export function timesIn(trigger: Trigger, due: number, last: number): number {
+	if (trigger.kind === "every") return Math.floor((last - due) / (trigger.seconds * 1000)) + 1;
+	const cron = trigger.kind === "cron" ? parseCron(trigger.cron) : "";
+	if (typeof cron === "string") return 1;
+	const first = local(due, trigger.zone);
+	const end = local(last, trigger.zone);
+	const days = first.toPlainDate().until(end.toPlainDate()).days;
+	let times = 0;
+	for (let n = 0; n <= days; n++) {
+		if (!dayRuns(cron, first.toPlainDate().add({ days: n }))) continue;
+		const from = n === 0 ? first.hour * 60 + first.minute : 0;
+		const to = n === days ? end.hour * 60 + end.minute : 24 * 60;
+		times += cron.times.filter((minute) => minute >= from && minute <= to).length;
+	}
+	return Math.max(1, times);
+}
+
 /** Days looked ahead: over eight years, the longest a 29 February can be away. */
 const DAYS_AHEAD = 8 * 366 + 1;
 /** No change of the clocks moves a time by more minutes than this. */

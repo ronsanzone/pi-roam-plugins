@@ -10,6 +10,7 @@ export const SETTINGS_READ = ["automation"] as const;
 export function AutomationSettings({
 	held,
 	readOnly,
+	thing,
 	workspace,
 }: ThingSettingsProps<typeof AutomationKind, typeof SETTINGS_READ>) {
 	const { trigger } = useWords();
@@ -23,7 +24,8 @@ export function AutomationSettings({
 			editing={editing}
 			name={trigger(automation)}
 			onEditing={setEditing}
-			thing="settings"
+			// Apart from what is being written of it on the page, which has its name too.
+			thing={`settings:${thing}`}
 			workspace={workspace}
 		/>
 	);

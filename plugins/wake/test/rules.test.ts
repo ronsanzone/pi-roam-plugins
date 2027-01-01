@@ -15,9 +15,11 @@ import {
 	resultOf,
 	resumed,
 	settled,
+	untilNext,
 	wakeText,
 } from "../rules.ts";
 import { printed } from "../runner.ts";
+import { nextAfter } from "../trigger.ts";
 
 const NOW = Date.UTC(2026, 11, 25, 16);
 const DAILY = { kind: "cron", cron: "0 16 * * *", zone: "UTC" } as const;
@@ -41,9 +43,16 @@ describe("a due time", () => {
 		const every = automation({ trigger: { kind: "every", seconds: 300 } });
 		assert.equal(dueAt(every, "a", NOW + LATE).running?.due, NOW);
 		const missed = dueAt(every, "a", NOW + LATE + 1);
-		assert.deepEqual([missed.running, missed.missed], [null, 1]);
+		assert.deepEqual([missed.running, missed.missed], [null, 49], "each of them counts");
 		const next = dueAt(missed, "b", missed.next!);
-		assert.deepEqual([next.running?.missed, next.missed], [1, 0], "told with the run after it");
+		assert.deepEqual([next.running?.missed, next.missed], [49, 0], "told with the run after it");
+		const days = 24 * 3_600_000;
+		assert.equal(dueAt(automation(), "a", NOW + 3 * days - 1).missed, 3);
+		assert.equal(dueAt(automation({ expires: NOW + days }), "a", NOW + 3 * days).missed, 2, "none after its end");
+		const often = { kind: "cron", cron: "*/20 9-16 * * mon-fri", zone: "UTC" } as const;
+		let steps = 0;
+		for (let at: number | null = NOW; at! <= NOW + 9 * days; at = nextAfter(often, at!)) steps++;
+		assert.equal(dueAt(automation({ trigger: often }), "a", NOW + 9 * days).missed, steps, "as stepping counts them");
 		const once = automation({ trigger: { kind: "once", at: "2026-12-25T16:00", zone: "UTC" } });
 		assert.equal(dueAt(once, "a", NOW + LATE + 1).running?.id, "a");
 	});
@@ -64,6 +73,12 @@ describe("a due time", () => {
 	it("is the last one before it expires", () => {
 		assert.equal(dueAt(automation({ expires: NOW + 3_600_000 }), "a", NOW).next, null);
 	});
+});
+
+it("looks again at once for what came due during a look, not for what that look couldn't start", () => {
+	assert.equal(untilNext([NOW, NOW + 20, NOW + 500, null], NOW, NOW + 40), 0);
+	assert.equal(untilNext([NOW, NOW + 500], NOW, NOW + 40), 460);
+	assert.equal(untilNext([NOW, null], NOW, NOW + 40), Infinity);
 });
 
 describe("a run's end", () => {

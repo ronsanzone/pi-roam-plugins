@@ -27,7 +27,14 @@ import {
 	TEST_MODEL_PROVIDER,
 	testModelProvider,
 } from "@earendil-works/pi-roam/v1/testing";
-import { type ActionGiven, type AutomationId, AutomationKind, type MakeGiven, type TriggerGiven } from "../contract.ts";
+import {
+	type ActionGiven,
+	type AutomationId,
+	AutomationKind,
+	bodyOf,
+	type MakeGiven,
+	type TriggerGiven,
+} from "../contract.ts";
 import { Automations } from "../store.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -334,6 +341,33 @@ describe("the Automations page", () => {
 			`[...document.querySelectorAll('[role="dialog"] button, [role="alertdialog"] button')].find((each) => each.textContent === "Delete").click()`,
 		);
 		await b.wait(`document.querySelector(${JSON.stringify(ROW("Checks of PR 12"))}) === null`);
+	});
+
+	it("keeps what is written in one's Settings out of another's", BROWSER, async () => {
+		const b = page.browser;
+		const { thing: plants } = (await rows()).find(({ routine }) => bodyOf(routine.action).includes("the plants"))!;
+		const { thing: brief } = (await rows()).find(({ routine }) => bodyOf(routine.action).includes("my calendar"))!;
+		const settings = (thing: string) => `/at/w/${day}/t/${thing}/settings`;
+		/** Goes there without loading the page anew, which would forget what is written. */
+		const go = (path: string) =>
+			b.evaluate(
+				`(() => { history.pushState(null, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate")); })()`,
+			);
+		await page.open(settings(plants));
+		await b.wait(says(DETAIL, "Remind me to water the plants."));
+		await b.click("[data-automation-edit]");
+		await b.type('[data-automation-form] textarea[name="body"]', " All of them.");
+		await go(settings(brief));
+		await b.wait(says(DETAIL, "Look at my calendar"));
+		await shot("settings-light");
+		assert.equal(await b.evaluate(`document.querySelector("[data-automation-draft]") === null`), true);
+		await go(settings(plants));
+		await b.wait(says("[data-automation-draft]", "Go on editing"));
+		await b.click("[data-automation-edit]");
+		await b.wait(
+			`document.querySelector('[data-automation-form] textarea[name="body"]').value.includes("All of them.")`,
+		);
+		await page.open("/?app=ronsanzone.wake.app");
 	});
 
 	it("makes one by hand, and by asking an agent", BROWSER, async () => {

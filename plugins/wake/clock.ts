@@ -26,7 +26,7 @@ import {
 } from "./contract.ts";
 import { type Job, Runner } from "./own.ts";
 import { wakePlugin } from "./plugin.ts";
-import { cutOff, isOwn, jobOf, lateBy, PATIENCE, wakeText } from "./rules.ts";
+import { cutOff, isOwn, jobOf, lateBy, PATIENCE, untilNext, wakeText } from "./rules.ts";
 import { Automations, type Row } from "./store.ts";
 
 type Root = Ctx<PiRoamPrincipal>;
@@ -38,7 +38,7 @@ const SLEEP = () => Number(process.env.RONSANZONE_WAKE_TICK_MS) || 30_000;
 /** The wait before a worker that went away is asked again, twice as long each time, up to `SLEEP`. */
 const AGAIN = 2_000;
 /** How long past a run's time its worker may still take to say how it ended. */
-const GRACE = 60_000;
+const GRACE = () => Number(process.env.RONSANZONE_WAKE_GRACE_MS) || 60_000;
 /** How much of what a run said is kept: its end, where the outcome is. */
 const KEPT = 4_000;
 /** More than all sessions together are likely to hold. */
@@ -69,8 +69,9 @@ export function serveClock(host: FacetHost<PiRoamPrincipal>): void {
 			looking = true;
 			changed = false;
 			const rows = stored.value?.rows ?? [];
+			const looked = Date.now();
 			try {
-				await asServer((root) => lookAt(rows, asked, asServer, again, root));
+				await asServer((root) => lookAt(rows, looked, asked, asServer, again, root));
 			} catch (error) {
 				if (!over && (error as { code?: unknown }).code !== "released")
 					console.error("ronsanzone.wake: a look failed; the next one tries again", error);
@@ -78,10 +79,8 @@ export function serveClock(host: FacetHost<PiRoamPrincipal>): void {
 				looking = false;
 			}
 			if (changed) return sleep(0);
-			const now = Date.now();
-			const due = (stored.value?.rows ?? []).map(({ routine: { next } }) => (next ?? Infinity) - now);
-			// Overdue ones wait for their session, as this look couldn't start them.
-			sleep(Math.min(SLEEP(), ...due.filter((ms) => ms > 0)));
+			const due = (stored.value?.rows ?? []).map(({ routine: { next } }) => next);
+			sleep(Math.min(SLEEP(), untilNext(due, looked, Date.now())));
 		};
 		// A change may bring something due sooner; what a look itself writes comes here too, and finds nothing to do.
 		self.on(stored, () => sleep(0));
@@ -104,12 +103,12 @@ type Asked = Map<string, { readonly until: number; late?: number; failed: number
 /** One look at `rows`; one that fails doesn't hold up the others. */
 async function lookAt(
 	rows: readonly Row[],
+	now: number,
 	asked: Asked,
 	asServer: AsServer,
 	again: (ms: number) => void,
 	root: Root,
 ): Promise<void> {
-	const now = Date.now();
 	const awake = rows.filter(({ routine: { running, next } }) => running !== null || (next !== null && next <= now));
 	if (awake.length === 0) return;
 	const store = await root.get(Automations, {});
@@ -133,9 +132,12 @@ async function lookAt(
 			asked.set(id, job);
 			// The worker stops it itself: only one that says nothing for a while after is given up.
 			if (now > job.until) job.late ??= now;
-			if (job.late !== undefined && now > job.late + GRACE) {
+			if (job.late !== undefined && now > job.late + GRACE()) {
 				job.late = now;
-				void asServer((own) => giveUp(thing, workspace, running.id, id, own)).catch(() => {});
+				void asServer((own) => giveUp(thing, workspace, running.id, id, own)).catch((error) => {
+					if ((error as { code?: unknown }).code !== "released")
+						console.error(`ronsanzone.wake: nobody may have been told that ${thing} was given up`, error);
+				});
 				continue;
 			}
 			if (job.waiting) continue;
@@ -160,7 +162,27 @@ async function giveUp(thing: AutomationId, workspace: WorkspaceId, run: string, 
 	const stopped = root.get(Runner, { session: sessionOf(workspace) }).then((runner) => runner.stop({ id: job }, root));
 	await Promise.race([stopped, new Promise((resolve) => setTimeout(resolve, 3_000))]).catch(() => {});
 	const said = "Its session didn't answer.";
-	await (await root.get(Automations, {})).end({ thing, id: run, state: "failed", said, now: Date.now() }, root);
+	const store = await root.get(Automations, {});
+	const trouble = await store.end({ thing, id: run, state: "failed", said, now: Date.now() }, root);
+	const name = trouble === null ? undefined : await nameIn(workspace, thing, root);
+	if (trouble === null || name === undefined) return;
+	// As late as its worker comes back.
+	await tell(workspace, thing, name, job, trouble, root);
+}
+
+/** Has the session say that an automation needs someone: `trouble`, as its run `job` left it. */
+async function tell(
+	workspace: WorkspaceId,
+	thing: AutomationId,
+	name: string,
+	job: string,
+	trouble: Automation,
+	root: Root,
+) {
+	const runner = await root.get(Runner, { session: sessionOf(workspace) });
+	const why = trouble.why === "" ? "It ran once and failed" : `Paused: ${trouble.why}`;
+	const said = lastLine(trouble.history[0]?.said ?? "");
+	await runner.tell({ id: job, automation: thing, name, why, said }, root);
 }
 
 /** Has the session's worker do what is under way in `run`, and takes in what it came to. */
@@ -176,6 +198,9 @@ async function follow(thing: AutomationId, workspace: WorkspaceId, automation: A
 	}
 	const runner = await root.get(Runner, { session: sessionOf(workspace) });
 	const job = jobFor(thing, name, automation, run);
+	// Waking the session takes a while: it may have been stopped or deleted meanwhile.
+	const now = (await store.read({ thing }, root))?.routine;
+	if (now?.running == null || jobOf(now, now.running).id !== job.id) return;
 	await store.began({ thing, id, ...(await runner.start(job, root)) }, root);
 	const ended = await patient(run, job, runner.finish(job, root));
 	const { state, said, result } = ended;
@@ -190,13 +215,10 @@ async function follow(thing: AutomationId, workspace: WorkspaceId, automation: A
 		},
 		root,
 	);
-	if (trouble !== null) {
-		const last = trouble.history[0]?.said ?? "";
-		const why = trouble.why === "" ? "It ran once and failed" : `Paused: ${trouble.why}`;
-		await runner
-			.tell({ id: job.id, automation: thing, name, why, said: lastLine(last) }, root)
-			.catch((error) => console.error(`ronsanzone.wake: nobody was told of ${name}`, error));
-	}
+	if (trouble !== null)
+		await tell(workspace, thing, name, job.id, trouble, root).catch((error) =>
+			console.error(`ronsanzone.wake: nobody was told of ${name}`, error),
+		);
 	await runner.forget({ id: job.id }, root);
 }
 
