@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.5.0]
+
+### Added
+
+- **Blast radius.** See what a change does to the people and programs around it. An agent that did not write it follows each changed line to who meets it, and says when, what happened before and what happens now, with the code on the way. Another agent checks it. Each effect is proven in the code, likely, or not to be told from here.
+- **Uses that did not change.** Before you press anything, Gneiss lists the places that use what changed on lines the change did not touch. When a list lost one entry, you see who uses that entry, not everybody who uses the list.
+- **Stays the same** names what you might fear the change does and it does not. **Not searched** says where an effect would be missing.
+- From an effect you go to the lines that cause it, and from those lines back. One you did not mean becomes a note of your round; one you meant needs nothing. When the code goes on, **Read what is new** says which are still so.
+- Findings and blast radius start together, at one price. The readers share what they are sent, so together they cost less than one after the other.
+
+### Changed
+
+- Findings say how many files were read, and that none found is not all clear. A reading that broke off says so too.
+
 ## [0.4.0]
 
 ### Added

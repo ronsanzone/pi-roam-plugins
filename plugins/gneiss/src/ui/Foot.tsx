@@ -149,7 +149,11 @@ export function Foot({ only, tray, finish }: { only: boolean; tray(): void; fini
 			</p>
 			{view.from !== undefined && (
 				<button type="button" className="redraw" onClick={() => go({ finds: view.from })}>
-					Back to the finding
+					{view.from.startsWith("uses ")
+						? "Back to the uses"
+						: view.from.includes(".reach-")
+							? "Back to the effect"
+							: "Back to the finding"}
 				</button>
 			)}
 			{next && view.from === undefined && (

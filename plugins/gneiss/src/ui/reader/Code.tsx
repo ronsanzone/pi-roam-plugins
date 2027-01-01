@@ -8,9 +8,11 @@ import {
 import { CodeView, type CodeViewHandle, useWorkerPool, WorkerPoolContextProvider } from "@pierre/diffs/react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isDocument } from "../../model/blocks.ts";
+import { said } from "../../model/findings.ts";
 import type { Anchor, Note } from "../../model/marks.ts";
 import type { Since } from "../../model/seen.ts";
 import type { Sym } from "../../model/types.ts";
+import { lead, useFinds } from "../Findings.tsx";
 import { useHost } from "../host.ts";
 import { floats, TOUCH } from "../notes/Panel.tsx";
 import { Thread } from "../notes/Thread.tsx";
@@ -50,7 +52,8 @@ export function useColors() {
 	);
 }
 
-type Meta = { note: string };
+/** Under a line: a note, or an effect that the line causes. */
+type Meta = { note: string } | { effect: string; title: string };
 export const OPTIONS = {
 	diffStyle: "unified",
 	diffIndicators: "bars",
@@ -82,7 +85,28 @@ export function Code({
 	/** A word at the files of these paths. */
 	apart?: { paths: string[]; says: string };
 }) {
-	const { review, index, view, go, read, since, markRead, notes, openNote, annotate } = useDesk();
+	const { review, index, view, go, read, since, markRead, notes, openNote, annotate, followed } = useDesk();
+	const { standing } = useFinds();
+	const causing = useMemo(
+		() =>
+			standing.flatMap((e) => {
+				const { title, causes, places } = said(e);
+				return (
+					lead({ ...e, places }, followed[e.id])
+						.slice(0, causes)
+						.filter((p) => p.changed)
+						// Lines that stand together have its name once.
+						.filter(
+							(p, i, all) =>
+								!all
+									.slice(0, i)
+									.some((q) => q.path === p.path && q.side === p.side && Math.abs(q.line - p.line) < 5),
+						)
+						.map((p) => ({ path: p.path, lines: { side: p.side, endLine: p.line }, effect: e.id, title }))
+				);
+			}),
+		[standing, followed],
+	);
 	const shown = notes.find((n) => n.id === openNote);
 	const floating = shown !== undefined && floats(shown, index.file, view.round && !view.part);
 	// Held once shown: read by now, a file's new edits stay what they were.
@@ -132,10 +156,15 @@ export function Code({
 			// Among the new edits only the notes on them; the others are in the whole change.
 			const spot = (n: Note) => lineNow(patches.get(key(path))!, n.anchor as Lines, newIn(path) !== undefined);
 			const mine = all.filter((n) => !newIn(path) || spot(n) > 0);
+			const diff = patches.get(key(path))!;
+			const effects = causing
+				.filter((c) => c.path === path)
+				.map((c) => ({ ...c, line: lineNow(diff, c.lines, newIn(path) !== undefined) }))
+				.filter((c) => c.line > 0);
 			const collapsed = opened.has(path)
 				? false
 				: read.has(path) || (!newIn(path) && (file.noise !== undefined || file.add + file.del > 4000));
-			const state = `${collapsed} ${key(path)} ${mine.map((n) => `${n.id}:${spot(n)}`).join()}`;
+			const state = `${collapsed} ${key(path)} ${mine.map((n) => `${n.id}:${spot(n)}`).join()} ${effects.map((c) => `${c.effect}:${c.line}`).join()}`;
 			const last = versions.current.get(path);
 			const version = last?.key === state ? last.version : (last?.version ?? 0) + 1;
 			versions.current.set(path, { key: state, version });
@@ -145,14 +174,21 @@ export function Code({
 				fileDiff: patches.get(key(path))!,
 				collapsed,
 				version,
-				annotations: mine.map((n) => ({
-					side: (n.anchor as Lines).side === "old" ? "deletions" : "additions",
-					lineNumber: spot(n),
-					metadata: { note: n.id },
-				})),
+				annotations: [
+					...mine.map((n) => ({
+						side: (n.anchor as Lines).side === "old" ? ("deletions" as const) : ("additions" as const),
+						lineNumber: spot(n),
+						metadata: { note: n.id },
+					})),
+					...effects.map(({ lines, line, effect, title }) => ({
+						side: lines.side === "old" ? ("deletions" as const) : ("additions" as const),
+						lineNumber: line,
+						metadata: { effect, title },
+					})),
+				],
 			};
 		});
-	}, [paths, all, notes, read, opened, index, key, newIn]);
+	}, [paths, all, notes, causing, read, opened, index, key, newIn]);
 
 	// biome-ignore lint: `jump` says when
 	useEffect(() => {
@@ -304,9 +340,15 @@ export function Code({
 						}
 					/>
 				)}
-				renderAnnotation={(...args) => (
-					<Thread id={args[0].metadata.note} open={openNote === args[0].metadata.note && !floating} inline />
-				)}
+				renderAnnotation={(...[{ metadata: meta }]) =>
+					"effect" in meta ? (
+						<button type="button" className="causes" onClick={() => go({ finds: meta.effect })}>
+							Effect: {meta.title.replaceAll("`", "")}
+						</button>
+					) : (
+						<Thread id={meta.note} open={openNote === meta.note && !floating} inline />
+					)
+				}
 			/>
 			{picked && (
 				<div className="picked">
@@ -383,7 +425,7 @@ export function quote(diff: FileDiffMetadata, old: boolean, from: number, to: nu
 	return Array.from({ length: to - from + 1 }, (_, i) => lines.get(from + i) ?? "").join("");
 }
 /** The line of a diff a note stands under. Not shown, it is the nearest that is, or with `only` none. */
-function lineNow(diff: FileDiffMetadata, { side, endLine }: Lines, only: boolean): number {
+function lineNow(diff: FileDiffMetadata, { side, endLine }: Pick<Lines, "side" | "endLine">, only: boolean): number {
 	const lines = numbered(diff, side === "old");
 	if (lines.has(endLine)) return endLine;
 	if (only) return 0;

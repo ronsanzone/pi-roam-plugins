@@ -8,6 +8,7 @@ import { type Host, HostContext } from "./host.ts";
 import { type Hover, Map_ } from "./map/Map.tsx";
 import { floats, Panel } from "./notes/Panel.tsx";
 import { Tray } from "./notes/Thread.tsx";
+import { backFrom } from "./Reach.tsx";
 import { Round } from "./Round.tsx";
 import { CodeWorkers } from "./reader/Code.tsx";
 import { Reader } from "./reader/Reader.tsx";
@@ -31,7 +32,6 @@ function App() {
 		finishing,
 		setFinishing,
 		inDoc,
-		finds,
 	} = useDesk();
 	// A map drawn again may not have the part that was open.
 	const view = asked.part && !index.part.has(asked.part) ? { ...asked, part: undefined } : asked;
@@ -52,8 +52,7 @@ function App() {
 			return setFinding(true);
 		}
 		if (e.metaKey || e.ctrlKey || e.altKey) return;
-		if (e.key === "Escape" && view.finds !== undefined)
-			return go({ finds: view.finds === "list" || !finds.passes.length ? undefined : "list" });
+		if (e.key === "Escape" && view.finds !== undefined) return go({ finds: backFrom(view.finds) });
 		if (view.finds !== undefined) return;
 		if (e.key === "Escape")
 			return go(

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { num } from "./bits.tsx";
 import { FindsButton } from "./Findings.tsx";
 import { useHost } from "./host.ts";
+import { ReachButton } from "./Reach.tsx";
 import { ScopeButton } from "./Scope.tsx";
 import { Missing, useDesk } from "./state.tsx";
 import { partsOf } from "./tour/Tour.tsx";
@@ -73,7 +74,7 @@ export function Story({ watch, point }: { watch(): void; point(parts: string[] |
 					</p>
 				)}
 				<p>
-					<FindsButton main={!tour} />
+					<FindsButton main={!tour} /> <ReachButton />
 				</p>
 				{drawing.state === "none" && (
 					<p>

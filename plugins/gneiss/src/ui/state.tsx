@@ -13,7 +13,17 @@ import { checkAtlas, type Drawn } from "../engine/atlas-model.ts";
 import type { Followed } from "../engine/follow.ts";
 import { isDocument } from "../model/blocks.ts";
 import type { Film } from "../model/film.ts";
-import { type Finding, type Findings, LIVE, noteText, type Offer, type Pass } from "../model/findings.ts";
+import {
+	effectText,
+	type Finding,
+	type Findings,
+	LIVE,
+	noteText,
+	type Offer,
+	type Pass,
+	type Reached,
+	type Uses,
+} from "../model/findings.ts";
 import type { Loop } from "../model/loop.ts";
 import { type Anchor, applyMark, type MarkOp, type Note, stateOf } from "../model/marks.ts";
 import { CLEARED, cleared, judge, type ReadState, type Since } from "../model/seen.ts";
@@ -143,10 +153,13 @@ interface Desk {
 	finds: Findings;
 	/** What having it read would take. */
 	offer(asked: Asked): Promise<Offer>;
+	/** Who uses what changed, on lines the change did not touch: looked for when it is first asked. */
+	uses: Uses | { failed: string } | undefined;
+	lookForUses(): void;
 	readBy(asked: Asked, pass: string): Promise<void>;
 	stopReading(pass: Pass): Promise<void>;
 	/** A word on a finding. What is kept is a note of this round from then on. */
-	decide(finding: Finding, does: "keep" | "drop" | "done" | "undo"): Promise<void>;
+	decide(finding: Finding | Reached, does: "keep" | "drop" | "done" | "undo"): Promise<void>;
 	loop: Loop | undefined;
 	to: Left["to"];
 	/** Whether anything in this session is at work. */
@@ -182,6 +195,10 @@ interface Desk {
 	/** What is typed into a note and not added goes by this name, whatever becomes of its lines. */
 	nameOf(id: string): string;
 }
+
+/** Whether what is open is one of them, by its name: a pass, a reader, a step and a number. */
+export const isClaim = (name: string) => /^[0-9a-f]{8}\./.test(name);
+const textOf = (f: Finding | Reached) => (!("kind" in f) ? noteText(f) : f.kind === "effect" ? effectText(f) : f.title);
 
 const contentOf = (file: FileChange | undefined, side: "old" | "new") => {
 	const content = side === "old" ? file?.old : file?.now;
@@ -551,7 +568,7 @@ function Desk({
 				...(to.part ? { round: false, finds: undefined } : {}),
 				at: undefined,
 				// From a finding to its code, and back.
-				from: to.part && v.finds && !/^(list|left|ask)/.test(v.finds) ? v.finds : undefined,
+				from: to.part && v.finds && (isClaim(v.finds) || v.finds.startsWith("uses ")) ? v.finds : undefined,
 				...to,
 				...(to.tour === undefined ? {} : { reached: to.tour }),
 				jump: v.jump + 1,
@@ -559,6 +576,24 @@ function Desk({
 		},
 		[index, states],
 	);
+	const [uses, setUses] = useState<Desk["uses"]>();
+	const asked = useRef("");
+	const lookForUses = useCallback(() => {
+		if (asked.current === review.id) return;
+		asked.current = review.id;
+		setUses(undefined);
+		host.uses(review.id).then(
+			(now) => {
+				if (asked.current === review.id) setUses(now);
+				// A clone that had not all files yet may have them the next time.
+				if (now.lacking) asked.current = "";
+			},
+			(error: Error) => {
+				asked.current = "";
+				setUses({ failed: error.message.replace(/^gneiss: /, "") });
+			},
+		);
+	}, [host.uses, review.id]);
 	// Readers of another session tell this page nothing, and a link may miss a word: looked at while they are at it.
 	const live = finds.passes.some(LIVE);
 	useEffect(() => {
@@ -709,6 +744,8 @@ function Desk({
 				}),
 			),
 		finds,
+		uses,
+		lookForUses,
 		offer: (asked) => host.offer(review.id, asked),
 		readBy: (asked, pass) => settle(host.readBy(review.id, asked, pass)),
 		stopReading: (pass) => settle(host.stopReading(review.place, pass)),
@@ -723,7 +760,7 @@ function Desk({
 								...{ line: lead.line, endLine: lead.line, quote: `${lead.quote}\n` },
 								...(lead.content ? { content: lead.content } : {}),
 							},
-							messages: [{ by: "me", text: noteText(finding), unsent: true }],
+							messages: [{ by: "me", text: textOf(finding), unsent: true }],
 						}
 					: undefined;
 			turn.current++;

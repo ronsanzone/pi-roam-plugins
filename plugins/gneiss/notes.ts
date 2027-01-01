@@ -22,7 +22,7 @@ import {
 	unknown,
 } from "@earendil-works/pi-roam/v1";
 import { gneissPlugin } from "./plugin.ts";
-import { type Check, type Finding, LIVE, type Pass, QUIET, type Reader } from "./src/model/findings.ts";
+import { type Check, type Claimed, LIVE, type Pass, QUIET, type Reader } from "./src/model/findings.ts";
 import type { Loop, Round } from "./src/model/loop.ts";
 import { applyMark, type Kept, left, type MarkOp, type Note, stateOf, type Taken, takenOf } from "./src/model/marks.ts";
 import { CLEARED } from "./src/model/seen.ts";
@@ -110,6 +110,7 @@ export const MarksStore = gneissPlugin.local("marks", {
 				found: arr(unknown()),
 				verdicts: arr(obj({ finding: str(), check: opt(unknown()), again: opt(unknown()) })),
 				unseen: arr(str()),
+				unsearched: opt(arr(str())),
 				now: int(),
 			}),
 			obj({ stop: bool() }),
@@ -186,6 +187,22 @@ const Found = gneissPlugin.table("findings", {
 	key: ["machine", "place", "finding"],
 });
 
+/**
+ * What a change does to whom: `Effect` and `Same`. Apart from the findings, and so is a pass that looked for nothing else:
+ * 0.4 knows neither, and would take them for faults looked for and not found.
+ */
+const Reaches = gneissPlugin.table("reaches", {
+	version: 1,
+	columns: { ...At, finding: str(), at: int(), body: json(unknown(), { version: 1 }) },
+	key: ["machine", "place", "finding"],
+});
+const Wide = gneissPlugin.table("wide-passes", {
+	version: 1,
+	columns: { ...At, pass: str(), at: int(), body: json(unknown(), { version: 1 }) },
+	key: ["machine", "place", "pass"],
+	indexes: { by_time: ["at", "machine", "place", "pass"] },
+});
+
 export function serveMarksStore(host: FacetHost<PiRoamPrincipal>): void {
 	host.serve(MarksStore, (_params, self) => {
 		const former = self.table(Former);
@@ -196,70 +213,134 @@ export function serveMarksStore(host: FacetHost<PiRoamPrincipal>): void {
 		const rounds = self.table(Rounds);
 		const passes = self.table(Passes);
 		const found = self.table(Found);
+		const wide = self.table(Wide);
+		const reaches = self.table(Reaches);
+		type Tx = Parameters<Parameters<typeof self.tx>[0]>[0];
+		/** A pass and a claim, each in the one of two tables it is in. */
+		const passAt = async (tx: Tx, key: { machine: string; place: string; pass: string }) => {
+			const row = await tx.get(passes, key);
+			if (row !== undefined) return { row, put: (body: JsonValue) => tx.put(passes, { ...row, body }) };
+			const other = await tx.get(wide, key);
+			return other && { row: other, put: (body: JsonValue) => tx.put(wide, { ...other, body }) };
+		};
+		const claimAt = async (tx: Tx, key: { machine: string; place: string; finding: string }) => {
+			const row = await tx.get(found, key);
+			if (row !== undefined) return { row, put: (body: JsonValue) => tx.put(found, { ...row, body }) };
+			const other = await tx.get(reaches, key);
+			return other && { row: other, put: (body: JsonValue) => tx.put(reaches, { ...other, body }) };
+		};
 		const json = (value: unknown) => value as JsonValue;
 		return {
 			findings: ({ machine, place }, ctx) =>
 				self.tx(async (tx) => {
-					const all = { passes: [] as JsonValue[], findings: [] as JsonValue[] };
-					const ofPass = query(Passes).where((p) => and(eq(p.machine, machine), eq(p.place, place)));
-					const ofPlace = query(Found).where((f) => and(eq(f.machine, machine), eq(f.place, place)));
-					const byTime = (a: { at: number }, b: { at: number }) => a.at - b.at;
-					const rows = [];
-					for await (const row of tx.rows(passes, ofPass)) rows.push(row);
-					all.passes = rows.sort(byTime).map((row) => json(row.body));
-					const ones = [];
-					for await (const row of tx.rows(found, ofPlace)) ones.push(row);
-					all.findings = ones.sort(byTime).map((row) => json(row.body));
-					return json(all);
+					type Row = { at: number; body: JsonValue };
+					const inOrder = (rows: Row[]) => rows.sort((a, b) => a.at - b.at).map((row) => row.body);
+					const all: Row[] = [];
+					for await (const row of tx.rows(
+						passes,
+						query(Passes).where((p) => and(eq(p.machine, machine), eq(p.place, place))),
+					))
+						all.push({ at: row.at, body: json(row.body) });
+					for await (const row of tx.rows(
+						wide,
+						query(Wide).where((p) => and(eq(p.machine, machine), eq(p.place, place))),
+					))
+						all.push({ at: row.at, body: json(row.body) });
+					const faults: Row[] = [];
+					for await (const row of tx.rows(
+						found,
+						query(Found).where((f) => and(eq(f.machine, machine), eq(f.place, place))),
+					))
+						faults.push({ at: row.at, body: json(row.body) });
+					const effects: Row[] = [];
+					for await (const row of tx.rows(
+						reaches,
+						query(Reaches).where((f) => and(eq(f.machine, machine), eq(f.place, place))),
+					))
+						effects.push({ at: row.at, body: json(row.body) });
+					return json({ passes: inOrder(all), findings: inOrder(faults), reached: inOrder(effects) });
 				}, ctx),
 			chosen: (_, ctx) =>
 				self.tx(async (tx) => {
-					const newest = query(Passes).orderBy((p) => p.at, "desc");
-					for await (const row of tx.rows(passes, newest))
-						return { pass: row.body, machine: row.machine, place: row.place };
-					return {};
+					let last: { pass: JsonValue; machine: string; place: string; at: number } | undefined;
+					for await (const row of tx.rows(
+						passes,
+						query(Passes).orderBy((p) => p.at, "desc"),
+					)) {
+						last = { pass: json(row.body), machine: row.machine, place: row.place, at: row.at };
+						break;
+					}
+					for await (const row of tx.rows(
+						wide,
+						query(Wide).orderBy((p) => p.at, "desc"),
+					)) {
+						if (!last || row.at > last.at)
+							last = { pass: json(row.body), machine: row.machine, place: row.place, at: row.at };
+						break;
+					}
+					if (!last) return {};
+					const { at: _, ...newest } = last;
+					return newest;
 				}, ctx),
 			passBegins: ({ machine, place, pass: given, now }, ctx) =>
 				self.tx(async (tx) => {
 					const pass = given as unknown as Pass;
 					const key = { machine, place, pass: pass.id };
-					if ((await tx.get(passes, key)) !== undefined) return {};
-					const others = query(Passes).where((p) => and(eq(p.machine, machine), eq(p.place, place)));
-					for await (const row of tx.rows(passes, others)) {
-						const other = row.body as unknown as Pass;
-						if (LIVE(other) && now - other.touched < QUIET)
-							return { refused: "this change is being read already" };
+					if (await passAt(tx, key)) return {};
+					const others: string[] = [];
+					for await (const row of tx.rows(
+						passes,
+						query(Passes).where((p) => and(eq(p.machine, machine), eq(p.place, place))),
+					))
+						others.push(row.pass);
+					for await (const row of tx.rows(
+						wide,
+						query(Wide).where((p) => and(eq(p.machine, machine), eq(p.place, place))),
+					))
+						others.push(row.pass);
+					for (const id of others) {
+						const held = (await passAt(tx, { machine, place, pass: id }))!;
+						const other = held.row.body as unknown as Pass;
+						if (!LIVE(other)) continue;
+						if (now - other.touched < QUIET) return { refused: "this change is being read already" };
 						// One that went quiet is over.
-						if (LIVE(other))
-							tx.put(passes, { ...row, body: json({ ...over(other, now), why: "It broke off." }) });
+						held.put(json({ ...over(other, now), why: "It broke off." }));
 					}
-					tx.put(passes, { ...key, at: now, body: json(pass) });
+					const row = { ...key, at: now, body: json(pass) };
+					if (pass.wants === "effects") tx.put(wide, row);
+					else tx.put(passes, row);
 					return {};
 				}, ctx),
-			passStep: ({ machine, place, pass: id, to, reader: given, found: news, verdicts, unseen, now }, ctx) =>
+			passStep: (
+				{ machine, place, pass: id, to, reader: given, found: news, verdicts, unseen, unsearched, now },
+				ctx,
+			) =>
 				self.tx(async (tx) => {
-					const row = await tx.get(passes, { machine, place, pass: id });
-					if (row === undefined) return { stop: true };
-					let pass = { ...(row.body as unknown as Pass), touched: now };
+					const at = await passAt(tx, { machine, place, pass: id });
+					if (at === undefined) return { stop: true };
+					let pass = { ...(at.row.body as unknown as Pass), touched: now };
 					// What was found counts, also when it arrives after a stop.
-					for (const one of news as unknown as Finding[]) {
+					for (const one of news as unknown as (Claimed & { kind?: string })[]) {
 						const key = { machine, place, finding: one.id };
-						if ((await tx.get(found, key)) === undefined) tx.put(found, { ...key, at: one.at, body: json(one) });
+						if (await claimAt(tx, key)) continue;
+						const row = { ...key, at: one.at, body: json(one) };
+						if (one.kind === undefined) tx.put(found, row);
+						else tx.put(reaches, row);
 					}
 					for (const { finding, check, again } of verdicts) {
-						const held = await tx.get(found, { machine, place, finding });
+						const held = await claimAt(tx, { machine, place, finding });
 						if (held === undefined) continue;
-						const one = held.body as unknown as Finding;
+						const one = held.row.body as unknown as Claimed;
 						const same = (check as Check | undefined)?.same;
-						const first = same === undefined ? undefined : await tx.get(found, { machine, place, finding: same });
-						const next: Finding = {
+						const first = same === undefined ? undefined : await claimAt(tx, { machine, place, finding: same });
+						const next: Claimed = {
 							...one,
 							...(check === undefined
 								? {}
-								: { check: checked(one, check as unknown as Check, json(first?.body)) }),
-							...(again === undefined ? {} : { again: again as unknown as Finding["again"] }),
+								: { check: checked(one, check as unknown as Check, json(first?.row.body)) }),
+							...(again === undefined ? {} : { again: again as unknown as Claimed["again"] }),
 						};
-						tx.put(found, { ...held, body: json(next) });
+						held.put(json(next));
 					}
 					if (!LIVE(pass)) return { stop: true };
 					const reader = given as unknown as Reader | undefined;
@@ -271,25 +352,30 @@ export function serveMarksStore(host: FacetHost<PiRoamPrincipal>): void {
 						pass = { ...pass, readers };
 					}
 					if (unseen.length) pass = { ...pass, unseen: [...new Set([...pass.unseen, ...unseen])].slice(0, 30) };
+					if (unsearched?.length)
+						pass = {
+							...pass,
+							unsearched: [...new Set([...(pass.unsearched ?? []), ...unsearched])].slice(0, 30),
+						};
 					if (to !== undefined) pass = { ...pass, ...(to as unknown as Partial<Pass>) };
-					tx.put(passes, { ...row, body: json(pass) });
+					at.put(json(pass));
 					return { stop: pass.stopping === true };
 				}, ctx),
 			passStops: ({ machine, place, pass: id, now }, ctx) =>
 				self.tx(async (tx) => {
-					const row = await tx.get(passes, { machine, place, pass: id });
-					const pass = row?.body as unknown as Pass | undefined;
-					if (row === undefined || !LIVE(pass)) return null;
+					const held = await passAt(tx, { machine, place, pass: id });
+					const pass = held?.row.body as unknown as Pass | undefined;
+					if (held === undefined || !LIVE(pass)) return null;
 					// Asked again, or nobody there to hear it: it is over as far as anybody can tell.
 					const gone = pass!.stopping || now - pass!.touched > QUIET / 3;
-					tx.put(passes, { ...row, body: json(gone ? over(pass!, now) : { ...pass, stopping: true }) });
+					held.put(json(gone ? over(pass!, now) : { ...pass, stopping: true }));
 					return null;
 				}, ctx),
 			decide: ({ machine, place, finding, does, note: given, now }, ctx) =>
 				self.tx(async (tx) => {
-					const row = await tx.get(found, { machine, place, finding });
-					if (row === undefined) return null;
-					const { decided: _, note: before, ...one } = row.body as unknown as Finding;
+					const claim = await claimAt(tx, { machine, place, finding });
+					if (claim === undefined) return null;
+					const { decided: was, note: before, ...one } = claim.row.body as unknown as Claimed;
 					const held = before === undefined ? undefined : await tx.get(notes, { machine, note: before });
 					const drop = () => {
 						// Only while it is no more than what was kept: what went out, or was answered, stays.
@@ -297,7 +383,7 @@ export function serveMarksStore(host: FacetHost<PiRoamPrincipal>): void {
 						if (note && note.messages.length === 1 && stateOf(note) === "draft" && !note.going)
 							tx.delete(notes, { machine, note: before! });
 					};
-					const put = (next: Partial<Finding>) => tx.put(found, { ...row, body: json({ ...one, ...next }) });
+					const put = (next: Partial<Claimed>) => claim.put(json({ ...one, ...next }));
 					switch (does) {
 						case "keep": {
 							if (held !== undefined) return null;
@@ -319,7 +405,7 @@ export function serveMarksStore(host: FacetHost<PiRoamPrincipal>): void {
 							return null;
 						}
 						case "undo":
-							if (row && (row.body as unknown as Finding).decided === "done" && held !== undefined) {
+							if (was === "done" && held !== undefined) {
 								const { settled: __, ...note } = held.body as unknown as Note;
 								tx.put(notes, { ...held, body: json(note) });
 								put({ decided: "kept", note: before });
@@ -600,8 +686,11 @@ const over = (pass: Pass, now: number): Pass => ({
 	readers: pass.readers.map((r) => (r.state === "reading" || r.state === "waiting" ? { ...r, state: "stopped" } : r)),
 });
 /** One can only be the same as another that is there, and that is not itself the same as a third. */
-function checked(one: Finding, check: Check, first: JsonValue | undefined): Check {
+function checked(one: Claimed, check: Check, first: JsonValue | undefined): Check {
 	const { same: _, ...rest } = check;
-	const other = first as unknown as Finding | undefined;
-	return other && other.id !== one.id && !other.check?.same ? { ...rest, same: other.id } : rest;
+	const other = first as unknown as Claimed | undefined;
+	const kindOf = (c: Claimed) => (c as { kind?: string }).kind;
+	return other && other.id !== one.id && !other.check?.same && kindOf(other) === kindOf(one)
+		? { ...rest, same: other.id }
+		: rest;
 }

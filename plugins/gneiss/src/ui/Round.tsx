@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { type Note, stateOf } from "../model/marks.ts";
 import { FindsButton } from "./Findings.tsx";
 import { about, standing } from "./notes/Thread.tsx";
+import { ReachButton } from "./Reach.tsx";
 import { Code } from "./reader/Code.tsx";
 import { useDesk } from "./state.tsx";
 
@@ -67,7 +68,7 @@ export function Round() {
 			{files.length === 0 && <p>No code changed since you read it.</p>}
 			{finds.passes.length > 0 && (
 				<p>
-					<FindsButton main={false} />
+					<FindsButton main={false} /> <ReachButton />
 				</p>
 			)}
 		</div>

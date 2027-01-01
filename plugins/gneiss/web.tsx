@@ -194,8 +194,8 @@ function Named({ session, conversation, route, spec, at: here }: At) {
 	return <Review {...found} conversation={conversation} name={spec} route={route} session={session} />;
 }
 
-const wanted = ({ kind, first, second, one }: Parameters<Host["offer"]>[1]) => ({
-	...{ kind, one: one === true },
+const wanted = ({ kind, first, second, one, wants }: Parameters<Host["offer"]>[1]) => ({
+	...{ kind, one: one === true, wants },
 	...(first ? { first: { provider: first.provider, model: first.model } } : {}),
 	...(second ? { second: { provider: second.provider, model: second.model } } : {}),
 });
@@ -246,7 +246,8 @@ function Review({
 				| "patchesOf"
 				| "filesOf"
 				| "filmOf"
-				| "tourOf",
+				| "tourOf"
+				| "usesOf",
 			...args: unknown[]
 		): Promise<T> =>
 			unpack<T>(
@@ -350,7 +351,7 @@ function Review({
 						: {};
 				const byPath = new Map(files.map((f) => [f.path, f]));
 				// Those on the very content that is there stand where they stand.
-				const found = what.reading.findings.flatMap(({ id, places: [lead] }) =>
+				const found = [...what.reading.findings, ...what.reading.reached].flatMap(({ id, places: [lead] }) =>
 					lead ? [{ id, anchor: { kind: "lines" as const, part: "", ...lead, endLine: lead.line } }] : [],
 				);
 				const moved = [...what.notes, ...found].flatMap(({ id, anchor }) => {
@@ -410,6 +411,7 @@ function Review({
 						ctx,
 					),
 				),
+			uses: (id) => engine("usesOf", id),
 			offer: (id, asked) => ofModels((models, at, ctx) => models.offer({ at, id, ...wanted(asked) }, ctx)),
 			readBy: (id, asked, pass) =>
 				ofModels((models, at, ctx) => models.readBy({ at, id, ...wanted(asked), pass }, ctx)),

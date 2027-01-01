@@ -70,6 +70,17 @@ const WORDS = {
 	weight: "small",
 	places: [place("src/words.ts", 1, "Run again")],
 };
+const AGAIN = {
+	title: "A run can be stopped again and again, up to five times",
+	who: "customer",
+	when: "They press Stop on a run that has not begun.",
+	before: "`stop` answered at once.",
+	after: "It tries five times.",
+	sure: "likely",
+	rests: "The server, which is not here, calls `stop` with `tries`.",
+	cause: [place("src/clock.ts", 9, "if (tries > 5) return true")],
+	path: [place("src/clock.ts", 3, "export function due")],
+};
 const verdict = (id: string, verdict: string, why: string, more = {}) => ({
 	tool: "verdict",
 	args: { id, verdict, why, place: "src/clock.ts:9", ...more },
@@ -80,6 +91,9 @@ const script = [
 		{ tool: "finding", args: SLOW },
 		{ tool: "finding", args: WORDS },
 		{ tool: "finding", args: { ...WORDS, title: "Made up", places: [place("src/words.ts", 1, "no such words")] } },
+		{ tool: "effect", args: AGAIN },
+		{ tool: "effect", args: { ...AGAIN, title: "No change causes it", cause: [place("src/clock.ts", 3, "due")] } },
+		{ tool: "stays", args: { text: "When a run is due", place: place("src/clock.ts", 4, "return at <= now") } },
 		verdict("c1", "holds", "`stop` returns `true` on the last line, whatever it found."),
 		verdict("c2", "holds", "The same as the first.", { same_as: "c1" }),
 		verdict("c3", "overstated", "It is shown only on the page of one automation.", {
@@ -87,6 +101,7 @@ const script = [
 		}),
 		verdict("c4", "holds", "The same.", { same_as: "c3" }),
 		verdict("c1", "fixed", "`stop` now answers `false` when it found nothing."),
+		verdict("c1", "gone", "It no longer tries."),
 		verdict("c2", "still", "`words.again` is shown as before."),
 	] as never),
 	...Array.from({ length: 4 }, () => callsAnswer([{ tool: "search", args: { pattern: "stop" } }] as never)),
@@ -103,6 +118,10 @@ before(async () => {
 	await mkdir(join(folder, "test"));
 	writeFileSync(join(folder, "src/clock.ts"), clock);
 	writeFileSync(join(folder, "src/words.ts"), 'export const words = { stop: "Stop" };\n');
+	writeFileSync(
+		join(folder, "src/server.ts"),
+		'import { stop } from "./clock.ts";\nexport function serve(id: string) {\n\treturn stop(id);\n}\n',
+	);
 	git("add", ".");
 	git("commit", "-qm", "first");
 	git("checkout", "-qb", "work");
@@ -127,8 +146,21 @@ after(async () => {
 	await page?.close(context);
 });
 
-it("says what it sends, to whom and for how much, before anybody presses anything", { timeout: 90_000 }, async () => {
+it("shows who uses what changed before anybody presses anything", { timeout: 90_000 }, async () => {
 	await page.open(url);
+	await press("Blast radius");
+	await when("what the code shows", has("1 place uses what changed", FINDS), 60_000);
+	await shot("0-reach-free");
+	await press("Uses that did not change", FINDS);
+	await press("stop", ".gneiss .finds-rows");
+	await when("the line", has("return stop(id);", FINDS));
+	await see(`document.querySelector(".gneiss .finds .back").click()`);
+	await see(`document.querySelector(".gneiss .finds .back").click()`);
+	await press("Close", FINDS);
+	assert.equal((await spent()).total, 0);
+});
+
+it("says what it sends, to whom and for how much, before anybody presses anything", { timeout: 90_000 }, async () => {
 	await press("Have it read by fresh eyes");
 	await when("what it takes", has("at list price", FINDS), 60_000);
 	await when("what it sends", has("6 lines of the change in 2 files", FINDS));
@@ -155,17 +187,52 @@ it("finds, checks and joins what two of them say", { timeout: 90_000 }, async ()
 	await shot("3-list");
 	const { passes, findings } = await kept();
 	assert.equal(passes.length, 1);
-	assert.deepEqual(
-		passes[0]!.readers.map((r) => [r.id, r.state]),
-		[
-			["find-1a", "done"],
-			["find-1b", "done"],
-			["check-1", "done"],
-		],
-	);
+	assert.deepEqual(passes[0]!.readers.map((r) => [r.id, r.state]).sort(), [
+		["check-1", "done"],
+		["find-1a", "done"],
+		["find-1b", "done"],
+		["reach-1", "done"],
+		["weigh-1", "done"],
+	]);
 	assert.equal(findings.length, 4, "what two found, and nothing made up");
 	assert.equal(findings.filter((f) => f.check?.same).length, 2);
 	assert.ok(await see(has("What was not read", FINDS)));
+});
+
+it("says what the change does to whom, and leads from there to the code and back", { timeout: 90_000 }, async () => {
+	const { passes, reached } = await kept();
+	assert.deepEqual(
+		reached.map((e) => [e.kind, e.check?.verdict]),
+		[
+			["effect", "holds"],
+			["same", "holds"],
+		],
+	);
+	assert.deepEqual(passes[0]!.wide, passes[0]!.read);
+	assert.deepEqual(passes[0]!.unsearched, passes[0]!.unseen);
+	await press("Blast radius", FINDS);
+	await when("who notices", has("People notice", FINDS));
+	assert.ok(await see(has("1 thing one might fear", FINDS)));
+	await shot("7-reach");
+	await press("Not searched", FINDS);
+	await when("what nobody looked at", has("The server that calls", FINDS));
+	await see(`document.querySelector(".gneiss .finds .back").click()`);
+	await press("A run can be stopped again", FINDS);
+	await when("what it rests on", has("It rests on", FINDS));
+	await shot("8-effect");
+	await press("Open", `${FINDS} .around`);
+	await when("the code", has("Back to the effect", ".gneiss .along"));
+	await until("its name at the line", () => see<boolean>(`Boolean(document.querySelector(".gneiss .causes"))`));
+	await shot("9-at-line");
+	await see(`document.querySelector(".gneiss .causes").click()`);
+	await press("Not meant", FINDS);
+	await when("kept", has("Kept as a note", FINDS));
+	const { notes } = await kept();
+	assert.match(notes[0]!.messages[0]!.text, /^A run can be stopped[\s\S]*When: They[\s\S]*Now: It tries/);
+	await press("Undo", FINDS);
+	await until("no note", async () => (await kept()).notes.length === 0);
+	await see(`document.querySelector(".gneiss .finds .back").click()`);
+	await press("Findings", FINDS);
 });
 
 it("takes his word on each, and only what he kept is a note", { timeout: 90_000 }, async () => {
@@ -217,7 +284,10 @@ it("holds what is open against newer code, and nothing dropped comes back", { ti
 	await press("Start", FINDS);
 	await when("it is fixed", has("Fixed in the new code", FINDS), 60_000);
 	await shot("6-next");
-	const { passes, findings, notes } = await kept();
+	await until("all of it is over", async () => (await kept()).passes.at(-1)!.state === "done");
+	const { passes, findings, reached, notes } = await kept();
+	assert.equal(reached.length, 3, "what stays is said of the new code too; the effect has no line there now");
+	assert.equal(reached[0]!.again?.state, "fixed", "the effect is no longer so");
 	assert.equal(passes.at(-1)!.kind, "new");
 	assert.equal(findings.filter((f) => !f.check?.same && f.again?.state === "fixed").length, 1);
 	assert.equal(findings.length, 4, "what is not new, or no line says, is not found again");

@@ -2,7 +2,7 @@ import type { WorkerInitializationRenderOptions } from "@pierre/diffs/react";
 import { type ComponentType, createContext, useContext } from "react";
 import type { Followed } from "../engine/follow.ts";
 import type { Film } from "../model/film.ts";
-import type { Findings, Offer, Pass } from "../model/findings.ts";
+import type { Findings, Offer, Pass, Uses, Wants } from "../model/findings.ts";
 import type { Loop } from "../model/loop.ts";
 import type { MarkOp, Note } from "../model/marks.ts";
 import type { Since, Step } from "../model/seen.ts";
@@ -55,6 +55,7 @@ export interface Asked {
 	second?: { provider: string; model: string };
 	/** One model is to do. */
 	one?: boolean;
+	wants: Wants;
 }
 
 /** What the page needs from where it runs: the standalone server, or Pi. It knows nothing else of either. */
@@ -94,6 +95,8 @@ export interface Host {
 	}): Promise<unknown>;
 	/** What having the change read by fresh eyes would take. No model is asked. */
 	offer(id: string, asked: Asked): Promise<Offer>;
+	/** Who uses what changed, on lines that did not. No model either. */
+	uses(id: string): Promise<Uses>;
 	readBy(id: string, asked: Asked, pass: string): Promise<unknown>;
 	stopReading(place: string, pass: Pass): Promise<unknown>;
 	decide(place: string, finding: string, does: "keep" | "drop" | "done" | "undo", note?: Note): Promise<unknown>;

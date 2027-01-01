@@ -133,7 +133,7 @@ const start = async (pass: string, second = "faux-thinking") => {
 		const models = (await ctx.get(Drawings, { session })) as never as {
 			offer(a: object, c: Scope): Promise<unknown>;
 		};
-		const offer = await models.offer({ at, id: review.id, kind: "first", one: true }, ctx);
+		const offer = await models.offer({ at, id: review.id, kind: "first", one: true, wants: "both" }, ctx);
 		return (offer as { first: { provider: string } }).first.provider;
 	});
 	await asMe(async (ctx) => {
@@ -142,7 +142,16 @@ const start = async (pass: string, second = "faux-thinking") => {
 		};
 		const first = { provider, model: "faux-1" };
 		await models.readBy(
-			{ at, id: review.id, kind: "first", one: false, first, second: { provider, model: second }, pass },
+			{
+				at,
+				id: review.id,
+				kind: "first",
+				one: false,
+				wants: "both",
+				first,
+				second: { provider, model: second },
+				pass,
+			},
 			ctx,
 		);
 	});
@@ -156,7 +165,8 @@ it("goes on by itself when Pi restarts half way, and finds nothing twice", { tim
 	assert.equal(passes.length, 1);
 	assert.deepEqual(
 		passes[0]!.readers.map((r) => r.state),
-		["done", "done", "done"],
+		["done", "done", "done", "done"],
+		"who follows effects found none, so nobody checks any",
 	);
 	assert.equal(findings.length, 2, "one of each reader");
 	assert.ok(findings.every((f) => f.check?.verdict === "holds"));

@@ -209,8 +209,8 @@ const tongue = (path: string) =>
 		.split(".")
 		.at(-1)!
 		.replace(/^[cm]?[jt]sx?$/, "ts");
-const stem = (path: string) => path.replace(/\.[a-z]+$/, "");
-function join(path: string, relative: string): string {
+export const stem = (path: string) => path.replace(/\.[a-z]+$/, "");
+export function join(path: string, relative: string): string {
 	const bits = path.split("/").slice(0, -1);
 	for (const bit of relative.split("/")) {
 		if (bit === "..") bits.pop();

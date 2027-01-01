@@ -80,7 +80,7 @@ const DAY = 86_400_000;
 async function prune(): Promise<void> {
 	const folder = join(CACHE, "reviews");
 	for (const name of await readdir(folder)) {
-		if (!/\.(facts\d*|review)\.json/.test(name)) continue;
+		if (!/\.(facts\d*|uses\d*|review)\.json/.test(name)) continue;
 		const at = await stat(join(folder, name)).catch(() => null);
 		// An older version's too: read marks it kept are matched with the code in them.
 		if (at && Date.now() - at.mtimeMs > 7 * DAY) await rm(join(folder, name), { force: true });

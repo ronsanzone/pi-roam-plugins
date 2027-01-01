@@ -1,6 +1,6 @@
 /** What a reader is asked and what it may do. */
 import type { Schema } from "../engine/shape.ts";
-import type { Weight } from "./findings.ts";
+import type { Sure, Weight, Who } from "./findings.ts";
 
 const S = { type: "string" };
 const side = { type: "string", enum: ["old", "new"], description: "old: before the change. new: as it is now." };
@@ -16,6 +16,14 @@ const place = obj({
 	quote: { type: "string", description: "One telling piece of that line, copied exactly." },
 });
 const weight = { type: "string", enum: ["serious", "ordinary", "small"] satisfies Weight[] };
+
+const who = {
+	type: "string",
+	enum: ["customer", "admin", "outside", "system"] satisfies Who[],
+	description:
+		"customer: a person who uses it. admin: one who runs it or sets it up. outside: a program or script outside this repository. system: other code here, when its behaviour changes.",
+};
+const sure = { type: "string", enum: ["proven", "likely", "unknown"] satisfies Sure[] };
 
 /** The same for all of them, in the same order: what comes before the task is then the same, and a provider keeps it. */
 export const TOOLS: { name: string; description: string; parameters: Schema }[] = [
@@ -52,6 +60,33 @@ export const TOOLS: { name: string; description: string; parameters: Schema }[] 
 		}),
 	},
 	{
+		name: "effect",
+		description: "Reports one thing that the change does to somebody.",
+		parameters: obj({
+			title: {
+				type: "string",
+				description: "What is different for whom now: one plain sentence, about 80 characters.",
+			},
+			who,
+			when: { type: "string", description: "The case in which they meet it." },
+			before: { type: "string", description: "What happened then, in at most 30 words." },
+			after: { type: "string", description: "What happens now, in at most 30 words." },
+			sure,
+			rests: {
+				type: "string",
+				description:
+					"likely: what it rests on that the lines don't show. unknown: what would settle it. proven: empty.",
+			},
+			cause: { type: "array", items: place },
+			path: { type: "array", items: place },
+		}),
+	},
+	{
+		name: "stays",
+		description: "Reports one thing a reviewer would fear this changes, and it does not.",
+		parameters: obj({ text: S, place }),
+	},
+	{
 		name: "verdict",
 		description: "Gives the verdict on one claim.",
 		parameters: obj(
@@ -59,7 +94,7 @@ export const TOOLS: { name: string; description: string; parameters: Schema }[] 
 				id: S,
 				verdict: {
 					type: "string",
-					enum: ["holds", "overstated", "wrong", "not_this_change", "fixed", "still", "partly"],
+					enum: ["holds", "overstated", "wrong", "not_this_change", "fixed", "gone", "still", "partly"],
 				},
 				why: { type: "string", description: "One or two sentences." },
 				place: { type: "string", description: "path:line of what decided it." },
@@ -68,6 +103,7 @@ export const TOOLS: { name: string; description: string; parameters: Schema }[] 
 				how: S,
 				fix: S,
 				weight,
+				...{ when: S, before: S, after: S, sure, rests: S },
 			},
 			["id", "verdict", "why", "place"],
 		),
@@ -114,4 +150,36 @@ These were found when the change was read before, and are not settled. Their pla
 - fixed: with the code as it is now, the steps in \`how\` end well. \`place\` is what does it.
 - still: they go wrong as before, whatever was edited near it.
 - partly: part of it is left. \`title\` says what.
+Read the code as it is now: that something was edited there proves nothing.`;
+
+export const REACH = `# Your task
+Follow what this change does to those around it, when it works as written. Two halves, linked: what it reaches in the system and outside it (code it did not touch, routes, events, stored data, settings, permissions, jobs, other programs), and what a person or a program would notice. Report each with \`effect\`.
+
+- \`cause\`: the changed line or lines that bring it about. \`path\`: the places between them and whoever meets it, in order, as they stand: a screen, a route, a command, a job. Follow callers until you are there.
+- \`sure\`: proven when the lines you name give this alone, with the \`when\` you state. likely when it rests on something they don't show, such as a framework, data or a setting: say what in \`rests\`. unknown when the change may reach there and this repository can't say what happens: \`rests\` says what would settle it.
+- Try to refute each before you report it. Did it already behave so before? Is there a guard, a flag, a fallback, a dead path? One that is invented is worse than one missed.
+- "Nothing changes for anybody" is a good answer, and the right one for code that was only moved, renamed or tidied. No refactors, tests, types or internal names.
+- A fault is no effect: others look for those.
+- One cause and one experience is one effect. What matters most comes first, twelve to fifteen at most.
+- \`stays\`: up to five things a reviewer would fear this changes, and you checked that it does not, each with the place that shows it.
+
+Report the first within your first few steps. When you have followed all of it, call \`finish\` with \`not_searched\`: what you did not follow or can't see from here, concretely.`;
+
+export const WEIGH = `# Your task
+Another reader made the claims below about what this change does to those around it. You don't know it. Check each, as someone who did not make them: read the lines it names, the code before (side "old") and now, and what stands around them. Most mistakes are in a detail: it already behaved so before, a wrong "before", a wrong number, name or condition, too broad, or \`proven\` where it rests on something the lines don't show.
+
+Give each claim a \`verdict\` as soon as you have it:
+- holds: before and now are as said, and \`sure\` is right.
+- overstated: the core holds and a detail does not. Give what changes of \`title\`, \`when\`, \`before\`, \`after\`, \`sure\` and \`rests\`, put right.
+- wrong: it does not happen. Say what prevents it.
+- not_this_change: true, and it was so before.
+A claim with \`stays\` says that something does not change: wrong when it does.
+\`same_as\`: the id of an earlier claim with the same cause and the same experience, when this is that one again.
+Do not be polite, and do not invent objections. Report nothing of your own. Give every claim a verdict, then call \`finish\`.`;
+
+export const STILL = `First those from before
+These were found when the change was read before. Their places are as the code was then. Give each a \`verdict\`:
+- still: with the code as it is now, it is still so.
+- gone: it is not so any more. \`place\` is what ended it.
+- partly: something in it is different by now. \`title\` says what.
 Read the code as it is now: that something was edited there proves nothing.`;

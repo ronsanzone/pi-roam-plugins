@@ -19,7 +19,7 @@ import { gneissPlugin } from "./plugin.ts";
 const Ways = arr(obj({ path: str(), from: str(), to: str() }));
 
 export const Reviews = gneissPlugin.remote("reviews", {
-	version: 4,
+	version: 5,
 	params: { session: SessionId },
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -47,6 +47,7 @@ export const Reviews = gneissPlugin.remote("reviews", {
 					"holdPass",
 					"briefOf",
 					"toolsOf",
+					"usesOf",
 				),
 				args: str(),
 			}),
@@ -139,6 +140,7 @@ export const Reviews = gneissPlugin.remote("reviews", {
 				found: arr(unknown()),
 				verdicts: arr(obj({ finding: str(), check: opt(unknown()), again: opt(unknown()) })),
 				unseen: arr(str()),
+				unsearched: opt(arr(str())),
 				/** No more than a sign of life: nobody is told. */
 				quiet: bool(),
 			}),
@@ -167,10 +169,12 @@ const Asked = {
 	second: Chosen,
 	/** One model is to do. */
 	one: bool(),
+	/** `Wants` of src/model/findings.ts. */
+	wants: oneOf("faults", "effects", "both"),
 };
 /** What the session's models are asked without its agent, on its worker: the only place they are. */
 export const Drawings = gneissPlugin.remote("drawings", {
-	version: 2,
+	version: 3,
 	params: { session: SessionId },
 	hostAddress: ({ session }) => Session({ session }),
 	admission: obj({}),

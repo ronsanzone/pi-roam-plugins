@@ -3,9 +3,9 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { type Left, type Place, type Plan, type Report, scopeOf } from "../model/findings.ts";
+import { type Effect, type Left, type Place, type Plan, type Report, scopeOf } from "../model/findings.ts";
 import { toRead } from "../model/order.ts";
-import { AGAIN, CHECK, FIND, TOOLS } from "../model/reading.ts";
+import { AGAIN, CHECK, FIND, REACH, STILL, TOOLS, WEIGH } from "../model/reading.ts";
 import { NOTHING, type Since, type Step } from "../model/seen.ts";
 import type { Facts, FileChange, Review, ReviewSource } from "../model/types.ts";
 import { reviewOf } from "./desk.ts";
@@ -328,16 +328,10 @@ function changeText(show: Patch[], paths: string[], shut: Set<string>, since: bo
 	].join("\n\n");
 }
 
-export interface Claim {
-	id: string;
-	title: string;
-	how: string;
-	fix?: string;
-	weight?: string;
-	at?: string[];
-}
+/** As it is put to another: what it says, and where. */
+export type Claim = { id: string } & Record<string, unknown>;
 export interface Task {
-	role: "find" | "check" | "again";
+	role: "find" | "check" | "again" | "reach" | "weigh";
 	/** The files shown in full. */
 	paths: string[];
 	/** Of several who share the change. */
@@ -359,17 +353,18 @@ export async function briefOf(id: string, task: Task): Promise<{ change: string;
 	const share = task.shared
 		? "Several readers share this change. Yours are the files shown in full: report only what starts in them, though you may read all the rest."
 		: undefined;
+	const reach = task.role === "reach" || task.role === "weigh";
 	const parts =
-		task.role === "check"
+		task.role === "check" || task.role === "weigh"
 			? [
-					CHECK,
+					reach ? WEIGH : CHECK,
 					`# The claims\n${list(task.claims ?? [])}`,
 					known && `# Claims from elsewhere, not for you to check, only for \`same_as\`\n${known}`,
 				]
 			: [
 					task.claims?.length &&
-						`# ${AGAIN}\n\n${list(task.claims)}\n\nThen read the new lines for faults of their own.`,
-					FIND,
+						`# ${reach ? STILL : AGAIN}\n\n${list(task.claims)}\n\nThen ${reach ? "follow what the new lines do." : "read the new lines for faults of their own."}`,
+					reach ? REACH : FIND,
 					share,
 					known && `# Known already: do not report these again, in other words either\n${known}`,
 				];
@@ -388,6 +383,8 @@ export interface Told {
 	text: string;
 	failed?: true;
 	finding?: Report;
+	effect?: Omit<Effect, "id" | "pass" | "by" | "at">;
+	stays?: { title: string; places: Place[] };
 }
 
 /** Does what a reader asks for, each call by itself. */
@@ -413,12 +410,16 @@ export async function toolsOf(id: string, calls: Call[], since?: string): Promis
 					case "diff":
 						return { text: diff(await toShow(found, since), shut, args as never) };
 					case "finding":
-						return await place(found, shut, args as never, since);
+						return await finding(found, shut, args as never, since);
+					case "effect":
+						return await effect(found, shut, args as never, since);
+					case "stays":
+						return await stays(found, shut, args as never, since);
 				}
 				return { text: "Done." };
 			} catch (error) {
 				// What was found must not get lost for a fault of ours, as if nothing had been found.
-				if (name === "finding") throw error;
+				if (name === "finding" || name === "effect" || name === "stays") throw error;
 				return { text: `Not done: ${(error as Error).message.slice(0, 300)}`, failed: true };
 			}
 		}),
@@ -544,18 +545,30 @@ function diff(show: Patch[], shut: Set<string>, { path, piece = 1 }: { path: str
 	return `${text.slice((at - 1) * PIECE, at * PIECE) || "No line changed."}${pieces > 1 ? `\n[piece ${at} of ${pieces}]` : ""}`;
 }
 
-/** Keeps a report when each of its places says what it is said to, and the change is what brings it in. */
-async function place(
-	found: { review: Review; patches: FilePatch[] },
+interface Named {
+	file: string;
+	line: number;
+	side: "old" | "new";
+	quote: string;
+}
+type Opened = { review: Review; patches: FilePatch[] };
+const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
+const refused = (wrong: string[]): Told => ({
+	text: `Not kept. ${wrong.join("; ")}. Put it right and report it again.`,
+	failed: true,
+});
+
+/** The places a report names, each where its words stand; what is wrong with the others goes into `wrong`. */
+async function placesOf(
+	{ review, patches }: Opened,
 	shut: Set<string>,
-	given: Omit<Report, "places"> & { places: { file: string; line: number; side: "old" | "new"; quote: string }[] },
-	since?: string,
-): Promise<Told> {
-	const { review, patches } = found;
+	given: Named[],
+	since: string | undefined,
+	wrong: string[],
+): Promise<Place[]> {
 	const plain = (s: string) => s.replace(/\s+/g, " ").trim();
-	const wrong: string[] = [];
 	const places: Place[] = [];
-	const show = since === undefined ? patches : await toShow(found, since);
+	const show = since === undefined ? patches : await toShow({ review, patches }, since);
 	const edited = (path: string, side: "old" | "new", line: number): boolean => {
 		const patch = show.find((p) => p.file.path === path || (side === "old" && p.file.oldPath === path));
 		if (!patch) return false;
@@ -567,7 +580,7 @@ async function place(
 		const { added, deleted } = numbered(patch.text);
 		return (side === "old" ? deleted : added).has(line);
 	};
-	for (const p of given.places.slice(0, 8)) {
+	for (const p of given) {
 		const read = await linesOf(review.source, shut, p.file, p.side);
 		if (typeof read === "string") {
 			wrong.push(`${p.file}: ${read}`);
@@ -590,17 +603,74 @@ async function place(
 			...(edited(path, p.side, line) ? { changed: true as const } : {}),
 		});
 	}
+	return places;
+}
+/** A note about it belongs on a changed line: only those are in the code one reads. */
+function leading(places: Place[]): Place[] {
+	const at = places.findIndex((p) => p.changed);
+	return at < 0 ? places : [places[at]!, ...places.slice(0, at), ...places.slice(at + 1)];
+}
+
+/** Keeps a report when each of its places says what it is said to, and the change is what brings it in. */
+async function finding(
+	found: Opened,
+	shut: Set<string>,
+	given: Omit<Report, "places"> & { places: Named[] },
+	since?: string,
+): Promise<Told> {
+	const wrong: string[] = [];
+	const places = await placesOf(found, shut, given.places.slice(0, 8), since, wrong);
 	if (!given.places.length) wrong.push("name at least one place");
 	else if (!wrong.length && !places.some((p) => p.changed))
 		wrong.push("no place is a changed line: name the changed line that brings it in, or leave it out");
-	if (wrong.length) return { text: `Not kept. ${wrong.join("; ")}. Put it right and report it again.`, failed: true };
-	// A note about it belongs on a changed line: only those are in the code one reads.
-	const lead = places.findIndex((p) => p.changed);
-	places.unshift(...places.splice(lead, 1));
+	if (wrong.length) return refused(wrong);
 	const { title, how, fix, weight } = given;
-	const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
+	const report = { title: cut(title, 300), how: cut(how, 2000), fix: cut(fix, 1000), weight };
+	return { text: "Kept.", finding: { ...report, places: leading(places).slice(0, 5) } };
+}
+
+/** The same of an effect: a changed line brings it about, and every step of the way is there. */
+async function effect(
+	found: Opened,
+	shut: Set<string>,
+	given: Pick<Effect, "title" | "who" | "when" | "before" | "after" | "sure" | "rests"> & {
+		cause: Named[];
+		path: Named[];
+	},
+	since?: string,
+): Promise<Told> {
+	const wrong: string[] = [];
+	const cause = await placesOf(found, shut, given.cause.slice(0, 4), since, wrong);
+	const path = await placesOf(found, shut, given.path.slice(0, 6), since, wrong);
+	if (!wrong.length && !cause.some((p) => p.changed))
+		wrong.push("no cause is a changed line: name the changed line that brings it about, or leave it out");
+	if (given.sure !== "proven" && !given.rests.trim())
+		wrong.push("say in `rests` what it rests on, or what would settle it");
+	if (wrong.length) return refused(wrong);
+	const { who, sure } = given;
 	return {
 		text: "Kept.",
-		finding: { title: cut(title, 300), how: cut(how, 2000), fix: cut(fix, 1000), weight, places: places.slice(0, 5) },
+		effect: {
+			...{
+				kind: "effect",
+				title: cut(given.title, 300),
+				who,
+				sure,
+				rests: sure === "proven" ? "" : cut(given.rests, 600),
+			},
+			...{ when: cut(given.when, 500), before: cut(given.before, 600), after: cut(given.after, 600) },
+			...{ places: [...leading(cause), ...path], causes: cause.length },
+		},
 	};
+}
+
+async function stays(
+	found: Opened,
+	shut: Set<string>,
+	{ text, place }: { text: string; place: Named },
+	since?: string,
+): Promise<Told> {
+	const wrong: string[] = [];
+	const places = await placesOf(found, shut, [place], since, wrong);
+	return wrong.length ? refused(wrong) : { text: "Kept.", stays: { title: cut(text, 400), places } };
 }

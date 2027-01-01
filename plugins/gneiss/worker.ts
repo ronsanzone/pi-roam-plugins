@@ -237,8 +237,8 @@ export default defineFacet((host, self) => {
 				now: () => now.drawing,
 				offer: async (asked, ctx) => (await prepared(asked as Ask, ctx)).offer as never,
 				readBy: async ({ pass: id, ...asked }, ctx) => {
-					const { open, set, offer, place, scope, since, most } = await prepared(asked as Ask, ctx);
-					const { first, plan } = offer;
+					const { open, set, offer, place, scope, faults, effects, most } = await prepared(asked as Ask, ctx);
+					const { first, plan, wants } = offer;
 					let { second, alone } = offer;
 					await seat(first!, open, set.main, ctx);
 					if (second)
@@ -253,9 +253,11 @@ export default defineFacet((host, self) => {
 						...{ id, kind: asked.kind, at, session, code, scope, first: first!, readers: [], state: "reading" },
 						...(second ? { second } : {}),
 						...(alone ? { alone } : {}),
+						read: wants === "effects" || asked.kind === "check" ? [] : faults.slices.flat(),
+						...(wants === "faults" || asked.kind === "check" ? {} : { wide: effects.slices.flat() }),
 						...{
 							touched: at,
-							read: asked.kind === "check" ? [] : plan.slices.flat(),
+							wants,
 							left: plan.left,
 							unseen: [],
 						},
@@ -268,8 +270,7 @@ export default defineFacet((host, self) => {
 						const input: PassInput = {
 							...{ session, at: asked.at, id: asked.id, place, pass: id, kind: asked.kind, first: first!, most },
 							...(second ? { second } : {}),
-							...(since ? { since } : {}),
-							slices: plan.slices,
+							...{ ...faults, wants, wide: effects },
 						};
 						tasks[id] = (await tx.createTask(PassTask, input, {
 							ownership: { kind: "conversation" },

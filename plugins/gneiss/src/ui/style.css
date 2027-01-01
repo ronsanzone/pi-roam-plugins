@@ -2582,6 +2582,104 @@
 		color: var(--soft);
 		font-weight: 500;
 	}
+	.finds-tabs {
+		display: flex;
+		align-self: stretch;
+		gap: 18px;
+		margin-right: auto;
+	}
+	.finds-tabs button {
+		min-height: 50px;
+		color: var(--soft);
+		font-weight: 600;
+		white-space: nowrap;
+		border-block: 2px solid transparent;
+	}
+	.finds-tabs [aria-selected="true"] {
+		color: var(--ink);
+		border-bottom-color: var(--way);
+	}
+	.finds-tabs small {
+		margin-left: 5px;
+		font-size: 13px;
+		font-weight: 500;
+		color: var(--soft);
+	}
+	.finds > footer .keep {
+		display: inline-block;
+	}
+	.finds .some {
+		margin-top: 8px;
+	}
+	.finds-rows [aria-hidden],
+	.finds-rows button:disabled::after {
+		display: none;
+	}
+	/* How sure it is: full, half, or an open ring. */
+	.finds .sure {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		font-style: normal;
+		font-size: 14px;
+		color: var(--soft);
+	}
+	.sure i {
+		flex: none;
+		width: 9px;
+		height: 9px;
+		border-radius: 50%;
+		border: 1.6px solid var(--way);
+	}
+	.sure[data-sure="proven"] i {
+		background: var(--way);
+	}
+	.sure[data-sure="likely"] i {
+		background: linear-gradient(90deg, var(--way) 50%, transparent 50%);
+	}
+	.sure[data-sure="wait"] i {
+		border: 1.6px dashed var(--edge);
+	}
+	.finds-what {
+		margin: 14px 0 0;
+	}
+	.finds .choice {
+		display: flex;
+		gap: 12px;
+		padding: 10px 0;
+		min-height: 44px;
+	}
+	.finds .choice input {
+		flex: none;
+		width: 20px;
+		height: 20px;
+		margin-top: 1px;
+		accent-color: var(--way);
+	}
+	.finds .choice span span {
+		display: block;
+		color: var(--soft);
+		font-size: 14px;
+	}
+	.stay {
+		margin-top: 22px;
+	}
+	.stay .around,
+	.finds h2 ~ .around {
+		margin-top: 9px;
+	}
+	.causes {
+		display: block;
+		width: 100%;
+		max-width: 640px;
+		padding: 9px 14px;
+		font-family: var(--sans, system-ui);
+		font-size: 14px;
+		line-height: 1.4;
+		color: var(--way);
+		white-space: normal;
+		text-align: left;
+	}
 	.readers {
 		list-style: none;
 		padding: 0;
@@ -3357,6 +3455,20 @@
 		.finds-body {
 			padding: 12px 14px 20px;
 		}
+		.finds-tabs {
+			gap: 10px;
+			font-size: 14px;
+		}
+		.finds-tabs small {
+			display: none;
+		}
+		.finds > header {
+			padding: 0 2px 0 12px;
+			gap: 0;
+		}
+		.finds > footer .keep::first-letter {
+			text-transform: uppercase;
+		}
 		.finds-rows {
 			margin-inline: -14px;
 		}
@@ -3366,10 +3478,12 @@
 		.finds > footer {
 			padding: 5px 10px;
 			flex-wrap: nowrap;
-			font-size: 14px;
+			gap: 6px;
+			font-size: 13px;
 		}
 		.finds > footer button {
-			padding: 0 6px;
+			padding: 0 4px;
+			min-width: 0;
 			min-height: 40px !important;
 		}
 		.finds > footer button > span,

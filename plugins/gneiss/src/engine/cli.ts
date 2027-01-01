@@ -9,6 +9,7 @@ import { filmBrief } from "./film.ts";
 import { briefOf, holdPass, planOf, toolsOf } from "./reading.ts";
 import { roundText } from "./round.ts";
 import { type Mended, TOUR_SCHEMA, TOUR_SYSTEM, tourBrief } from "./tour.ts";
+import { usesOf } from "./uses.ts";
 
 /** The engine as a program: a name and its arguments as JSON in, `{ ok }` or `{ error }` out, zipped, on one line. */
 const does: Record<string, (...args: never[]) => Promise<unknown>> = {
@@ -31,6 +32,8 @@ const does: Record<string, (...args: never[]) => Promise<unknown>> = {
 	holdPass,
 	briefOf,
 	toolsOf,
+	/** Who uses what changed, without a model. */
+	usesOf,
 	translate: desk.translate,
 	filmBrief: async (id: string) => filmBrief((await desk.reviewOf(id)).review),
 	keepFilm: async (id: string, film: Film) => ({

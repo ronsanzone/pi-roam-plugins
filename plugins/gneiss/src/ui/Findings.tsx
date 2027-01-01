@@ -1,6 +1,8 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
+	bySure,
 	byWeight,
+	type Claimed,
 	type Finding,
 	LIVE,
 	type Model,
@@ -8,17 +10,22 @@ import {
 	type Pass,
 	type Place,
 	QUIET,
+	type Reached,
+	type Reader,
 	type Standing,
 	said,
 	scopeOf,
+	shownTo,
 	standingOf,
+	type Wants,
 } from "../model/findings.ts";
 import { num, Prose } from "./bits.tsx";
 import type { Asked } from "./host.ts";
+import { ReachPage } from "./Reach.tsx";
 import { useDesk } from "./state.tsx";
 
-const files = (n: number) => `${num(n)} ${n === 1 ? "file" : "files"}`;
-const lines = (n: number) => `${num(n)} ${n === 1 ? "line" : "lines"}`;
+export const files = (n: number) => `${num(n)} ${n === 1 ? "file" : "files"}`;
+export const lines = (n: number) => `${num(n)} ${n === 1 ? "line" : "lines"}`;
 const plain = (error: Error) => error.message.replace(/^gneiss: /, "");
 const WEIGHT = { serious: "Serious", ordinary: "Ordinary", small: "Small" };
 
@@ -26,30 +33,52 @@ const WEIGHT = { serious: "Serious", ordinary: "Ordinary", small: "Small" };
 export function useFinds() {
 	const { finds, notes, review, index } = useDesk();
 	return useMemo(() => {
-		const { passes, findings } = finds;
+		const { passes, findings, reached } = finds;
 		const there = new Set(notes.map((n) => n.id));
-		const of = new Map<string, Standing>(findings.map((f) => [f.id, standingOf(f, (n) => there.has(n))]));
+		const all: (Finding | Reached)[] = [...findings, ...reached];
+		const of = new Map<string, Standing>(all.map((f) => [f.id, standingOf(f, (n) => there.has(n))]));
 		const some = (...which: Standing[]) => findings.filter((f) => which.includes(of.get(f.id)!)).sort(byWeight);
 		const last = passes.at(-1);
 		const live = LIVE(last) ? last : undefined;
 		const code = `${review.source.base} ${review.source.tree}`;
 		const scope = scopeOf(review.source.scope);
-		const read = passes.filter((p) => p.state !== "failed" && p.read.length > 0 && p.scope === scope);
-		const seen = new Set(read.flatMap((p) => p.read));
+		const ofScope = passes.filter((p) => p.state !== "failed" && p.scope === scope);
 		const still = (paths: string[]) => [...new Set(paths)].filter((p) => index.file.has(p));
-		// What had no room, and has not been read since.
-		const rest = still(read.flatMap((p) => p.left.full)).filter((p) => !seen.has(p));
-		const tests = still(read.flatMap((p) => p.left.tests));
+		/** For one kind of reader, by the files it had. */
+		const line = (wants: "faults" | "effects") => {
+			const had = (p: Pass) => shownTo(p, wants).files;
+			const read = ofScope.filter((p) => had(p).length > 0);
+			const seen = new Set(read.flatMap(had));
+			return {
+				/** So much of it as is open was read. */
+				read: read.length > 0,
+				/** Nobody who read it broke off. */
+				through: read.every((p) => shownTo(p, wants).through),
+				/** The last that looked for this. */
+				last: passes.findLast((p) =>
+					wants === "faults" ? p.wants !== "effects" : p.wants && p.wants !== "faults",
+				),
+				/** The code went on since it was read. */
+				newer: live === undefined && read.length > 0 && read.at(-1)!.code !== code,
+				/** What had no room, and has not been read since. */
+				rest: still(read.flatMap((p) => p.left.full)).filter((p) => !seen.has(p)),
+				tests: still(read.flatMap((p) => p.left.tests)),
+				shown: still([...seen]),
+			};
+		};
 		const open = some("open");
 		const waiting = some("unchecked");
 		const order = [...open, ...waiting, ...some("fixed", "kept", "done", "dropped", "refused")];
+		const effects = reached.filter((e) => e.kind === "effect").filter((e) => of.get(e.id) !== "same");
+		const stays = reached.filter((e) => e.kind === "same").filter((e) => of.get(e.id) !== "same");
 		return {
-			...{ of, some, last, live, open, waiting, order, rest, tests },
-			/** So much of it as is open was read. */
-			read: read.length > 0,
-			/** The code went on since it was read. */
-			newer: live === undefined && read.length > 0 && read.at(-1)!.code !== code,
+			...{ of, some, last, live, open, waiting, order, effects, stays },
+			faults: line("faults"),
+			reach: line("effects"),
 			count: findings.filter((f) => of.get(f.id) !== "same").length,
+			/** Those that stand, or may: what was refused or struck out is no effect, and one that ended is none any more. */
+			standing: effects.filter((e) => ["open", "unchecked", "kept"].includes(of.get(e.id)!)).sort(bySure),
+			unweighed: [...effects, ...stays].filter((e) => of.get(e.id) === "unchecked"),
 		};
 	}, [finds, notes, review, index]);
 }
@@ -57,24 +86,31 @@ export function useFinds() {
 /** The way in, in words that say how far it is. */
 export function FindsButton({ main }: { main: boolean }) {
 	const { go, review, finds } = useDesk();
-	const { live, open, waiting, newer, count } = useFinds();
+	const { live, open, waiting, faults, count } = useFinds();
 	// All of the code is no change that anybody could have made a mistake in.
 	if (review.source.kind === "whole") return null;
-	const to = finds.passes.length ? "list" : "ask";
+	const undecided = open.length + waiting.length;
 	const calls = main && open.length > 0;
+	const reads = live && live.wants !== "effects";
 	return (
-		<button type="button" className={calls ? "main" : "redraw"} onClick={() => go({ finds: to })}>
+		<button
+			type="button"
+			className={calls ? "main" : "redraw"}
+			onClick={() => go({ finds: finds.passes.length ? "list" : "ask" })}
+		>
 			{finds.passes.length === 0
 				? "Have it read by fresh eyes"
-				: live
+				: reads
 					? `Fresh eyes are reading${count ? `: ${count} so far` : ""}`
-					: open.length + waiting.length
-						? `Findings: ${open.length + waiting.length} to decide`
-						: newer
+					: undecided
+						? `Findings: ${undecided} to decide`
+						: faults.newer
 							? "Findings: the code went on"
 							: count
 								? "Findings"
-								: "Fresh eyes found none"}
+								: faults.read
+									? "Findings: none, which is not all clear"
+									: "Findings: nobody looked yet"}
 		</button>
 	);
 }
@@ -85,18 +121,42 @@ export function FindingsPage() {
 	const what = view.finds!;
 	const one = finds.findings.find((f) => f.id === what);
 	if (one) return <One key={one.id} finding={one} />;
-	if (what.startsWith("ask")) return <Ask key={what} kind={(what.slice(4) || "first") as Asked["kind"]} />;
-	return what === "left" ? <NotRead /> : <List />;
+	const [page, kind, wants] = what.split(" ");
+	if (page === "ask")
+		return <Ask key={what} kind={(kind || "first") as Asked["kind"]} wants={(wants || "both") as Wants} />;
+	if (what === "left") return <NotRead />;
+	return what === "list" ? <List /> : <ReachPage what={what} />;
 }
 
-function Page({
+/** The two lists, each a tap from the other. */
+function Tabs({ on }: { on: "list" | "reach" }) {
+	const { go } = useDesk();
+	const { count, standing } = useFinds();
+	const tab = (to: "list" | "reach", name: string, n: number) => (
+		<button type="button" role="tab" aria-selected={on === to} onClick={() => go({ finds: to })}>
+			{name}
+			{n > 0 && <small>{num(n)}</small>}
+		</button>
+	);
+	return (
+		<div role="tablist" className="finds-tabs">
+			{tab("list", "Findings", count)}
+			{tab("reach", "Blast radius", standing.length)}
+		</div>
+	);
+}
+
+export function Page({
 	title,
+	tabs,
 	count,
 	back = "list",
 	foot,
 	children,
 }: {
 	title: string;
+	/** In place of the title: one of the two lists. */
+	tabs?: "list" | "reach";
 	count?: string | undefined;
 	/** Where the arrow leads; `null` where there is nothing before it. */
 	back?: string | null;
@@ -114,7 +174,7 @@ function Page({
 						</svg>
 					</button>
 				)}
-				<b>{title}</b>
+				{tabs ? <Tabs on={tabs} /> : <b>{title}</b>}
 				{count && <span>{count}</span>}
 				<button type="button" className="quiet" onClick={() => go({ finds: undefined })}>
 					Close
@@ -129,7 +189,7 @@ function Page({
 }
 
 /** Runs what may fail, once at a time. */
-function useWork() {
+export function useWork() {
 	const [busy, setBusy] = useState(false);
 	const [failed, setFailed] = useState<string>();
 	const work = (what: () => Promise<void>) => {
@@ -156,8 +216,8 @@ const TITLES = {
 	check: "What was found gets checked",
 };
 const ABOUT = {
-	first: "They look for what goes wrong. They only read: nothing of the code is run. What they find is checked by another one, and waits for your word.",
-	new: "They look at only the new edits. One says of each finding that is not settled whether it is fixed or still there.",
+	first: "They only read: nothing of the code is run. What they say is checked by another one, and waits for your word.",
+	new: "They look at only the new edits, and say what of the last time is still so.",
 	rest: "These files had no room the last time.",
 	check: "One that made none of these findings tries to refute each.",
 };
@@ -165,10 +225,10 @@ const ABOUT = {
 /** Whom one chose and has not sent yet: Pi puts the page up anew when a phone is turned. */
 const choices = new Map<string, Asked>();
 
-function Ask({ kind }: { kind: Asked["kind"] }) {
+function Ask({ kind, wants }: { kind: Asked["kind"]; wants: Wants }) {
 	const { offer, readBy, go, finds, review } = useDesk();
-	const chosen = `${review.place} ${kind}`;
-	const [asked, setAsked] = useState<Asked>(() => choices.get(chosen) ?? { kind });
+	const chosen = `${review.place} ${kind} ${wants}`;
+	const [asked, setAsked] = useState<Asked>(() => choices.get(chosen) ?? { kind, wants });
 	const [told, setTold] = useState<Offer>();
 	const [failed, setFailed] = useState<string>();
 	const [name] = useState(() => crypto.randomUUID());
@@ -195,8 +255,17 @@ function Ask({ kind }: { kind: Asked["kind"] }) {
 			...(told?.second ? { second: told.second } : { one: true }),
 			...to,
 		}));
-	const back = finds.passes.length ? "list" : null;
+	const home = wants === "effects" ? "reach" : "list";
+	const back = finds.passes.length ? home : null;
 	const { plan, first, second } = told ?? {};
+	const looks = asked.wants !== "effects";
+	const follows = asked.wants !== "faults";
+	/** One of the two, on or off; the last one stays on. */
+	const toggle = (to: "faults" | "effects") => {
+		const now = { faults: looks, effects: follows, [to]: !(to === "faults" ? looks : follows) };
+		if (now.faults || now.effects)
+			setAsked({ ...asked, wants: now.faults && now.effects ? "both" : now.faults ? "faults" : "effects" });
+	};
 	const nothing = plan && !plan.slices.length && kind !== "check" && kind !== "new";
 	const who = second ? `${first!.name} and ${second.name}` : first?.name;
 	return (
@@ -211,11 +280,14 @@ function Ask({ kind }: { kind: Asked["kind"] }) {
 					onClick={() =>
 						start.work(async () => {
 							await readBy(
-								{ kind, first: told!.first!, ...(told!.second ? { second: told!.second } : { one: true }) },
+								{
+									...{ kind, wants: told!.wants, first: told!.first! },
+									...(told!.second || !looks ? { second: told!.second } : { one: true }),
+								},
 								name,
 							);
 							choices.delete(chosen);
-							go({ finds: "list" });
+							go({ finds: asked.wants === "effects" ? "reach" : home });
 						})
 					}
 				>
@@ -228,6 +300,24 @@ function Ask({ kind }: { kind: Asked["kind"] }) {
 			{failed && <p className="failed">{failed}</p>}
 			{start.failed && <p className="failed">Not started: {start.failed}</p>}
 			{!told && !failed && <p className="soft">Working out what it takes…</p>}
+			{wants === "both" && (
+				<div className="finds-what">
+					<label className="choice">
+						<input type="checkbox" checked={looks} onChange={() => toggle("faults")} />
+						<span>
+							<b>Findings</b>
+							<span>What goes wrong, how, and the fix. They find some faults, not all.</span>
+						</span>
+					</label>
+					<label className="choice">
+						<input type="checkbox" checked={follows} onChange={() => toggle("effects")} />
+						<span>
+							<b>Blast radius</b>
+							<span>What the change reaches, and what people notice.</span>
+						</span>
+					</label>
+				</div>
+			)}
 			{told && plan && (
 				<>
 					<h3>Who reads</h3>
@@ -244,14 +334,17 @@ function Ask({ kind }: { kind: Asked["kind"] }) {
 							))}
 						</select>
 					</label>
-					{kind !== "check" ? (
+					{kind !== "check" && looks ? (
 						<label className="who">
 							<select
 								aria-label="Second model"
 								value={key(second)}
 								onChange={(e) => {
 									const to = pick(e.target.value);
-									setAsked({ kind, first: first!, ...(to ? { second: to } : { one: true }) });
+									setAsked({
+										...{ kind, wants: asked.wants, first: first! },
+										...(to ? { second: to } : { one: true }),
+									});
 								}}
 							>
 								<option value="">No second one</option>
@@ -266,6 +359,9 @@ function Ask({ kind }: { kind: Asked["kind"] }) {
 						</label>
 					) : null}
 					{told.alone && <p className="soft">{told.alone}</p>}
+					{looks && follows && kind !== "check" && second && (
+						<p className="soft">Both look for faults, and {first!.name} also follows the blast radius.</p>
+					)}
 					<h3>What it sends</h3>
 					{kind === "check" ? (
 						<p>
@@ -277,7 +373,7 @@ function Ask({ kind }: { kind: Asked["kind"] }) {
 						<p>
 							{plan.lines
 								? `${lines(plan.lines)} of the change in ${files(plan.slices.flat().length)}`
-								: "The open findings"}
+								: "What is open from the last time"}
 							, and what the readers open of the repository, to {who}.
 						</p>
 					)}
@@ -317,7 +413,7 @@ const some = (paths: string[]) =>
 // ---- what there is
 
 /** The time, again every few seconds while somebody reads. */
-function useNow(on: boolean): number {
+export function useNow(on: boolean): number {
 	const [now, setNow] = useState(Date.now);
 	useEffect(() => {
 		if (!on) return;
@@ -326,18 +422,17 @@ function useNow(on: boolean): number {
 	}, [on]);
 	return Math.max(now, on ? 0 : Date.now());
 }
-const clock = (ms: number) => {
+export const clock = (ms: number) => {
 	const s = Math.max(0, Math.round(ms / 1000));
 	return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const names = (pass: Pass) => {
-	const all = [...new Set(pass.readers.filter((r) => r.role !== "check").map((r) => r.model.name))];
-	return all.length ? all.join(" and ") : pass.first.name;
-};
+export const names = (pass: Pass, roles: Reader["role"][] = ["find", "again"]) =>
+	[...new Set(pass.readers.filter((r) => roles.includes(r.role)).map((r) => r.model.name))].join(" and ");
 
 function List() {
-	const { go, finds, stopReading } = useDesk();
-	const { some, last, live, open, waiting, newer, rest, tests, count, read } = useFinds();
+	const { go, finds, index, stopReading } = useDesk();
+	const { some, live, open, waiting, faults, count } = useFinds();
+	const { newer, rest, read, shown, last, through } = faults;
 	const now = useNow(live !== undefined);
 	const { busy, failed, work } = useWork();
 	const quiet = live !== undefined && now - live.touched > QUIET;
@@ -355,11 +450,14 @@ function List() {
 	] as const;
 	const cost = finds.passes.reduce((n, p) => n + p.readers.reduce((m, r) => m + r.cost, 0), 0);
 	const next = newer ? "new" : rest.length ? "rest" : undefined;
+	// What is new for both is read for both, at one price.
+	const { reach } = useFinds();
+	const nextWants = (next === "new" ? reach.newer : reach.rest.length > 0) ? "both" : "faults";
 	return (
 		<Page
 			title="Findings"
+			tabs="list"
 			back={null}
-			count={count ? num(count) : undefined}
 			foot={
 				live ? (
 					<>
@@ -377,13 +475,13 @@ function List() {
 							<button
 								type="button"
 								className={todo ? "line" : "main"}
-								onClick={() => go({ finds: `ask ${next}` })}
+								onClick={() => go({ finds: `ask ${next} ${nextWants}` })}
 							>
 								{next === "new" ? "Read what is new" : "Read the rest"}
 							</button>
 						)}
 						{waiting.length > 0 && !open.length && (
-							<button type="button" className="main" onClick={() => go({ finds: "ask check" })}>
+							<button type="button" className="main" onClick={() => go({ finds: "ask check faults" })}>
 								Check {waiting.length === 1 ? "it" : `these ${waiting.length}`}
 							</button>
 						)}
@@ -392,8 +490,12 @@ function List() {
 								Decide on {open.length}
 							</button>
 						)}
-						{!next && !todo && last && (
-							<button type="button" className="line" onClick={() => go({ finds: "ask" })}>
+						{!next && !todo && (
+							<button
+								type="button"
+								className={read ? "line" : "main"}
+								onClick={() => go({ finds: read ? "ask" : "ask first faults" })}
+							>
 								{read ? "Have it read again" : "Have this read"}
 							</button>
 						)}
@@ -405,7 +507,29 @@ function List() {
 			{quiet && (
 				<p className="failed">No word from the readers for {Math.round((now - live.touched) / 60_000)} minutes.</p>
 			)}
-			{live ? <Progress pass={live} /> : last && <Told pass={last} newer={newer} cost={cost} found={count} />}
+			{live ? <Progress pass={live} /> : last && <Told pass={last} newer={newer} cost={cost} />}
+			{read ? (
+				<p className="some">
+					{count === 0 && !live && (
+						<b>
+							{through
+								? "They found no fault, which is not all clear."
+								: "No fault so far, but not all of it was read."}{" "}
+						</b>
+					)}
+					They were shown {files(shown.length)} of {num(index.file.size)}, and find some faults, not all: in trials
+					about half of those that were known.
+				</p>
+			) : (
+				!live && (
+					<>
+						<h1>Nobody looked for faults here yet</h1>
+						<p className="soft">
+							Agents that did not write the change can, and another one checks what they find.
+						</p>
+					</>
+				)
+			)}
 			{groups.map(([title, list]) =>
 				list.length ? (
 					<div key={title}>
@@ -414,12 +538,12 @@ function List() {
 					</div>
 				) : null,
 			)}
-			{last && !live && (
+			{last && !live && read && (
 				<ul className="finds-rows apart">
 					<li>
 						<button type="button" onClick={() => go({ finds: "left" })}>
 							<b>What was not read</b>
-							<span>{notRead(finds.passes, rest, tests)}</span>
+							<span>{notRead(finds.passes, rest, faults.tests)}</span>
 						</button>
 					</li>
 				</ul>
@@ -438,7 +562,14 @@ const notRead = (passes: Pass[], rest: string[], tests: string[]) => {
 	return `${words[0]!.toUpperCase()}${words.slice(1)}`;
 };
 
-function Progress({ pass }: { pass: Pass }) {
+const DOES = {
+	find: "looks for faults",
+	again: "looks what is fixed, and for new faults",
+	check: "checks what was found",
+	reach: "follows what it reaches",
+	weigh: "checks the effects",
+};
+export function Progress({ pass }: { pass: Pass }) {
 	const STATE = { waiting: "waits", reading: "", done: "done", stopped: "stopped", failed: "could not go on" };
 	return (
 		<ul className="readers" aria-live="polite">
@@ -447,15 +578,12 @@ function Progress({ pass }: { pass: Pass }) {
 					<i />
 					<b>{r.model.name}</b>
 					<span>
+						{DOES[r.role]}
 						{r.state === "reading"
 							? r.doing
-								? `${r.role === "check" ? "checks" : "reads"} ${r.doing}`
-								: r.role === "check"
-									? `checks ${r.claims} ${r.claims === 1 ? "finding" : "findings"}`
-									: r.files
-										? `reads ${files(r.files)}`
-										: "reads"
-							: `${STATE[r.state]}${r.why ? `: ${r.why}` : ""}`}
+								? `: ${r.doing}`
+								: ""
+							: `, ${STATE[r.state]}${r.why ? `: ${r.why}` : ""}`}
 					</span>
 				</li>
 			))}
@@ -464,7 +592,17 @@ function Progress({ pass }: { pass: Pass }) {
 	);
 }
 
-function Told({ pass, newer, cost, found }: { pass: Pass; newer: boolean; cost: number; found: number }) {
+export function Told({
+	pass,
+	newer,
+	cost,
+	roles,
+}: {
+	pass: Pass;
+	newer: boolean;
+	cost: number;
+	roles?: Reader["role"][];
+}) {
 	const at = new Date(pass.ended ?? pass.at);
 	const today = at.toDateString() === new Date().toDateString();
 	const when = at.toLocaleString(undefined, {
@@ -473,13 +611,14 @@ function Told({ pass, newer, cost, found }: { pass: Pass; newer: boolean; cost: 
 	});
 	return (
 		<>
-			{found === 0 && pass.state === "done" && <h1>They found no fault. That is no proof that there is none.</h1>}
 			<p className="soft">
 				{pass.state === "failed"
 					? "Could not be read"
 					: pass.state === "stopped"
 						? "Stopped"
-						: `Read by ${names(pass)}`}
+						: names(pass, roles)
+							? `Read by ${names(pass, roles)}`
+							: "Checked"}
 				, {when}. {cost >= 0.01 ? `${cost < 0.1 ? "Under $0.10" : `$${cost.toFixed(2)}`} at list price. ` : ""}
 				{newer && "The code went on since."}
 			</p>
@@ -534,7 +673,7 @@ function Rows({ list }: { list: readonly Finding[] }) {
 	);
 }
 /** A sentence with names of code in it. */
-const Words = ({ text }: { text: string }) =>
+export const Words = ({ text }: { text: string }) =>
 	text
 		.split(/`([^`]+)`/)
 		// biome-ignore lint/suspicious/noArrayIndexKey: pieces of one sentence
@@ -718,8 +857,8 @@ function One({ finding }: { finding: Finding }) {
 }
 
 /** Its places, the first where it is by now: a note is begun on the code of today. */
-function lead(
-	f: Finding,
+export function lead(
+	f: Claimed,
 	at: { path: string; line: number; side: "old" | "new"; content?: string } | undefined,
 ): Place[] {
 	const [first, ...rest] = f.places;
@@ -727,14 +866,14 @@ function lead(
 	return [{ ...first, path: at.path, line: at.line, side: at.side, content: at.content }, ...rest];
 }
 
-function Around({ place, show }: { place: Place; show: (() => void) | undefined }) {
+export function Around({ place, show, tag }: { place: Place; show: (() => void) | undefined; tag?: string }) {
 	const { path, side, line, around, changed } = place;
 	const from = around?.from ?? line;
 	return (
 		<div className="around">
 			<header>
 				<span title={path}>{path.split("/").slice(-2).join("/")}</span>
-				{side === "old" && <em>before</em>}
+				{tag ? <em>{tag}</em> : side === "old" && <em>before</em>}
 				{show && (
 					<button type="button" className="redraw" onClick={show}>
 						Open
@@ -758,7 +897,7 @@ function Around({ place, show }: { place: Place; show: (() => void) | undefined 
 
 function NotRead() {
 	const { finds } = useDesk();
-	const { rest, tests } = useFinds();
+	const { rest, tests } = useFinds().faults;
 	const { passes } = finds;
 	const all = (which: "shut" | "partly") => [...new Set(passes.flatMap((p) => p.left[which]))];
 	const [shut, partly] = [all("shut"), all("partly")];
