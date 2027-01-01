@@ -11,6 +11,7 @@ import {
 } from "react";
 import { checkAtlas, type Drawn } from "../engine/atlas-model.ts";
 import type { Followed } from "../engine/follow.ts";
+import { isDocument } from "../model/blocks.ts";
 import type { Film } from "../model/film.ts";
 import type { Loop } from "../model/loop.ts";
 import { type Anchor, applyMark, type MarkOp, type Note, stateOf } from "../model/marks.ts";
@@ -27,7 +28,8 @@ export interface View {
 	/** Counts up so that going to the same place twice scrolls there twice. */
 	jump: number;
 	/** `since`: the code again, as no more than what is new since it was read. */
-	tab: "contracts" | "code" | "since";
+	/** `doc`: its documents, as one reads them. */
+	tab: "contracts" | "code" | "since" | "doc";
 	flow?: string;
 	step: number;
 	sequence: boolean;
@@ -145,6 +147,8 @@ interface Desk {
 	showRound(): Promise<void>;
 	/** Starts a note, or opens the one that is there. */
 	annotate(anchor: Anchor, question?: string): void;
+	/** Whether the open part shows its documents: asked for, or there is nothing else in it. */
+	inDoc: boolean;
 	openNote: string | undefined;
 	setOpenNote(id: string | undefined): void;
 	/** The size asked for the open note; until then it is as suits the screen. */
@@ -538,7 +542,7 @@ function Desk({
 				part: index.partOf.get(path)!,
 				path,
 				symbol: index.symbol.has(id) ? id : undefined,
-				tab: "code",
+				tab: isDocument(path) ? "doc" : "code",
 				layer: undefined,
 			});
 		},
@@ -604,6 +608,11 @@ function Desk({
 			await look().catch(() => {});
 		}
 	};
+	const inside = (view.part && index.part.get(view.part)?.files) || [];
+	const real = inside.filter((f) => !index.file.get(f)?.noise);
+	const inDoc =
+		inside.some(isDocument) &&
+		(view.tab === "doc" || (view.tab !== "code" && real.length > 0 && real.every(isDocument)));
 	const drafts = kept.filter((n) => stateOf(n) === "draft" && !n.going);
 	const settle = async (work: Promise<unknown>) => {
 		try {
@@ -684,6 +693,7 @@ function Desk({
 			if (question && !note.messages.length) void ask(note, question).catch(() => {});
 			else if (!there) setDraft(note);
 		},
+		inDoc,
 		openNote,
 		large,
 		finishing,

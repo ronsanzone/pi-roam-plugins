@@ -14,6 +14,9 @@ export type Anchor =
 			quote: string;
 			/** The content these lines are of, as `FileChange.old` and `now` have it. */
 			content?: string;
+			/** Chosen in a rendered document: what one read there, and which of several alike in these lines, from 0. */
+			words?: string;
+			nth?: number;
 	  };
 
 /** What an agent says became of a note, and what git shows of it. */

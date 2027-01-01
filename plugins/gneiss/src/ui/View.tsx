@@ -29,6 +29,7 @@ function App() {
 		openNote,
 		finishing,
 		setFinishing,
+		inDoc,
 	} = useDesk();
 	// A map drawn again may not have the part that was open.
 	const view = asked.part && !index.part.has(asked.part) ? { ...asked, part: undefined } : asked;
@@ -124,7 +125,7 @@ function App() {
 					</div>
 					<Caption hover={hover} />
 				</div>
-				{note && floats(note, index.file, round) && <Panel key={note.id} note={note} onTall={setTall} />}
+				{note && floats(note, index.file, round || inDoc) && <Panel key={note.id} note={note} onTall={setTall} />}
 			</div>
 			{touring && <Beside />}
 			{touring && <Onward />}

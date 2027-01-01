@@ -7,6 +7,7 @@
 - **Finish.** Notes now wait until you are done. Then all go as one message to the agent that made the change: changes requested, or approved. Approved only ends the review; it lets no agent merge or push. Notes from before this version stay, and go along only if you add them.
 - **The next round.** The agent says what became of each note, and git is asked whether that is so. "Fixed" where nothing changed is marked, edits no note asked for stand apart, and the map opens on only the new edits. You settle the notes.
 - **An agent can ask for your review** when you tell it to. A card in the chat opens the map.
+- **Documents as you read them.** Markdown opens rendered, with the words that changed marked, or only those that are new since you read it. Select words to write about them; on a phone a tap takes the paragraph, item, row or line, and a second tap all up to there. When the sentence is rewritten, the note says so and shows what it was. **Source** is a tap away.
 - **Ask now** sends one note as a question, and nothing is changed for it.
 - Notes follow their lines as the code changes. One whose lines are gone shows what they were.
 - On a phone, tap a line's number and then another to write about all between.

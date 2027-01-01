@@ -5,43 +5,20 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { cp, mkdir, mkdtemp, readdir, realpath } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { after, before } from "node:test";
 import { BACKGROUND_CONTEXT as context, type SessionId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
-import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import {
-	callAnswer,
-	ids,
-	type OpenedPage,
-	openPage,
-	owner,
-	TEST_MODEL_PROVIDER,
-	testModelProvider,
-} from "@earendil-works/pi-roam/v1/testing";
+import { callAnswer, ids, testModelProvider } from "@earendil-works/pi-roam/v1/testing";
 import { MarksStore } from "../notes.ts";
 import type { Loop } from "../src/model/loop.ts";
 import { type Note, stateOf } from "../src/model/marks.ts";
+import { button, has, it, PHONE, page, press, see, shot, start, touch, until, wait, when, write } from "./phone.ts";
 
-const ROOT = fileURLToPath(new URL("../", import.meta.url));
-const SHOTS = process.env.GNEISS_SHOTS;
 const T = (name: string) => `ronsanzone__gneiss__tools__${name}`;
-/** Each step stands on the one before, so after one that failed none is tried. */
-let broke = false;
-const it = (name: string, options: { timeout: number }, run: () => Promise<void>) =>
-	test(name, options, async (t) => {
-		if (broke) return t.skip("one before it failed");
-		broke = true;
-		await run();
-		broke = false;
-	});
-const PHONE = { width: 390, height: 844, phone: true };
-
-let page: OpenedPage;
 let folder: string;
 let thread: string;
 let laid: string;
@@ -50,62 +27,6 @@ let url: string;
 let other: SessionId;
 let provider: string;
 let coder: string;
-const see = <T>(e: string) =>
-	Promise.race([
-		page.browser.evaluate<T>(e),
-		new Promise<never>((_, fail) =>
-			setTimeout(fail, 10_000, new Error(`the page hangs at ${e.slice(0, 300)}`)).unref(),
-		),
-	]);
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-async function until<T>(
-	what: string,
-	look: () => Promise<T | undefined | false> | T | undefined | false,
-	ms = 20_000,
-): Promise<T> {
-	const end = Date.now() + ms;
-	while (Date.now() < end) {
-		const found = await look();
-		if (found) return found;
-		await wait(60);
-	}
-	await page.browser.screenshot("/tmp/gneiss-loop-failed.png");
-	const text = await see<string>(
-		`document.querySelector(".gneiss")?.innerText.slice(0, 900) ?? document.body.innerText.slice(0, 900)`,
-	);
-	throw new Error(
-		`never: ${what}\non the page: ${text}\nerrors: ${JSON.stringify(page.browser.errors).slice(0, 1500)}`,
-	);
-}
-const when = (what: string, e: string, ms?: number) => until(what, () => see<boolean>(`Boolean(${e})`), ms);
-const has = (text: string, within = ".gneiss") =>
-	`[...document.querySelectorAll(${JSON.stringify(within)})].some((e) => e.innerText.includes(${JSON.stringify(text)}))`;
-const button = (text: string, within: string) =>
-	`[...document.querySelectorAll(${JSON.stringify(`${within} button`)})].find((b) => b.innerText.includes(${JSON.stringify(text)}) && !b.disabled)`;
-const press = async (text: string, within = ".gneiss") => {
-	await when(`a button ${text} in ${within}`, button(text, within));
-	await see(`${button(text, within)}.click()`);
-};
-async function shot(name: string) {
-	if (!SHOTS) return;
-	for (const [size, on] of [
-		["phone", PHONE],
-		["side", { width: 844, height: 390, phone: true }],
-		["desktop", { width: 1440, height: 900, phone: false }],
-	] as const) {
-		await page.browser.size(on);
-		await wait(1200);
-		for (const scheme of ["light", "dark"] as const) {
-			await page.browser.colorScheme(scheme);
-			await wait(350);
-			await page.browser.screenshot(`${SHOTS}/${name}-${size}-${scheme}.png`);
-		}
-	}
-	await page.browser.colorScheme("light");
-	await page.browser.size(PHONE);
-	await wait(1200);
-}
-
 /** What an agent does next, `main` or the thread: one call of a tool, whose answer comes back. */
 let calls = 0;
 async function agent<T>(who: "main" | "thread", tool: string, args: object): Promise<T> {
@@ -220,35 +141,7 @@ before(async () => {
 	thread = `${folder}-thread`;
 	git(folder, "worktree", "add", "-q", "-b", "fixes", thread);
 
-	process.env.GNEISS_CACHE = await mkdtemp(join(tmpdir(), "gneiss-cache-"));
-	const plugin = join(await realpath(await mkdtemp(join(tmpdir(), "gneiss-plugin-"))), "pi");
-	await mkdir(plugin);
-	for (const name of await readdir(ROOT))
-		if (/\.(tsx?|json|css)$|^(dist|src)$/.test(name) && name !== "package-lock.json")
-			await cp(join(ROOT, name), join(plugin, name), { recursive: true });
-	page = await openPage(
-		{
-			plugins: [plugin, TEST_MODEL_PROVIDER],
-			viewport: PHONE,
-			colorScheme: "light",
-			as: owner,
-			ownServer: "gneiss",
-			allowWarnings: "CSP reports are read",
-		} as never,
-		context,
-	);
-	const pi = (await page.server.host.root(
-		async (ctx) => (await ctx.get(Things, {})).pi({}, ctx),
-		context,
-	)) as WorkspaceId;
-	const by = { kind: "person", person: page.as.person } as const;
-	const make = <T>(kind: never, input: object, workspace: WorkspaceId, name: string) =>
-		page.server.host.root(
-			async (ctx) =>
-				(await makeWorkspace(await ctx.get(Things, {}), kind, { workspace, name, input, by } as never, ctx))
-					.workspace as T,
-			context,
-		);
+	const { pi, make } = await start();
 	const home = await make<WorkspaceId>(Project as never, { folder: ids.folder(folder) }, pi, "Home");
 	const turns = (who: string) =>
 		Array.from({ length: 20 }, () => [callAnswer("codemode", { code: relay(who) }), "Done."]).flat();
@@ -279,10 +172,6 @@ const cut = async (during: () => Promise<void>) => {
 	await wait(600);
 	await see(`(window.__drop = false, window.__links.forEach((l) => l.close()), 1)`);
 };
-const write = async (text: string) => {
-	await when("the field", `document.querySelector(".gneiss .thread textarea")`);
-	await page.browser.type(".gneiss .thread textarea", text);
-};
 /** Touches the number of a line. */
 const tapLine = async (file: string, line: number) => {
 	let was = 0;
@@ -304,10 +193,7 @@ const tapLine = async (file: string, line: number) => {
 	});
 	// The code takes no touch for a moment after it scrolled.
 	await wait(400);
-	const point = { ...at, radiusX: 4, radiusY: 4, id: 1 };
-	await page.browser.call("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
-	await wait(40);
-	await page.browser.call("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+	await touch(at);
 };
 
 it(
@@ -487,6 +373,7 @@ it(
 			"if (!held && tries < 5) return pause() && stop(id, tries + 1);",
 		);
 		edit(thread, "src/words.ts", "Run again", "Start again");
+		edit(thread, "README.md", "isn't run again", "stays as it is");
 		git(thread, "commit", "-qam", "Waits between the tries");
 		const review = (await kept())!.loop.id;
 		const notes = [
@@ -519,7 +406,7 @@ it(
 		);
 		assert.deepEqual(
 			now.loop.ready!.unasked.map((e) => e.path),
-			["src/words.ts"],
+			["README.md", "src/words.ts"],
 		);
 		// Said twice, it stands once in each note.
 		assert.deepEqual(
@@ -540,9 +427,14 @@ it("round two opens on what is new, doubts first, and what nobody asked for apar
 	const lines = (type: string) =>
 		`[...document.querySelectorAll(".gneiss diffs-container")].flatMap((e) => [...e.shadowRoot.querySelectorAll('[data-line-type="${type}"][data-line]')]).map((e) => e.textContent.trim())`;
 	await when("the new edits alone", `${lines("change-addition")}.some((l) => l.includes("pause()"))`);
-	assert.equal(await see(`${lines("change-addition")}.length`), 2);
+	assert.equal(await see(`${lines("change-addition")}.length`), 4);
 	assert.ok(await see(has("No note asked for this", ".gneiss .round")));
 	await shot("7-round-two");
+	// A document is there as one reads it, over the round.
+	await press("Rendered", ".gneiss .round");
+	await when("its new words", has("stays as it is", ".gneiss .page"));
+	await press("Close", ".gneiss .reader .title");
+	await when("the round again", has("Round 2", ".gneiss .round .title"));
 	await press("Says fixed", ".gneiss .told-of");
 	await when("the note", has("It says fixed, and nothing changed there.", ".gneiss .thread"));
 	await shot("8-doubt");

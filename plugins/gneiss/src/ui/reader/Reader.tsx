@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
+import { isDocument } from "../../model/blocks.ts";
 import type { Sym } from "../../model/types.ts";
 import { Count, Mark, Ring } from "../bits.tsx";
 import { type Index, useDesk } from "../state.tsx";
 import { Code, Contracts } from "./Code.tsx";
+import { Docs, documentsOf } from "./Doc.tsx";
 
 /** What to read first in a part: the code that carries it, then its tests, then what a tool wrote. */
 export function readingOrder(paths: string[], index: Index): string[] {
@@ -15,7 +17,7 @@ export function readingOrder(paths: string[], index: Index): string[] {
 }
 
 export function Reader() {
-	const { atlas, index, view, go, annotate, read, states, markRead } = useDesk();
+	const { atlas, index, view, go, annotate, read, states, markRead, inDoc } = useDesk();
 	const part = index.part.get(view.part!)!;
 	const [split, setSplit] = useState(false);
 	const paths = useMemo(() => readingOrder(part.files, index), [part, index]);
@@ -37,8 +39,11 @@ export function Reader() {
 	const held = news.part === part.id ? news.files.filter((f) => paths.includes(f)) : [];
 	const fresh = [...held, ...changed.filter((f) => !held.includes(f))];
 	if (news.part !== part.id || fresh.length !== held.length) setNews({ part: part.id, files: fresh });
-	const tab =
-		view.tab === "since" && fresh.length
+	const docs = useMemo(() => documentsOf(paths), [paths]);
+	const only = docs.length > 0 && paths.every((p) => docs.includes(p) || index.file.get(p)!.noise !== undefined);
+	const tab = inDoc
+		? "doc"
+		: view.tab === "since" && fresh.length
 			? "since"
 			: view.tab === "contracts" && contracts.length
 				? "contracts"
@@ -80,7 +85,12 @@ export function Reader() {
 				<Ways label="From" links={inward.map((l) => ({ id: l.from, label: l.label, change: l.change }))} />
 				<Ways label="To" links={outward.map((l) => ({ id: l.to, label: l.label, change: l.change }))} />
 				<nav>
-					{fresh.length > 0 && (
+					{docs.length > 0 && only && (
+						<button type="button" data-on={tab === "doc" || undefined} onClick={() => go({ tab: "doc" })}>
+							{docs.length === 1 ? "Document" : "Documents"} {docs.length > 1 && <small>{docs.length}</small>}
+						</button>
+					)}
+					{fresh.length > 0 && !only && (
 						<button type="button" data-on={tab === "since" || undefined} onClick={() => go({ tab: "since" })}>
 							Since you read it <small>{fresh.length}</small>
 						</button>
@@ -95,10 +105,15 @@ export function Reader() {
 						</button>
 					)}
 					<button type="button" data-on={tab === "code" || undefined} onClick={() => go({ tab: "code" })}>
-						{fresh.length > 0 ? "All code" : "Code"} <small>{paths.length}</small>
+						{only ? "Source" : fresh.length > 0 ? "All code" : "Code"} <small>{paths.length}</small>
 					</button>
+					{docs.length > 0 && !only && (
+						<button type="button" data-on={tab === "doc" || undefined} onClick={() => go({ tab: "doc" })}>
+							Documents <small>{docs.length}</small>
+						</button>
+					)}
 					<span />
-					{tab !== "contracts" && (
+					{tab !== "contracts" && tab !== "doc" && (
 						<button type="button" className="quiet split" onClick={() => setSplit(!split)}>
 							{split ? "Unified" : "Split"}
 						</button>
@@ -107,7 +122,9 @@ export function Reader() {
 			</header>
 			<div className="body">
 				<Outline paths={paths} />
-				{tab === "contracts" ? (
+				{tab === "doc" ? (
+					<Docs paths={docs} />
+				) : tab === "contracts" ? (
 					<Contracts symbols={contracts} />
 				) : tab === "since" ? (
 					<div className="sincecode">
@@ -174,7 +191,11 @@ function Outline({ paths }: { paths: string[] }) {
 							data-change={file.change}
 							title={path}
 							onClick={() =>
-								go({ path, symbol: undefined, tab: states.get(path) === "changed" ? "since" : "code" })
+								go({
+									path,
+									symbol: undefined,
+									tab: isDocument(path) ? "doc" : states.get(path) === "changed" ? "since" : "code",
+								})
 							}
 						>
 							<Ring state={states.get(path)!} />

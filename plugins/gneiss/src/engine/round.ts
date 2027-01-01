@@ -39,6 +39,9 @@ export async function roundText(id: string, asked: RoundAsked): Promise<string> 
 				spot.state === "gone"
 					? `${spot.path}, lines that are gone by now`
 					: `${spot.path}:${lines}${anchor.side === "old" ? " (before the change)" : ""}${spot.state === "edited" ? ", edited since it was written" : ""}`,
+				...(anchor.words
+					? [`In the rendered text${spot.rewritten ? ", since rewritten" : ""}: "${anchor.words.slice(0, 1500)}"`]
+					: []),
 				anchor.quote
 					.trimEnd()
 					.split("\n")

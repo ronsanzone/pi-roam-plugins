@@ -1961,6 +1961,279 @@
 		padding-inline: 12px;
 	}
 
+	.lines blockquote {
+		margin: 4px 0 0;
+		border-left: 2px solid var(--edge);
+		padding-left: 10px;
+		color: var(--ink);
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		max-height: 9.5em;
+		overflow: auto;
+	}
+	.rendered {
+		margin-right: 12px;
+	}
+
+	/* A document as one reads it */
+	.docs {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		min-height: 0;
+	}
+	.docs > .pick {
+		flex: 1;
+	}
+	.names {
+		display: flex;
+		overflow-x: auto;
+		gap: 2px;
+		padding: 6px 12px 0;
+		font-size: 13px;
+		flex: none;
+	}
+	.names button {
+		white-space: nowrap;
+		padding: 4px 9px;
+		border-radius: 6px;
+		color: var(--soft);
+	}
+	.names button[data-on] {
+		color: var(--ink);
+		background: color-mix(in oklab, var(--ink) 7%, transparent);
+	}
+	.doctop {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 4px 10px;
+		padding: 6px 18px;
+		font-size: 13px;
+		border-bottom: 1px solid var(--rule);
+		flex: none;
+	}
+	.doctop b {
+		font-weight: 600;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.doctop .gap {
+		margin-left: auto;
+	}
+	.page {
+		position: relative;
+		height: 100%;
+		overflow: auto;
+		padding: 18px 24px 90px;
+		font-size: 16px;
+		line-height: 1.58;
+		overflow-wrap: anywhere;
+	}
+	.page > * {
+		max-width: 46em;
+		margin-inline: auto;
+	}
+	.page .aside {
+		color: var(--soft);
+		font-size: 13px;
+		margin-bottom: 14px;
+	}
+	.piece + .piece {
+		margin-top: 12px;
+	}
+	.page :is(h1, h2, h3, h4, h5, h6) {
+		font-weight: 660;
+		line-height: 1.28;
+		margin-top: 10px;
+	}
+	.page h1 {
+		font-size: 1.6em;
+		letter-spacing: -0.015em;
+	}
+	.page h2 {
+		font-size: 1.32em;
+		margin-top: 20px;
+	}
+	.page h3 {
+		font-size: 1.12em;
+	}
+	.page :is(h4, h5, h6) {
+		font-size: 1em;
+	}
+	.page :is(ul, ol) {
+		padding-left: 24px;
+	}
+	.page ul {
+		list-style: disc;
+	}
+	.page ol {
+		list-style: decimal;
+	}
+	.page li > * + * {
+		margin-top: 6px;
+	}
+	.page li + li {
+		margin-top: 4px;
+	}
+	.page li[data-task] {
+		list-style: none;
+		position: relative;
+	}
+	.page li[data-task]::before {
+		content: "☐";
+		position: absolute;
+		left: -22px;
+	}
+	.page li[data-task="done"]::before {
+		content: "☑";
+	}
+	.page blockquote {
+		margin: 0;
+		border-left: 3px solid var(--rule);
+		padding-left: 14px;
+		color: var(--soft);
+	}
+	.page blockquote > * + * {
+		margin-top: 8px;
+	}
+	.page code,
+	.page pre {
+		font-family: var(--mono);
+		font-size: 0.86em;
+	}
+	.page code {
+		background: var(--field);
+		border-radius: 4px;
+		padding: 1px 4px;
+	}
+	.page pre {
+		background: var(--field);
+		border-radius: 8px;
+		padding: 10px 0;
+		overflow-x: auto;
+		line-height: 1.5;
+		overflow-wrap: normal;
+	}
+	.page pre > span {
+		display: block;
+		width: max-content;
+		min-width: 100%;
+		padding: 0 14px;
+		white-space: pre;
+		tab-size: 4;
+	}
+	.page .raw {
+		color: var(--soft);
+	}
+	.page pre.raw > span {
+		white-space: pre-wrap;
+		width: auto;
+		overflow-wrap: anywhere;
+	}
+	.page .wide {
+		overflow-x: auto;
+	}
+	.page table {
+		border-collapse: collapse;
+		font-size: 0.92em;
+		overflow-wrap: normal;
+	}
+	.page :is(th, td) {
+		border: 1px solid var(--rule);
+		padding: 5px 10px;
+		text-align: left;
+		vertical-align: top;
+		min-width: 5em;
+	}
+	.page th {
+		font-weight: 620;
+	}
+	.page :is(th, td)[data-align="right"] {
+		text-align: right;
+	}
+	.page :is(th, td)[data-align="center"] {
+		text-align: center;
+	}
+	.page hr {
+		border: 0;
+		border-top: 1px solid var(--rule);
+	}
+	.page a {
+		color: var(--way);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+		cursor: pointer;
+	}
+	.page a.picture::before {
+		content: "Picture: ";
+		color: var(--soft);
+	}
+	/* What changed: a bar beside it, and the words in it. */
+	.page [data-d] {
+		position: relative;
+		box-shadow:
+			-3px 0 0 var(--sheet),
+			-6px 0 0 var(--add);
+	}
+	.page :is(pre, .wide) [data-d],
+	.page li[data-d] {
+		box-shadow: none;
+	}
+	.page [data-d="added"],
+	.page ins {
+		background: color-mix(in oklab, var(--add) 17%, transparent);
+		text-decoration: none;
+	}
+	.page [data-d="removed"] {
+		box-shadow:
+			-3px 0 0 var(--sheet),
+			-6px 0 0 var(--del);
+	}
+	.page [data-d="removed"],
+	.page del {
+		background: color-mix(in oklab, var(--del) 13%, transparent);
+		text-decoration: line-through;
+		text-decoration-color: color-mix(in oklab, var(--del) 70%, transparent);
+	}
+	.page del {
+		user-select: none;
+		-webkit-user-select: none;
+		margin-right: 0.15em;
+	}
+	.page .hidden {
+		margin-left: 8px;
+		font: 12px var(--sans);
+		color: var(--way);
+		white-space: nowrap;
+		user-select: none;
+		-webkit-user-select: none;
+	}
+	.page mark {
+		color: inherit;
+		background: color-mix(in oklab, var(--way) 20%, transparent);
+		border-bottom: 2px solid var(--way);
+		cursor: pointer;
+	}
+	.chip {
+		margin-top: 8px;
+		font: 14px / 1.45 var(--sans);
+	}
+	.chip:empty {
+		display: none;
+	}
+	.picked .what {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.picked button {
+		flex: none;
+	}
+
 	/* The round: what is said of it above the code, all in one scroller */
 	.rounds {
 		flex: 1;
@@ -2637,6 +2910,17 @@
 		.outline {
 			display: none;
 		}
+		.doctop {
+			padding-inline: 14px;
+			flex-wrap: nowrap;
+			white-space: nowrap;
+		}
+		.doctop .count {
+			display: none;
+		}
+		.page {
+			padding: 14px 18px 90px;
+		}
 		.walk p {
 			font-size: 15px;
 			min-height: 40px;
@@ -2652,6 +2936,8 @@
 			font-size: 16px !important;
 		}
 		.along > button,
+		.doctop button,
+		.names button,
 		.news button,
 		.finish button,
 		.told-of button {
@@ -2688,16 +2974,37 @@
 		.along > .quiet {
 			margin-left: auto;
 		}
-		.round .title {
+		.title {
 			gap: 0;
 		}
-		.round .title h2 {
+		.title h2 {
 			font-size: 16px;
+			margin-right: auto;
+			min-width: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
 		}
-		.round .title .quiet {
+		.title .quiet {
 			padding-inline: 5px;
 		}
-		.round > header {
+		.doctop {
+			flex-wrap: wrap;
+			gap: 0 8px;
+		}
+		.title .mark,
+		.doctop .ring,
+		.doctop b,
+		.float .head em {
+			display: none;
+		}
+		.float .head b {
+			min-width: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		.reader > header {
 			padding-inline: 12px;
 		}
 		.finish .sheet,

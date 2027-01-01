@@ -53,7 +53,7 @@ export async function about(id: string, anchor: Anchor, messages: Message[], sho
 		show(anchor.symbol.split("#")[0]!, 40_000);
 	} else if (anchor.kind === "lines") {
 		out.push(
-			`They point at ${anchor.path}, lines ${anchor.line} to ${anchor.endLine} of the ${anchor.side} side:\n${anchor.quote}`,
+			`They point at ${anchor.path}, lines ${anchor.line} to ${anchor.endLine} of the ${anchor.side} side${anchor.words ? `, the words "${anchor.words.slice(0, 1500)}"` : ""}:\n${anchor.quote}`,
 		);
 		show(anchor.path, 40_000);
 	} else if (anchor.kind === "step") {

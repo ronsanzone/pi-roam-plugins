@@ -259,26 +259,34 @@ export function Thread({ id, open, inline, tool }: { id: string; open: boolean; 
 				</button>
 			</div>
 			<Said note={note} name={name}>
-				{anchor.kind === "lines" && (!inline || at?.state === "edited" || at?.state === "gone") && (
+				{anchor.kind === "lines" && anchor.words && (
 					<div className="lines">
-						{at?.state === "gone" ? (
-							<p>These lines are gone. They were:</p>
-						) : at?.state === "edited" ? (
-							<button type="button" className="redraw" onClick={() => setWas(!was)}>
-								{was ? "Hide what it was about" : "These lines changed. Show what it was about"}
-							</button>
-						) : null}
-						{(at?.state !== "edited" || was) && (
-							<pre>
-								{anchor.quote
-									.trimEnd()
-									.split("\n")
-									.slice(0, fresh ? 5 : 12)
-									.join("\n")}
-							</pre>
-						)}
+						{at?.rewritten && <p>These words were rewritten. They were:</p>}
+						<blockquote>{anchor.words}</blockquote>
 					</div>
 				)}
+				{anchor.kind === "lines" &&
+					!anchor.words &&
+					(!inline || at?.state === "edited" || at?.state === "gone") && (
+						<div className="lines">
+							{at?.state === "gone" ? (
+								<p>These lines are gone. They were:</p>
+							) : at?.state === "edited" ? (
+								<button type="button" className="redraw" onClick={() => setWas(!was)}>
+									{was ? "Hide what it was about" : "These lines changed. Show what it was about"}
+								</button>
+							) : null}
+							{(at?.state !== "edited" || was) && (
+								<pre>
+									{anchor.quote
+										.trimEnd()
+										.split("\n")
+										.slice(0, fresh ? 5 : 12)
+										.join("\n")}
+								</pre>
+							)}
+						</div>
+					)}
 				{note.messages.map((m, i) => (
 					// biome-ignore lint: messages are only ever added
 					<div key={i} data-by={m.by} data-unsent={m.unsent}>
@@ -411,7 +419,9 @@ export function Tray({ close }: { close(): void }) {
 	const lead = (a: Anchor) =>
 		go({
 			part: a.kind === "step" ? undefined : homeOf(a, index),
-			...(a.kind === "lines" && index.file.has(a.path) ? { path: a.path, symbol: undefined, tab: "code" } : {}),
+			...(a.kind === "lines" && index.file.has(a.path)
+				? { path: a.path, symbol: undefined, tab: a.words ? "doc" : "code" }
+				: {}),
 			...(a.kind === "step" && atlas.flows.some((f) => f.id === a.flow) ? { flow: a.flow, step: a.step } : {}),
 		});
 	return (

@@ -1,3 +1,4 @@
+import { type Block, blocksOf, isDocument, locate, onlyPlace } from "../model/blocks.ts";
 import type { Anchor } from "../model/marks.ts";
 import { NOTHING } from "../model/seen.ts";
 import type { FileChange, ReviewSource } from "../model/types.ts";
@@ -14,6 +15,8 @@ export interface Followed {
 	endLine: number;
 	/** The content they are of. */
 	content?: string;
+	/** The words chosen in a document are not there any more. */
+	rewritten?: true;
 }
 interface Hunk {
 	old: number;
@@ -156,6 +159,36 @@ export async function follow(
 				: lost(Math.max(1, hit[0]!.now));
 		}),
 	);
+	const read = new Map<string, Block[] | undefined>();
+	const blocksIn = async (c: string) => {
+		if (!read.has(c)) {
+			const text = held.get(blobOf(c)) ?? (await contents(repo, store, [blobOf(c)])).get(blobOf(c));
+			read.set(c, text && blocksOf(text.toString()));
+		}
+		return read.get(c);
+	};
+	for (const { id, anchor } of notes) {
+		const { words, nth, side } = anchor;
+		const at = out[id]!;
+		if (words === undefined || !isDocument(at.path)) continue;
+		const file = fileOf(at.path);
+		const content = at.content ?? file?.[side === "old" ? "old" : "now"];
+		const blocks = real(content) ? await blocksIn(content) : undefined;
+		const found = blocks && at.state !== "gone" ? locate(blocks, { ...at, words, nth }) : undefined;
+		if (found) {
+			const all = [...found.keys()];
+			// Another sentence of the paragraph changed, and not the one it is about.
+			out[id] = {
+				...at,
+				state: at.state === "edited" ? "same" : at.state,
+				line: all[0]!.line,
+				endLine: all.at(-1)!.endLine,
+			};
+			continue;
+		}
+		const only = blocks && side === "new" ? onlyPlace(blocks, words) : undefined;
+		out[id] = only ? { ...at, ...only, state: "moved", content } : { ...at, rewritten: true };
+	}
 	return out;
 }
 

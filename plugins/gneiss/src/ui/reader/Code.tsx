@@ -7,6 +7,7 @@ import {
 } from "@pierre/diffs";
 import { CodeView, type CodeViewHandle, useWorkerPool, WorkerPoolContextProvider } from "@pierre/diffs/react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isDocument } from "../../model/blocks.ts";
 import type { Anchor, Note } from "../../model/marks.ts";
 import type { Since } from "../../model/seen.ts";
 import type { Sym } from "../../model/types.ts";
@@ -252,6 +253,21 @@ export function Code({
 					<>
 						{apart?.paths.includes(item.id) && <span className="newin">{apart.says}</span>}
 						{newIn(item.id) && <New of={newIn(item.id)!} />}
+						{isDocument(item.id) && (
+							<button
+								type="button"
+								className="redraw rendered"
+								// Over a round, which is there again once it is closed.
+								onClick={() =>
+									go({
+										...{ part: index.partOf.get(item.id)!, path: item.id, symbol: undefined, tab: "doc" },
+										round: view.round,
+									})
+								}
+							>
+								Rendered
+							</button>
+						)}
 						<label className="readbox">
 							<input
 								type="checkbox"

@@ -14,6 +14,7 @@ Open **+ → Map** beside a session's chat. It shows all of the branch in the se
 
 - **The map.** The first one is made of folders and calls, without a model. **Have a model draw the real one** asks the session's model once for layers, parts, links and flows. New, changed and gone come from git; a link that no call in the code shows is dotted.
 - **The code.** A part opens its contracts, before and after, and its diffs. A function on a card opens at its lines.
+- **Documents.** Markdown opens as you read it, with the changed words marked. Select words, or tap a paragraph, to write about them. Nothing in a document runs or is loaded: HTML shows as written, a picture as its name, and a link shows its address before you open it. **Source** shows the diff.
 - **What is read.** Tick a file when you are done with it. When it changes later, it says so and opens as only the new edits. A rebase that brings nothing but the main branch's edits changes no mark. When the code changes while you read, the page waits until you press **Show**.
 - **Flows.** Walk one step by step with the arrow keys.
 - **Notes.** Point at a part, a link, a step, a function or lines; on a phone tap a line's number, and another to take all between. Notes wait until you press **Finish**, and follow their lines when the code changes. **Ask now** sends one as a question at once, and the agent changes nothing for it.
@@ -35,6 +36,7 @@ Functions and calls are read from TypeScript, JavaScript, Python, Go, Rust and J
 
 - New files over 10 MB are named and not shown.
 - A branch in a shallow clone needs the commit it began at: fetch more when the page says so.
+- Pictures and drawn diagrams in a document are not drawn. One over 2 MB is shown as source only.
 - Another branch is another review, with its own notes.
 - Only tried on a Mac so far.
 
