@@ -1,43 +1,21 @@
 // Automations as an app of its own: the ways there (Home's tile, a button in the sidebar, the command menu), and what a
 // link to the thing it reads shows. Offered to who may see every automation of this Pi.
 import { ButtonLink } from "@earendil-works/elanor-react";
-import { idOf, PI_WORKSPACE, ThingsList } from "@earendil-works/pi-roam/v1";
-import {
-	type AppProps,
-	type Command,
-	navigate,
-	useCommand,
-	useHeld,
-	useLinkHref,
-	useThing,
-} from "@earendil-works/pi-roam/v1/web";
+import { type AppProps, type Command, navigate, useCommand, useLinkHref } from "@earendil-works/pi-roam/v1/web";
 import type { HomeTileProps, PixelGlyph } from "@earendil-works/pi-roam/v1/web/home";
 import { SessionMark } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useLayoutEffect } from "react";
 import styles from "./automations.module.css";
 import { AutomationsPage, isRed } from "./automations.tsx";
-import { BoardKind, type BoardRow } from "./board.ts";
+import type { BoardRow } from "./board.ts";
 import { WakeIcon } from "./icon.tsx";
 import { messages } from "./messages.ts";
 import { appPath } from "./places.ts";
 import { wakePlugin } from "./plugin.ts";
+import { useRows } from "./rows.ts";
 import { useWords } from "./words.ts";
 
-const LIST = ["list"] as const;
-const ROWS = ["rows"] as const;
 const APP = appPath();
-
-/** Every automation of this Pi; `undefined` until they are here, `null` for a reader who may not see them. */
-function useRows(): readonly BoardRow[] | null | undefined {
-	const list = useHeld(ThingsList, { workspace: PI_WORKSPACE, kind: BoardKind.name, from: "" }, LIST);
-	const row = list.kind === "ready" ? list.held.data.list.rows[0] : undefined;
-	const thing = row === undefined ? undefined : idOf(BoardKind, row);
-	const board = useThing(BoardKind, PI_WORKSPACE, thing, ROWS);
-	if (board.kind === "ready") return board.held.data.rows;
-	const none =
-		list.kind === "ready" ? thing === undefined || board.kind === "unavailable" : list.kind === "unavailable";
-	return none ? null : undefined;
-}
 
 const failingIn = (rows: readonly BoardRow[]) => rows.filter(isRed).length;
 

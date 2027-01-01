@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0]
+
+### Added
+
+- The agent of any chat can list, change, run, stop, pause and delete the automations of every session: "pause the morning brief" works wherever you say it. Hide Automations in a session to keep it out of this.
+- A session's automations stand beside its chat: the number under the message box opens them, and so does **+**.
+
 ## [0.4.2]
 
 ### Fixed

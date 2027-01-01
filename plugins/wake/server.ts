@@ -23,21 +23,15 @@ import {
 	WorkspaceKindOf,
 } from "@earendil-works/pi-roam/v1/server";
 import { SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { BoardKind, type BoardRow, Desk, SHARED_SESSION } from "./board.ts";
+import { Desk, SHARED_SESSION } from "./board.ts";
+import { serveBoard } from "./board-server.ts";
 import { serveClock } from "./clock.ts";
-import {
-	AUTOMATIONS_MAX,
-	type Automation,
-	type AutomationId,
-	AutomationKind,
-	bodyOf,
-	type ChangeGiven,
-} from "./contract.ts";
+import { AUTOMATIONS_MAX, type Automation, type AutomationId, AutomationKind, type ChangeGiven } from "./contract.ts";
 import { actionOf, triggerOf, wallOf } from "./given.ts";
 import { messages } from "./messages.ts";
 import { Runner } from "./own.ts";
-import { isFailing, jobOf, made, tooOften } from "./rules.ts";
-import { Automations, type Row, serveStore } from "./store.ts";
+import { jobOf, made, tooOften } from "./rules.ts";
+import { Automations, serveStore } from "./store.ts";
 import { nextAfter, problemOf, serverZone, type Trigger, zoneOf } from "./trigger.ts";
 
 type Scope = Ctx<PiRoamPrincipal>;
@@ -96,74 +90,10 @@ function defined(given: ChangeGiven, old: Definition | undefined, now: number): 
 	return { action, trigger, expires, timeout: own ? null : asked };
 }
 
-/** The most automations the page shows. */
-const BOARD_MAX = 1_000;
-/** How much of an action the list searches in. */
-const SEARCHED = 400;
-
-const inShort = (
-	{ thing, workspace, routine }: Row,
-	{ name, archived }: { readonly name: string; readonly archived: boolean },
-): BoardRow => {
-	const { action, trigger, paused, next, running, history } = routine;
-	const last = history[0];
-	return {
-		...{ thing, workspace, name, archived, trigger, paused, next },
-		does: action.kind,
-		text: bodyOf(action).slice(0, SEARCHED),
-		running: running?.at ?? null,
-		last: last === undefined ? null : { at: last.ended ?? last.at, failed: isFailing(routine) },
-	};
-};
-
 export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 	serveStore(host);
 	serveClock(host);
-	/** Reads the automations' names again. */
-	let reread = () => {};
-
-	thingServer(host, BoardKind, {
-		implement: ({ self }) => {
-			const things = self.get(Things, {});
-			const stored = self.liveQuery(self.get(Automations, {}).rows.every, {}, { first: BOARD_MAX });
-			/** What the things layer knows of each: read again as the rows change, and now and then for what
-			 * the sidebar did (a rename, an archived session). */
-			const about = self.writable<Readonly<Record<string, { name: string; archived: boolean }>>>({});
-			const read = async (rows: readonly Row[], ctx: Scope) => {
-				const workspaces = [...new Set(rows.map(({ workspace }) => workspace))];
-				const away = new Set(
-					(await things.archivedOf({ workspaces }, ctx)).flatMap((one) => (one.archived ? [one.workspace] : [])),
-				);
-				const found = await Promise.all(
-					rows.map(async ({ thing, workspace }) => {
-						const name = (await things.nameOf({ thing }, ctx)) ?? "";
-						return [thing, { name, archived: away.has(workspace) }] as const;
-					}),
-				);
-				const next = Object.fromEntries(found);
-				if (JSON.stringify(next) !== JSON.stringify(about.value)) about.set(next);
-			};
-			self.on(stored, ({ value: { rows } }, ctx) => read(rows, ctx as Scope));
-			const runtime = self.registry(ServerRuntime);
-			self.open(
-				async () => {
-					reread = () => {
-						const rows = stored.value?.rows ?? [];
-						void runtime.value.host.root((root) => read(rows, root as Scope), BACKGROUND_CONTEXT).catch(() => {});
-					};
-					return setInterval(reread, 10_000);
-				},
-				(timer) => clearInterval(timer),
-			);
-			return {
-				rows: () =>
-					self.derive([stored, about], ([{ rows }, known]) =>
-						rows.flatMap((row) => (known[row.thing] === undefined ? [] : [inShort(row, known[row.thing]!)])),
-					),
-			};
-		},
-		making: async () => {},
-	});
+	const reread = serveBoard(host);
 
 	host.serve(
 		Desk,

@@ -8,6 +8,7 @@ export const messages = wakePlugin.messages({
 		kindTitle: "Automation",
 		tickRead: "See when it runs and how its runs went",
 		tickEdit: "Change, pause, run and stop it",
+		tickManage: "Manage the automations of every session",
 		problem: (text: string) => text,
 
 		page: "Automations",
@@ -23,6 +24,9 @@ export const messages = wakePlugin.messages({
 		pausedGroup: "Paused",
 		completedGroup: "Completed",
 		back: "All automations",
+		backHere: "This session’s automations",
+		countHere: many("One automation here", (n) => `${n} automations here`),
+		noneHere: "This session has no automations. Ask its agent for one: “every night at 2:30, run the backup”.",
 		unsaved: "Not saved yet",
 
 		everyDay: "Every day",

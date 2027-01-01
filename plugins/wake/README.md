@@ -19,6 +19,10 @@ Schedules: once, at an interval, on weekdays, or by cron expression, with an opt
 
 **Automations** is an app of its own: a tile on Home, a button below Search in the sidebar, and **Open Automations** in the command menu. It shows each one's next run and last 20 runs. You can run, stop, pause, edit and delete them there. After a failure, **Fix in session** asks the agent to look into it. While something fails, the tile says so and the button has a red mark. Only admins of Pi see the app.
 
+A session that has automations shows how many under its message box. That opens them beside the chat.
+
+The agent of any chat can manage the automations of every session, for example "pause the morning brief". Subagents and automations can't. To keep a session out of it, hide **Automations** in that session's Settings: its agent then reaches no others, and no others reach its automations.
+
 ## Missed and failed runs
 
 - If Pi was off, a run starts up to four hours late; later than that, it counts as missed. Reminders are always delivered.

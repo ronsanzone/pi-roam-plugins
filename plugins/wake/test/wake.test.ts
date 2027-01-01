@@ -15,6 +15,7 @@ import {
 	ThingsList,
 	until,
 	uuidv7,
+	Workspace,
 	type WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
@@ -32,6 +33,7 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import type { Access } from "@earendil-works/pi-roam/v1/web";
+import { BoardKind } from "../board.ts";
 import { type ActionGiven, type Automation, type AutomationId, AutomationKind } from "../contract.ts";
 import { Runner } from "../own.ts";
 import { Automations } from "../store.ts";
@@ -631,4 +633,73 @@ it("lets a new agent delete its own automation and go on, within the time limit"
 
 it("belongs in a session", async () => {
 	await assert.rejects(automation(home), /an automation belongs in a session/);
+});
+
+describe("an agent of another session", () => {
+	/** Calls the tools on the first automation `list` shows of any session, as the main agent. */
+	const script = `const r = "ronsanzone__wake__routine__"; const out = {};
+		const say = async (key, p) => { out[key] = await p.then((v) => v, (e) => "REFUSED " + e.message); };
+		const own = (await tools[r + "list"]({})).automations.length;
+		const list = (await tools[r + "list"]({ everywhere: true })).automations; const automation = list[0]?.automation;
+		out.list = [own, list.length, list[0]?.session?.name];`;
+	const answer = async (workspace: WorkspaceId) => {
+		const text = (await entriesWith(workspace, "NOW {")).at(-1)!;
+		return JSON.parse(JSON.parse(`"${/NOW (\{.*\}) END/.exec(text)![1]!}"`));
+	};
+	it("manages an automation from there, and no one but the main agent does", async () => {
+		const bot = await session("no");
+		const thing = await automation(bot, { kind: "shell", command: "echo ran" });
+		const other = await session(
+			callAnswer("codemode", {
+				code: `${script}
+					await say("change", tools[r + "change"]({ automation, name: "Evening brief", paused: true, trigger: { kind: "days", time: "20:00" }, action: { kind: "shell", command: "echo changed" } }));
+					await say("wrong", tools[r + "change"]({ automation, trigger: { kind: "every", seconds: 5 } }));
+					await say("run", tools[r + "run"]({ automation }));
+					return "NOW " + JSON.stringify(out) + " END";`,
+			}),
+			"Done there.",
+		);
+		await say(other, "Change it.");
+		await heard(other, "Done there.");
+		const told = await answer(other);
+		assert.deepEqual(told.list, [0, 1, "Bot"]);
+		assert.deepEqual(
+			[told.change.saved.name, told.change.saved.paused, told.change.saved.session.name],
+			["Evening brief", true, "Bot"],
+		);
+		assert.match(told.wrong, /REFUSED.*An interval is 15 seconds or more/i);
+		assert.deepEqual(told.run, { started: true });
+		assert.equal((await when(thing, runs(1))).history[0]?.said, "changed");
+		// An automation's code runs in a conversation of its own.
+		const code = await automation(
+			other,
+			script.length > 0 ? { kind: "code", code: `${script} console.log(JSON.stringify(out));` } : PROMPT,
+		);
+		await due(code);
+		assert.match((await when(code, runs(1))).history[0]!.said, /only a session's own agent/);
+	});
+	it("neither sees nor reaches those of a session where the board is hidden", async () => {
+		const bot = await session("no");
+		const thing = await automation(bot);
+		await asOwner(async (ctx) => {
+			const things = await ctx.get(ThingsList, { workspace: bot, kind: BoardKind.name, from: "" });
+			const [row] = (await until(things.list, () => true, ctx)).rows;
+			await withTicks(await ctx.get(Workspace, { workspace: bot }), "hide")!.hideThing(
+				{ thing: row!.thing, shown: false },
+				ctx,
+			);
+		});
+		const other = await session(
+			callAnswer("codemode", {
+				code: `${script} await say("remove", tools[r + "remove"]({ automation: "${thing}" })); return "NOW " + JSON.stringify(out) + " END";`,
+			}),
+			"Done there.",
+		);
+		await say(other, "Delete it.");
+		await heard(other, "Done there.");
+		const told = await answer(other);
+		assert.deepEqual(told.list, [0, 0, null]);
+		assert.match(told.remove, /REFUSED.*no automation/);
+		assert.ok(await read(thing));
+	});
 });
