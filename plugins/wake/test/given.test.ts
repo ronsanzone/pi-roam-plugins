@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import { outsideOf } from "../address.ts";
 import type { ActionGiven, TriggerGiven } from "../contract.ts";
 import { actionOf, triggerOf } from "../given.ts";
 
@@ -72,4 +73,9 @@ it("reads an action, and refuses fields that aren't its own", () => {
 	assert.match(String(actionOf({ kind: "shell", code: "x" })), /needs its command/);
 	assert.match(String(actionOf({ kind: "code", code: "x", to: "fresh" })), /belong to a prompt/);
 	assert.match(String(actionOf({ kind: "prompt", prompt: "x", model })), /only a new agent/);
+});
+
+it("finds the name it is called by from elsewhere", () => {
+	assert.equal(outsideOf(["localhost:8799", "mac.ts.net", "mac.ts.net:10000"]), "mac.ts.net:10000");
+	assert.equal(outsideOf(["127.0.0.1"]), undefined);
 });
