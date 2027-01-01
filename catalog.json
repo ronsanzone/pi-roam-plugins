@@ -312,7 +312,7 @@
       "pluginName": "ronsanzone.reach",
       "packageName": "@ronsanzone/pi-roam-plugin-reach",
       "title": "Reach",
-      "version": "0.4.2",
+      "version": "0.4.3",
       "description": "Sends messages from agents to your phone by notification, iMessage or Hark.",
       "icon": "bolt",
       "iconSvg": "plugins/reach/icon.svg",
@@ -341,7 +341,7 @@
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
         "enable": "pi-roam plugin on ronsanzone.reach"
       },
-      "updatedAt": "2026-12-27",
+      "updatedAt": "2027-01-01",
       "owner": {
         "login": "ronsanzone",
         "url": "https://github.com/ronsanzone"
