@@ -12,6 +12,14 @@ export interface Tour {
 	skim: { what: string; why: string }[];
 }
 
+/** A tour with what became of the code it was written about. */
+export interface StandingTour extends Tour {
+	/** Chapters, from 0, whose code changed since. */
+	moved: number[];
+	/** Places whose code is not there any more, as `chapter place`, both from 0. */
+	gone: string[];
+}
+
 export interface Chapter {
 	title: string;
 	/** Markdown. */

@@ -2,6 +2,7 @@ import type { Film } from "../model/film.ts";
 import type { Review } from "../model/types.ts";
 import { QUOTED, quoted } from "./quoted.ts";
 import { misshapen, type Schema } from "./shape.ts";
+import { whereIs } from "./where.ts";
 
 const text = (max: number, description: string) => ({ type: "string", maxLength: max, description });
 const list = (items: Schema, min: number, max: number) => ({ type: "array", items, minItems: min, maxItems: max });
@@ -98,7 +99,7 @@ export const FILM_SCHEMA = object({
 export function filmBrief({ atlas, source }: Review): string {
 	return `Write the script of a short explainer of this change: under a minute, for an engineer who has not seen it. A player draws it. It opens by itself with the files and the map, plays your scenes, and ends on where to look first.
 
-${source.head ? `Commits ${source.base}..${source.head}: read old code with \`git show ${source.base}:path\`, new with \`git show ${source.head}:path\`.` : `Uncommitted work: read old code with \`git show ${source.base}:path\`, new from the files.`}
+${whereIs(source)}
 
 ${QUOTED}
 ${quoted(`The change: ${atlas.title}. ${atlas.thesis}

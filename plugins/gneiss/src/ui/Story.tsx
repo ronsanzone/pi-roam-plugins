@@ -1,53 +1,95 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { num } from "./bits.tsx";
+import { FindsButton, useFinds } from "./Findings.tsx";
 import { useHost } from "./host.ts";
-import { useDesk } from "./state.tsx";
+import { type Choice, Menu, ScopeButton } from "./Scope.tsx";
+import { Missing, useDesk } from "./state.tsx";
 import { partsOf } from "./tour/Tour.tsx";
 
-/** What the change is, the ways through it, and what is left to read. */
-export function Story({ watch, point }: { watch(): void; point(parts: string[] | undefined): void }) {
-	const {
-		review,
-		atlas,
-		index,
-		drawing,
-		older,
-		draw,
-		view,
-		go,
-		read,
-		film,
-		filmState,
-		askFilm,
-		tour,
-		tourState,
-		askTour,
-	} = useDesk();
+/** What the change is, and the ways through it. */
+export function Story({
+	watch,
+	find,
+	point,
+}: {
+	watch(): void;
+	find(): void;
+	point(parts: string[] | undefined): void;
+}) {
+	const { review, atlas, index, drawing, older, draw, view, go, film, filmState, askFilm, tour, tourState, askTour } =
+		useDesk();
 	const { who } = useHost();
 	const [whole, setWhole] = useState(false);
 	const { files } = review.facts;
-	const lines = useMemo(() => {
-		const real = files.filter((f) => !f.noise);
-		const sum = (list: typeof files) => list.reduce((n, f) => n + f.add + f.del, 0);
-		return { all: sum(real), read: sum(real.filter((f) => read.has(f.path))), quiet: files.length - real.length };
-	}, [files, read]);
-	// The parts the tour goes through, as it does; then those with a question; then the rest from the top.
-	const next = useMemo(() => {
-		const toured = tour
-			? partsOf(
-					tour.chapters.flatMap((c) => c.code),
-					index,
-				).map((p) => p.id)
-			: [];
-		const rank = (id: string, watch?: string) => (toured.includes(id) ? toured.indexOf(id) : watch ? 1e3 : 1e4);
-		return [...atlas.parts]
-			.sort((a, b) => rank(a.id, a.watch) - rank(b.id, b.watch))
-			.find((p) => p.id !== view.part && p.files.some((f) => !read.has(f) && !index.file.get(f)!.noise));
-	}, [atlas, tour, read, index, view.part]);
+	const { scope } = review.source;
 	const start = (page: number) => {
 		point(undefined);
 		go({ tour: page, part: undefined, flow: undefined, sequence: false, layer: undefined });
 	};
+	const takeTour = () => start(Math.min(view.reached ?? 0, tour!.chapters.length + 1));
+	const finds = useFinds();
+	const walk = (id: string) =>
+		go({
+			...{ flow: view.flow === id ? undefined : id, step: 0, sequence: false },
+			...{ part: undefined, layer: undefined },
+		});
+	const drawn = atlas.by === "model" && drawing.state !== "drawing";
+	// Once in a while, so not in sight: each is one tap further.
+	const more: Choice[] = [
+		...(tour
+			? [{ key: "tour", name: view.reached ? "Go on with the tour" : "Take the tour", does: takeTour }]
+			: tourState === "writing"
+				? []
+				: [{ key: "tour", name: "Write a tour", does: askTour }]
+		).map((c) => ({ ...c, only: "low" as const })),
+		...(review.source.kind === "whole"
+			? []
+			: [{ key: "eyes", name: finds.says, only: "low" as const, does: () => go({ finds: finds.to }) }]),
+		{ key: "find", name: "Find a name", about: "A part, a file or a function", only: "narrow", does: find },
+		...(film ? [{ key: "film", name: "Watch the explainer", only: "low" as const, does: watch }] : []),
+		...(drawn && filmState !== "writing" && (!film || film.older)
+			? [
+					film
+						? { key: "make", name: "Make the explainer again", about: "It is of earlier code", does: askFilm }
+						: { key: "make", name: "Make an explainer", about: "A short film of the change", does: askFilm },
+				]
+			: []),
+		...(tour?.moved.length && tourState !== "writing"
+			? [
+					{
+						key: "again",
+						name: "Write the tour again",
+						about: "The code moved on after it was written",
+						does: askTour,
+					},
+				]
+			: []),
+		...(older && drawing.state !== "drawing"
+			? [{ key: "draw", name: "Draw the map again", about: "The change moved on after it was drawn", does: draw }]
+			: []),
+		...(drawing.state === "failed" ? [{ key: "retry", name: "Have the map drawn again", does: draw }] : []),
+		...atlas.flows.map((f) => ({
+			...{ key: f.id, name: `Walk: ${f.name}`, only: "narrow" as const },
+			does: () => walk(f.id),
+		})),
+	];
+	const said = [
+		tourState === "writing" && {
+			text: `${who} is ${tour ? "writing the tour again" : "reading the code to write the tour"}. That takes a few minutes`,
+		},
+		typeof tourState === "object" && { text: `The tour could not be written: ${tourState.failed}`, failed: true },
+		drawing.state === "drawing" && {
+			text:
+				atlas.by === "code"
+					? "The model is reading the change. Until then, this map shows its folders."
+					: "Drawing the map",
+		},
+		drawing.state === "failed" && { text: `The model could not draw the map: ${drawing.why}`, failed: true },
+		filmState === "writing" && { text: `${who} is writing the explainer. That takes a minute or more` },
+		typeof filmState === "object" && { text: `The explainer could not be made: ${filmState.failed}`, failed: true },
+	]
+		.filter((s) => s !== false)
+		.map((s) => ({ failed: false, ...s, key: s.text }));
 	const add = files.reduce((n, f) => n + f.add, 0);
 	const del = files.reduce((n, f) => n + f.del, 0);
 	return (
@@ -60,36 +102,40 @@ export function Story({ watch, point }: { watch(): void; point(parts: string[] |
 						</a>
 					) : (
 						review.source.label
-					)}
+					)}{" "}
+					<ScopeButton />
 				</small>
-				<h1>{tour?.title ?? atlas.title}</h1>
+				<h1>{scope.kind === "commit" ? scope.title : (tour?.title ?? atlas.title)}</h1>
 				{atlas.thesis && !tour ? (
 					<p className="thesis" data-whole={whole || undefined} onClick={() => setWhole(!whole)}>
 						{atlas.thesis}
 					</p>
 				) : null}
-				{tour ? (
-					<p className="explain">
-						<button
-							type="button"
-							className="main"
-							onClick={() => start(Math.min(view.reached ?? 0, tour.chapters.length + 1))}
-						>
+				<div className="calls">
+					{tour ? (
+						<button type="button" className="redraw" onClick={takeTour}>
 							{view.reached ? "Go on with the tour" : "Take the tour"}
 						</button>
-					</p>
-				) : tourState === "writing" ? (
-					<p className="reading">{who} is reading the code to write the tour. That takes a few minutes</p>
-				) : (
-					<p>
-						{typeof tourState === "object" && (
-							<span className="failed">The tour could not be written: {tourState.failed} </span>
-						)}
-						<button type="button" className="redraw" onClick={askTour}>
-							Write a tour
+					) : (
+						tourState !== "writing" && (
+							<button type="button" className="redraw" onClick={askTour}>
+								Write a tour
+							</button>
+						)
+					)}
+					{film && (
+						<button type="button" className="redraw" onClick={watch}>
+							Watch the explainer
 						</button>
+					)}
+					<FindsButton />
+					<Menu label="More" look="redraw" rows={more} />
+				</div>
+				{said.map(({ key, text, failed }) => (
+					<p key={key} className={failed ? "failed" : "reading"}>
+						{text}
 					</p>
-				)}
+				))}
 				{drawing.state === "none" && (
 					<p>
 						This map shows folders and the calls between them.{" "}
@@ -98,53 +144,11 @@ export function Story({ watch, point }: { watch(): void; point(parts: string[] |
 						</button>
 					</p>
 				)}
-				{drawing.state === "drawing" && (
-					<p className="reading">
-						{atlas.by === "code"
-							? "The model is reading the change. Until then, this map shows its folders."
-							: "Drawing the map"}
-					</p>
-				)}
-				{older && drawing.state !== "drawing" && (
-					<p>
-						The change moved on after this map was drawn.{" "}
-						<button type="button" className="redraw" onClick={draw}>
-							Draw it again
-						</button>
-					</p>
-				)}
-				{drawing.state === "failed" && (
-					<p className="failed">
-						The model could not draw the map: {drawing.why}{" "}
-						<button type="button" className="redraw" onClick={draw}>
-							Try again
-						</button>
-					</p>
-				)}
-				{atlas.by === "model" && drawing.state !== "drawing" && (
-					<p className="explain">
-						{film ? (
-							<button type="button" className={tour ? "redraw" : "main"} onClick={watch}>
-								Watch the explainer
-							</button>
-						) : filmState === "writing" ? (
-							<span className="reading">
-								{who} is writing the explainer, and reads the code first. That takes a minute or more
-							</span>
-						) : (
-							<button type="button" className="redraw" onClick={askFilm}>
-								Make an explainer
-							</button>
-						)}
-						{typeof filmState === "object" && (
-							<span className="failed"> It did not work: {filmState.failed}</span>
-						)}
-					</p>
-				)}
 				<p className="size">
 					<span className="add">+{num(add)}</span> <span className="del">−{num(del)}</span> in {num(files.length)}{" "}
 					files
 				</p>
+				<Missing of={review.source.missing} />
 			</div>
 			{tour && (
 				<div className="stops">
@@ -162,6 +166,7 @@ export function Story({ watch, point }: { watch(): void; point(parts: string[] |
 											onClick={() => start(i)}
 										>
 											{name}
+											{tour.moved.includes(i - 1) && <small>code moved on</small>}
 										</button>
 									</li>
 								);
@@ -174,20 +179,7 @@ export function Story({ watch, point }: { watch(): void; point(parts: string[] |
 				<div className="flows" data-brief={tour !== null || undefined}>
 					<h3>Walk a flow</h3>
 					{atlas.flows.map((f) => (
-						<button
-							type="button"
-							key={f.id}
-							data-on={view.flow === f.id || undefined}
-							onClick={() =>
-								go({
-									flow: view.flow === f.id ? undefined : f.id,
-									step: 0,
-									part: undefined,
-									layer: undefined,
-									sequence: false,
-								})
-							}
-						>
+						<button type="button" key={f.id} data-on={view.flow === f.id || undefined} onClick={() => walk(f.id)}>
 							<b>{f.name}</b>
 							<span>{f.trigger}</span>
 							<i>
@@ -200,37 +192,6 @@ export function Story({ watch, point }: { watch(): void; point(parts: string[] |
 					))}
 				</div>
 			)}
-			<div className="left">
-				<div className="bar">
-					<i style={{ width: `${(lines.read / Math.max(1, lines.all)) * 100}%` }} />
-				</div>
-				<p>
-					{num(lines.read)} of {num(lines.all)} lines read
-					{lines.quiet > 0 && (
-						<span className="quieter">{`, ${lines.quiet} generated ${lines.quiet === 1 ? "file" : "files"} left out`}</span>
-					)}
-				</p>
-				{next && (
-					<div className="next">
-						<button
-							type="button"
-							className={tour ? "redraw" : "main"}
-							onClick={() =>
-								go({
-									part: next.id,
-									path: undefined,
-									symbol: undefined,
-									tab: "contracts",
-									flow: undefined,
-									layer: undefined,
-								})
-							}
-						>
-							Read {next.name}
-						</button>
-					</div>
-				)}
-			</div>
 		</aside>
 	);
 }

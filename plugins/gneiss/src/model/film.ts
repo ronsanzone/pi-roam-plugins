@@ -12,6 +12,8 @@ export interface Film {
 	scenes: Scene[];
 	/** Three parts to read first, each with the question to have in mind. */
 	look: { part: string; ask: string }[];
+	/** The code it is about changed since. */
+	older?: true;
 }
 
 interface Told {
