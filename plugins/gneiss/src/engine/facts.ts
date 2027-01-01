@@ -13,13 +13,13 @@ export async function readFacts(source: ReviewSource, patches: FilePatch[]): Pro
 	const code = patches.filter(parsed);
 	const [oldText, newText] = await Promise.all([
 		readFiles(
-			source.repo,
+			source,
 			source.base,
 			code.filter((p) => p.file.change !== "added").map((p) => p.file.oldPath ?? p.file.path),
 		),
 		readFiles(
-			source.repo,
-			source.head,
+			source,
+			source.tree,
 			code.filter((p) => p.file.change !== "removed").map((p) => p.file.path),
 		),
 	]);

@@ -15,12 +15,15 @@ import workerUrl from "./dist/worker.JS?url";
 import { messages } from "./messages.ts";
 import { placeOf, readPlace } from "./place.ts";
 import type { Film } from "./src/model/film.ts";
-import type { Marks } from "./src/model/marks.ts";
-import type { Tour } from "./src/model/tour.ts";
-import type { Drawing, Host } from "./src/ui/host.ts";
+import type { Note } from "./src/model/marks.ts";
+import { judge, type Since, type Step } from "./src/model/seen.ts";
+import type { StandingTour } from "./src/model/tour.ts";
+import type { Drawing, Host, Opened } from "./src/ui/host.ts";
 import { MapPane } from "./web-token.ts";
 
 const { useCallback, useEffect, useMemo, useRef, useState } = React;
+/** How often a page in sight looks whether the code changed, while the agent works; otherwise a sixth as often. */
+const LOOK_MS = 10_000;
 type ViewType = React.ComponentType<{ host: Host }>;
 
 const SHARED: Record<string, unknown> = { react: React, "react-dom": ReactDOM, "react/jsx-runtime": jsxRuntime };
@@ -160,7 +163,10 @@ function Review({
 		[overlap],
 	);
 	const engine = useCallback(
-		async <T,>(name: "open" | "patchesOf" | "filesOf" | "filmOf" | "tourOf", ...args: unknown[]): Promise<T> =>
+		async <T,>(
+			name: "open" | "peek" | "since" | "hold" | "patchesOf" | "filesOf" | "filmOf" | "tourOf",
+			...args: unknown[]
+		): Promise<T> =>
 			unpack<T>(
 				await act<string>((ctx) =>
 					now.current.held!.plain.engine({ at: now.current.at, name, args: JSON.stringify(args) }, ctx),
@@ -169,8 +175,8 @@ function Review({
 		[act],
 	);
 
-	const marks = useCallback(
-		(place: string) => act<Marks>((ctx) => now.current.held!.plain.marks({ at: now.current.at, place }, ctx)),
+	const notes = useCallback(
+		(place: string) => act<Note[]>((ctx) => now.current.held!.plain.notes({ at: now.current.at, place }, ctx)),
 		[act],
 	);
 
@@ -195,16 +201,47 @@ function Review({
 	}, [place]);
 
 	const dark = useDark();
+	const root = useRef<HTMLDivElement>(null);
 	const fixed = useMemo<Omit<Host, "dark" | "place">>(
 		() => ({
 			spec,
 			review: async () => {
-				const opened = await engine<Awaited<ReturnType<Host["review"]>>>("open", spec);
-				return { ...opened, marks: await marks(opened.review.place) };
+				const opened = await engine<Omit<Opened, "notes" | "steps" | "since">>("open", spec);
+				const { id, place, source, facts } = opened.review;
+				const { files } = facts;
+				const { notes, steps } = await unpack<{ notes: Note[]; steps: Step[] }>(
+					await act<string>((ctx) =>
+						now.current.held!.plain.kept(
+							{
+								...{ at: now.current.at, id, place, repo: source.repoKey, was: source.was },
+								paths: files.flatMap((f) => (f.oldPath ? [f.path, f.oldPath] : [f.path])),
+							},
+							ctx,
+						),
+					),
+				);
+				const { ask, fresh, loose } = judge(files, steps, place);
+				const since =
+					ask.length || loose.length
+						? await engine<Record<string, Since>>("since", id, { ask, fresh, loose })
+						: {};
+				return { ...opened, notes, steps, since };
 			},
 			goTo: (to) => now.current.route.go(placeOf(to, undefined)),
 			patches: (id, paths) => engine("patchesOf", id, paths),
-			files: (id, path) => engine("filesOf", id, path),
+			files: (id, path, from) => engine("filesOf", id, path, ...(from === undefined ? [] : [from])),
+			async read({ id, place, source }, add, drop) {
+				await act((ctx) =>
+					now.current.held!.plain.read({ at: now.current.at, place, repo: source.repoKey, add, drop }, ctx),
+				);
+				// The mark is made. Without the contents the next change shows all of the file, so this may fail.
+				if (add.length)
+					void engine(
+						"hold",
+						id,
+						add.map((a) => a.path),
+					).catch((error) => console.error("gneiss: what was read could not be kept", error));
+			},
 			mark: (where, op) =>
 				act((ctx) => now.current.held!.plain.mark({ at: now.current.at, place: where, op: op as never }, ctx)),
 			drawsAlone: false,
@@ -243,7 +280,7 @@ function Review({
 				return watchAnswered((answered) => {
 					if (!answered) return;
 					if (last !== undefined && answered.count !== last && answered.place === where)
-						void engine<Tour | null>("tourOf", id).then((tour) => tour && on(tour));
+						void engine<StandingTour | null>("tourOf", id).then((tour) => tour && on(tour));
 					last = answered.count;
 				});
 			},
@@ -252,16 +289,55 @@ function Review({
 				return watchAnswered((answered) => {
 					if (!answered) return;
 					if (last !== undefined && answered.count !== last && answered.place === where)
-						void marks(where).then(on);
+						void notes(where).then(on);
 					last = answered.count;
 				});
 			},
-			watchCode(on) {
+			watchCode({ source }, on) {
+				const seen = `${source.base} ${source.tree}`;
+				let told = seen;
+				let looking = false;
+				let last = Date.now();
+				// A look at a huge folder takes seconds: it may use a twentieth of the time, no more.
+				let took = 0;
 				let was = false;
-				return watchBusy((is) => {
-					if (was && !is) on();
-					was = is;
+				let busy = false;
+				const look = async () => {
+					if (looking || document.hidden || !root.current?.offsetParent) return;
+					looking = true;
+					last = Date.now();
+					try {
+						const state = await engine<string>("peek", spec);
+						took = Date.now() - last;
+						// Told again when it went on, or back.
+						if (state !== told) await on();
+						told = state;
+					} catch (error) {
+						console.warn("gneiss: could not look whether the code changed", error);
+						// What is shown stands; the next look may do.
+					} finally {
+						looking = false;
+					}
+				};
+				const stop = watchBusy((is) => {
+					busy = is === true;
+					if (was && !busy) void look();
+					was = busy;
 				});
+				// A pull request asks GitHub: only when somebody comes back to it.
+				const every = source.kind === "pr" ? Number.POSITIVE_INFINITY : LOOK_MS;
+				const timer = setInterval(() => {
+					if (Date.now() - last >= Math.max(busy ? every : every * 6, took * 20)) void look();
+				}, LOOK_MS);
+				const back = () => Date.now() - last > LOOK_MS / 2 && void look();
+				document.addEventListener("visibilitychange", back);
+				window.addEventListener("focus", back);
+				return () => {
+					stop();
+					clearInterval(timer);
+					document.removeEventListener("visibilitychange", back);
+					window.removeEventListener("focus", back);
+				};
 			},
 			who: "The agent",
 			worker: () => new Worker(workerUrl, { type: "module" }),
@@ -273,7 +349,7 @@ function Review({
 				if (readPlace(route.value).at !== to) route.go(placeOf(spec, to));
 			},
 		}),
-		[spec, engine, marks, act, watchDrawing, watchAnswered, watchBusy],
+		[spec, engine, notes, act, watchDrawing, watchAnswered, watchBusy],
 	);
 	const host = useMemo<Host>(() => ({ ...fixed, dark, place: target }), [fixed, dark, target]);
 	const wait = (
@@ -284,7 +360,9 @@ function Review({
 	if (held === undefined) return wait;
 	return (
 		<React.Suspense fallback={wait}>
-			<View host={host} />
+			<div className="gneiss-at" ref={root}>
+				<View host={host} />
+			</div>
 		</React.Suspense>
 	);
 }

@@ -157,8 +157,8 @@ test("notes and a tour outlive a commit, a map serves the same code, and what ca
 
 	const kept = () => readdirSync(join(cache, "reviews"));
 	const old = new Date(Date.now() - 8 * 86_400_000);
-	for (const name of kept()) utimesSync(join(cache, "reviews", name), old, old);
 	writeFileSync(join(cache, "reviews", "0123456789abcdef.facts2.json"), "{}");
+	for (const name of kept()) utimesSync(join(cache, "reviews", name), old, old);
 	write("export function a() {\n\treturn 4;\n}\n");
 	ask("open", repo, "");
 	assert.deepEqual(

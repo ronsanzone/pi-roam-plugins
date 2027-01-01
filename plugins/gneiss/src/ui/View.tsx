@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Find } from "./Find.tsx";
+import { Foot } from "./Foot.tsx";
 import { Player } from "./film/Player.tsx";
 import { type Host, HostContext } from "./host.ts";
 import { type Hover, Map_ } from "./map/Map.tsx";
@@ -119,6 +120,7 @@ function App() {
 			{touring && <Beside />}
 			{touring && <Onward />}
 			{view.part && <Reader />}
+			{!touring && <Foot />}
 			{watching && film && (
 				<Player
 					close={() => {

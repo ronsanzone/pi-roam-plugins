@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { gunzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { pluginFile } from "@earendil-works/chord/plugins";
 import {
 	allow,
@@ -39,7 +39,7 @@ import { messages } from "./messages.ts";
 import { MarksStore, serveMarksStore } from "./notes.ts";
 import { engineAt } from "./place-engine.ts";
 import { gneissPlugin } from "./plugin.ts";
-import type { Anchor, MarkOp, Marks } from "./src/model/marks.ts";
+import { type Anchor, type Kept, left, type Note, type Taken } from "./src/model/marks.ts";
 
 /** The tools switched off. Version 2: `explain` came; 3: `tour`. A list from before still says what it said. */
 const Switches = gneissPlugin.thingValue(ToolsKind, "switches", {
@@ -59,6 +59,8 @@ const engineFile = readFile(pluginFile("dist/engine.mjs"));
 /** The model reads it as text, whatever a file or a person put in it. */
 const escaped = (text: string) =>
 	text.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+/** Above this an argument goes to the engine in a file: Linux takes none of more than 128 KB. */
+const ARGUMENT = 60_000;
 const unpack = <T>(packed: string): T => {
 	const answer = JSON.parse(gunzipSync(Buffer.from(packed, "base64")).toString());
 	if (answer.error !== undefined) throw invalid("args", `gneiss: ${answer.error}`);
@@ -108,8 +110,13 @@ export default defineFacet((host) => {
 				await engineAt(on.env, at.machine, path, engineFile, ctx);
 				let out = "";
 				let err = "";
+				const long = args.length > ARGUMENT ? `${on.uploads}/gneiss/args-${crypto.randomUUID()}.json` : undefined;
+				if (long !== undefined) {
+					const written = await on.env.writeFile(long, new TextEncoder().encode(args), ctx);
+					if (!written.ok) throw invalid("args", `gneiss: ${written.error.message}`);
+				}
 				const done = await on.env.exec(
-					["node", path, name, args],
+					["node", path, name, long === undefined ? args : `@${long}`],
 					{
 						cwd: at.folder,
 						timeout: 180,
@@ -120,6 +127,7 @@ export default defineFacet((host) => {
 					},
 					ctx,
 				);
+				if (long !== undefined) await on.env.remove(long, { force: true }, ctx);
 				if (!done.ok) throw invalid("args", `gneiss: ${done.error.message}`);
 				if (done.value.exitCode !== 0) throw invalid("args", `gneiss: ${err.slice(-600)}`);
 				return out;
@@ -131,30 +139,37 @@ export default defineFacet((host) => {
 				if (reach.kind !== "use")
 					throw forbidden("gneiss: needs Use on this machine", { message: messages.message("noMachine") });
 			};
-			const marksOf = async (
+			/** What version 0.1 kept of a place's former names comes along, each once. */
+			const takeOver = async (
 				at: Static<typeof LocationInput>,
-				place: string,
+				{ id, place, repo, was }: { id: string; place: string; repo: string; was: readonly string[] },
 				ctx: Ctx<PiRoamPrincipal>,
-			): Promise<Marks> => {
-				await mayUse(at, ctx);
-				const key = { machine: at.machine, place };
-				const here = (await store.of(key, ctx)).marks;
-				if (here !== undefined) return here as Marks;
-				// First look at this place since notes moved into Pi: what the engine kept of it comes along.
-				await store.adopt(
-					{ ...key, marks: unpack<never>(await run(at, "marksOf", JSON.stringify([place]), ctx)) },
-					ctx,
-				);
-				return (await store.of(key, ctx)).marks as Marks;
-			};
-			const mark = async (
-				at: Static<typeof LocationInput>,
-				place: string,
-				op: MarkOp,
-				ctx: Ctx<PiRoamPrincipal>,
-			): Promise<Marks> => {
-				await marksOf(at, place, ctx);
-				return (await store.change({ machine: at.machine, place, op: op as never }, ctx)) as unknown as Marks;
+			): Promise<void> => {
+				for (const former of was) {
+					const key = { machine: at.machine, place: former };
+					const { kept: row, taken } = await store.former(key, ctx);
+					// Still a file of the engine's where that version never looked since it moved them.
+					const kept = (row ??
+						(taken === undefined
+							? unpack<never>(await run(at, "marksOf", JSON.stringify([former]), ctx))
+							: undefined)) as unknown as Kept | undefined;
+					if (kept === undefined) continue;
+					const news = left(kept, taken as unknown as Taken | undefined);
+					if (taken !== undefined && !news.notes.length && !news.more.length && !news.read.length) continue;
+					const steps = news.read.length
+						? unpack<{ path: string; from: string; to: string }[]>(
+								await run(at, "translate", JSON.stringify([id, news.read]), ctx),
+							)
+						: [];
+					await store.adopt(
+						{
+							...{ machine: at.machine, place, was: former, repo, steps, now: Date.now() },
+							kept: kept as never,
+							...(taken === undefined ? {} : { taken }),
+						},
+						ctx,
+					);
+				}
 			};
 
 			/** One input by the person whose call this is, in the chat as they said it. */
@@ -205,20 +220,43 @@ export default defineFacet((host) => {
 			return {
 				answered: answered.last,
 				engine: async ({ at, name, args }, ctx) => {
-					// `open` takes the folder first; the page has no say in which.
-					if (name !== "open") return run(at, name, args, ctx);
+					// These take the folder first; the page has no say in which.
+					if (name !== "open" && name !== "peek") return run(at, name, args, ctx);
 					return run(at, name, JSON.stringify([at.folder, ...JSON.parse(args)]), ctx);
 				},
-				marks: async ({ at, place }, ctx) => (await marksOf(at, place, ctx)) as never,
+				notes: async ({ at, place }, ctx) => {
+					await mayUse(at, ctx);
+					return (await store.notes({ machine: at.machine, place }, ctx)) as never;
+				},
+				kept: async ({ at, id, place, repo, was, paths }, ctx) => {
+					await mayUse(at, ctx);
+					await takeOver(at, { id, place, repo, was }, ctx);
+					const key = { machine: at.machine, place };
+					const ok = {
+						notes: await store.notes(key, ctx),
+						steps: await store.steps({ ...key, repo, paths }, ctx),
+					};
+					return gzipSync(JSON.stringify({ ok }), { level: 4 }).toString("base64");
+				},
+				read: async ({ at, place, repo, add, drop }, ctx) => {
+					if (principal.kind !== "person")
+						throw forbidden("gneiss: only a person reads", { message: messages.message("onlyPeople") });
+					await mayUse(at, ctx);
+					await store.read({ machine: at.machine, place, repo, add, drop, now: Date.now() }, ctx);
+					return null;
+				},
 				mark: async ({ at, place, op }, ctx) => {
-					await mark(at, place, op as unknown as MarkOp, ctx);
+					await mayUse(at, ctx);
+					await store.change({ machine: at.machine, place, op, now: Date.now() }, ctx);
 					return null;
 				},
 				send: async ({ at, id, place, note: noteId, requestId }, ctx) => {
 					if (principal.kind !== "person")
 						throw forbidden("gneiss: only a person sends notes", { message: messages.message("onlyPeople") });
-					const marks = await marksOf(at, place, ctx);
-					const note = marks.notes.find((n) => n.id === noteId);
+					await mayUse(at, ctx);
+					const note = (await store.note({ machine: at.machine, note: noteId }, ctx)).note as unknown as
+						| Note
+						| undefined;
 					if (note === undefined) throw invalid("args", "gneiss: no such note");
 					const about = unpack<string>(
 						await run(at, "about", JSON.stringify([id, note.anchor, note.messages, true]), ctx),
@@ -280,9 +318,12 @@ export default defineFacet((host) => {
 					if (wrong.length === 0) await answered.tell(place, ctx);
 					return wrong;
 				},
-				reply: async ({ at, place, note, text }, ctx) => {
-					const marks = await mark(at, place, { do: "say", note, message: { by: "model", text } }, ctx);
-					if (!marks.notes.some((n) => n.id === note)) throw invalid("args", "gneiss: that note was removed");
+				reply: async ({ at, note, text }, ctx) => {
+					await mayUse(at, ctx);
+					// By the note alone: the place has another name than in messages version 0.1 sent.
+					const op = { do: "say", note, message: { by: "model", text } } as const;
+					const { place } = await store.change({ machine: at.machine, place: "", op, now: Date.now() }, ctx);
+					if (place === undefined) throw invalid("args", "gneiss: that note was removed");
 					await answered.tell(place, ctx);
 					return null;
 				},

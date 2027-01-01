@@ -4,6 +4,7 @@ import type { Review } from "../model/types.ts";
 import type { FilePatch } from "./patch.ts";
 import { QUOTED, quoted } from "./quoted.ts";
 import type { Schema } from "./shape.ts";
+import { whereIs } from "./where.ts";
 
 const str = (description: string) => ({ type: "string", description });
 const list = (items: Schema) => ({ type: "array", items });
@@ -91,7 +92,7 @@ Go through every sentence as the reader who has never seen this repository. For 
 const LISTED = 500;
 /** What the writer starts from: where the code is, what its author said, and which files changed. */
 export function tourBrief({ source, facts }: Review, focus?: string): string {
-	const { base, head } = source;
+	const { head } = source;
 	const size = (add: number, del: number) => (source.kind === "whole" ? `${add} lines` : `+${add}/-${del}`);
 	const files =
 		facts.files.length <= LISTED
@@ -117,9 +118,7 @@ So, where your instructions speak of a change: background is what this is, who u
 			`Files:\n${quoted(files)}`,
 		].join("\n\n");
 	return [
-		head
-			? `The change is ${base}..${head} in this repository. The working tree may be on another commit: read new code with \`git show ${head}:path\`, old code with \`git show ${base}:path\`, and the diff with \`git diff ${base} ${head} -- path\`.`
-			: `The change is the uncommitted work in this folder against ${base}: read new code from the files, old code with \`git show ${base}:path\`, and the diff with \`git diff ${base} -- path\`.`,
+		whereIs(source),
 		...wish,
 		QUOTED,
 		`What its author wrote about it:\n${quoted(source.description || "(nothing)")}`,

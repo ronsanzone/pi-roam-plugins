@@ -1,0 +1,253 @@
+// Gneiss's own folder of git objects for a repository, on the machine the repository is on: what people read, and the
+// working tree as it was looked at. The repository itself is only ever read.
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { constants, existsSync } from "node:fs";
+import {
+	access,
+	lstat,
+	mkdir,
+	readdir,
+	readFile,
+	realpath,
+	rename,
+	rm,
+	stat,
+	utimes,
+	writeFile,
+} from "node:fs/promises";
+import { homedir } from "node:os";
+import { delimiter, join, resolve } from "node:path";
+import type { ReviewSource } from "../model/types.ts";
+import { git, piped } from "./git.ts";
+
+/** Not a cache: what was read can't be had again once the repository let go of it. */
+const DATA = process.env.GNEISS_CACHE
+	? join(process.env.GNEISS_CACHE, "seen")
+	: join(homedir(), ".local", "share", "gneiss");
+/** New files above this are named and not taken in: a log or a video would be copied at every look. */
+const LARGE = 10 * 1024 * 1024;
+const DAY = 86_400_000;
+const KEPT = 90 * DAY;
+
+export const keyOf = (...parts: string[]) => {
+	const hash = createHash("sha256");
+	for (const part of parts) hash.update(part).update("\0");
+	return hash.digest("hex").slice(0, 16);
+};
+
+/** One name for a repository wherever it is checked out: its `origin`, else the folder its worktrees share. */
+export async function repositoryOf(repo: string): Promise<string> {
+	const url = (await git(repo, "config", "--get", "remote.origin.url").catch(() => "")).trim();
+	const host = url.match(/^(?:[a-z+]+:\/\/)?(?:[^@/]+@)?([^/:]+\.[^/:]+)(?::\d+)?[/:](.+?)(?:\.git)?\/?$/i);
+	if (host && !/^[./~]/.test(url)) return `${host[1]!.toLowerCase()}/${host[2]!.toLowerCase()}`;
+	return realpath(await commonDir(repo));
+}
+const commonDir = async (repo: string) => resolve(repo, (await git(repo, "rev-parse", "--git-common-dir")).trim());
+
+const objects = (store: string) => join(store, "objects");
+/** For a path in a list of them: git reads one in quotes as written. */
+const listed = (path: string) =>
+	path.includes(delimiter) || path.startsWith('"') ? `"${path.replace(/[\\"]/g, "\\$&")}"` : path;
+/** The repository with what Gneiss has of it. */
+export const reading = (store: string) => ({ GIT_ALTERNATE_OBJECT_DIRECTORIES: listed(objects(store)) });
+/** What git writes goes to Gneiss. */
+const writing = async (repo: string, store: string) => ({
+	GIT_OBJECT_DIRECTORY: objects(store),
+	GIT_ALTERNATE_OBJECT_DIRECTORIES: listed(join(await commonDir(repo), "objects")),
+});
+
+export async function storeOf(repo: string, name: string): Promise<string> {
+	const store = join(DATA, `${keyOf(name)}.git`);
+	if (existsSync(join(store, "HEAD"))) return store;
+	await mkdir(DATA, { recursive: true });
+	// Whole or not there, as two looks may come at once.
+	const half = `${store}.${process.pid}`;
+	const empty = (await piped("git", ["hash-object", "-t", "tree", "--stdin"], { cwd: repo })).toString().trim();
+	await git(DATA, "init", "-q", "--bare", ...(empty.length === 64 ? ["--object-format=sha256"] : []), half);
+	await writeFile(join(half, "description"), `What was read of ${name}, kept by Gneiss.\n`);
+	await rename(half, store).catch(async (error) => {
+		await rm(half, { recursive: true, force: true });
+		if (!existsSync(join(store, "HEAD"))) throw error;
+	});
+	return store;
+}
+
+/**
+ * The working tree as a tree of git's, new files included, and what could not be taken in. Git's index is copied, and
+ * nothing of the repository is written.
+ */
+export async function snapshot(
+	repo: string,
+	store: string,
+): Promise<{ tree: string; missing: NonNullable<ReviewSource["missing"]> }> {
+	const index = resolve(repo, (await git(repo, "rev-parse", "--git-path", "index")).trim());
+	const copy = join(store, `index.${process.pid}`);
+	const env = { ...(await writing(repo, store)), GIT_INDEX_FILE: copy };
+	try {
+		const at = await stat(index).catch(() => null);
+		if (at) {
+			await writeFile(copy, await readFile(index));
+			// Git trusts a file's time only when it is older than the index: with a newer one it would miss an edit made in
+			// the same moment as the last `git add`.
+			const then = Math.floor(at.mtimeMs / 1000);
+			await utimes(copy, then, then);
+		}
+		const missing: NonNullable<ReviewSource["missing"]> = [];
+		const own = ["-c", "core.splitIndex=false"];
+		const split = (text: string) => text.split("\0").filter(Boolean);
+		await piped("git", [...own, "add", "-u", "--ignore-errors", "."], { cwd: repo, env }).catch(async (error) => {
+			// Which, git says only in words.
+			const changed = split(await git(repo, "ls-files", "-z"));
+			for (const path of changed) {
+				const info = await lstat(join(repo, path)).catch(() => null);
+				if (info?.isFile() && !(await readable(join(repo, path)))) missing.push({ path, why: "unreadable" });
+			}
+			if (!missing.length) throw error;
+		});
+		const fresh: string[] = [];
+		for (const path of split(await git(repo, "ls-files", "--others", "--exclude-standard", "-z"))) {
+			// A repository inside this one is a folder here, and not part of the change.
+			if (path.endsWith("/")) continue;
+			const info = await lstat(join(repo, path)).catch(() => null);
+			if (!info) continue;
+			if (info.size > LARGE) missing.push({ path, why: "large" });
+			else if (info.isFile() && !(await readable(join(repo, path)))) missing.push({ path, why: "unreadable" });
+			else if (info.isFile() || info.isSymbolicLink()) fresh.push(path);
+		}
+		if (fresh.length)
+			await piped("git", [...own, "update-index", "--add", "-z", "--stdin"], {
+				cwd: repo,
+				env,
+				input: `${fresh.join("\0")}\0`,
+			});
+		// Of a clone that has only part of the objects, those it lacks are as git has them.
+		const tree = (await piped("git", [...own, "write-tree", "--missing-ok"], { cwd: repo, env })).toString().trim();
+		return { tree, missing };
+	} finally {
+		await rm(copy, { force: true });
+		await rm(`${copy}.lock`, { force: true });
+	}
+}
+const readable = (path: string) =>
+	access(path, constants.R_OK).then(
+		() => true,
+		() => false,
+	);
+
+export const blobOf = (content: string) => content.split(":")[0]!;
+export const modeOf = (content: string) => content.split(":")[1] ?? "100644";
+
+/** Contents by git's id, as the bytes they are. One that is not there is left out. */
+export async function contents(repo: string, store: string, ids: Iterable<string>): Promise<Map<string, Buffer>> {
+	const wanted = [...new Set(ids)];
+	const out = new Map<string, Buffer>();
+	if (!wanted.length) return out;
+	const all = await piped("git", ["cat-file", "--batch"], {
+		cwd: repo,
+		env: reading(store),
+		input: wanted.map((id) => `${id}\n`).join(""),
+	});
+	let at = 0;
+	for (const id of wanted) {
+		const eol = all.indexOf(10, at);
+		if (eol < 0) break;
+		const [, type, size] = all.toString("utf8", at, eol).split(" ");
+		at = eol + 1;
+		if (size === undefined) continue;
+		if (type === "blob") out.set(id, all.subarray(at, at + Number(size)));
+		at += Number(size) + 1;
+	}
+	return out;
+}
+
+/** Writes contents into the store, and answers their ids in the same order. */
+export async function write(repo: string, store: string, files: string[]): Promise<string[]> {
+	if (!files.length) return [];
+	const out = await piped("git", ["hash-object", "-w", "--no-filters", "--stdin-paths"], {
+		cwd: repo,
+		env: await writing(repo, store),
+		input: files.map((f) => `${f}\n`).join(""),
+	});
+	return out.toString().trim().split("\n");
+}
+
+/** A tree of just these, each a path and a content. */
+export async function treeOf(repo: string, store: string, files: [path: string, content: string][]): Promise<string> {
+	const index = join(store, `index.${process.pid}.${Math.random().toString(36).slice(2)}`);
+	const env = { ...(await writing(repo, store)), GIT_INDEX_FILE: index };
+	try {
+		await piped("git", ["-c", "core.splitIndex=false", "update-index", "-z", "--index-info"], {
+			cwd: repo,
+			env,
+			input: files.map(([path, content]) => `${modeOf(content)} ${blobOf(content)}\t${path}\0`).join(""),
+		});
+		return (await piped("git", ["write-tree", "--missing-ok"], { cwd: repo, env })).toString().trim();
+	} finally {
+		await rm(index, { force: true });
+	}
+}
+
+/** Keeps contents for `place`, also once the repository has let go of them. Those gone already are left out. */
+export async function hold(repo: string, store: string, place: string, ids: string[]): Promise<void> {
+	const ref = `refs/seen/${place}`;
+	const env = reading(store);
+	for (let tries = 0; ; tries++) {
+		const before = (await git(store, "rev-parse", "--verify", "--quiet", ref).catch(() => "")).trim();
+		const held = new Set(
+			before ? (await git(store, "ls-tree", "--name-only", before)).split("\n").filter(Boolean) : [],
+		);
+		const wanted = [...new Set(ids)].filter((id) => !held.has(id));
+		if (!wanted.length) return;
+		const there = (
+			await piped("git", ["cat-file", "--batch-check"], { cwd: repo, env, input: `${wanted.join("\n")}\n` })
+		)
+			.toString()
+			.split("\n")
+			.flatMap((line) => (line.split(" ")[1] === "blob" ? [line.split(" ")[0]!] : []));
+		if (!there.length) return;
+		const pack = await piped("git", ["pack-objects", "--stdout", "-q"], {
+			cwd: repo,
+			env,
+			input: `${there.join("\n")}\n`,
+		});
+		await piped("git", there.length > 200 ? ["index-pack", "--stdin"] : ["unpack-objects", "-q"], {
+			cwd: store,
+			input: pack,
+		});
+		const tree = await piped("git", ["mktree", "--missing"], {
+			cwd: store,
+			input: [...held, ...there].map((id) => `100644 blob ${id}\t${id}\n`).join(""),
+		});
+		const zero = "0".repeat(there[0]!.length);
+		const done = await git(store, "update-ref", ref, tree.toString().trim(), before || zero).then(
+			() => true,
+			(error) => {
+				// Another tick at the same moment was first: what it kept stays.
+				if (tries > 8) throw error;
+				return false;
+			},
+		);
+		if (done) return;
+	}
+}
+
+/** Notes that a place is looked at. Once a week what no place needs goes, and places nobody opened for long. */
+export async function tend(store: string, place: string): Promise<void> {
+	const opened = join(store, "opened");
+	await mkdir(opened, { recursive: true });
+	await writeFile(join(opened, place), "");
+	const swept = join(store, "swept");
+	const last = await stat(swept).catch(() => null);
+	if (last && Date.now() - last.mtimeMs < 7 * DAY) return;
+	await writeFile(swept, "");
+	if (!last) return;
+	for (const name of await readdir(opened)) {
+		const at = await stat(join(opened, name));
+		if (Date.now() - at.mtimeMs < KEPT) continue;
+		await git(store, "update-ref", "-d", `refs/seen/${name}`).catch(() => {});
+		await rm(join(opened, name), { force: true });
+	}
+	// By itself, after the page has its answer. Snapshots of the last two weeks stay.
+	spawn("git", ["gc", "--quiet", "--prune=2.weeks.ago"], { cwd: store, detached: true, stdio: "ignore" }).unref();
+}

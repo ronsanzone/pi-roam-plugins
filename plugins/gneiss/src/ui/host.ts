@@ -1,8 +1,9 @@
 import type { WorkerInitializationRenderOptions } from "@pierre/diffs/react";
 import { createContext, useContext } from "react";
 import type { Film } from "../model/film.ts";
-import type { MarkOp, Marks, Note } from "../model/marks.ts";
-import type { Tour } from "../model/tour.ts";
+import type { MarkOp, Note } from "../model/marks.ts";
+import type { Since, Step } from "../model/seen.ts";
+import type { StandingTour } from "../model/tour.ts";
 import type { Review } from "../model/types.ts";
 
 export interface Drawing {
@@ -14,15 +15,30 @@ export interface Drawing {
 	why?: string;
 }
 
+export type Way = Pick<Step, "path" | "from" | "to">;
+export interface Opened {
+	review: Review;
+	notes: Note[];
+	steps: Step[];
+	/** What of it is new since it was read, for files read once and not as they are now. */
+	since: Record<string, Since>;
+	drawn: boolean;
+	film: Film | null;
+	tour: StandingTour | null;
+}
+
 /** What the page needs from where it runs: the standalone server, or Pi. It knows nothing else of either. */
 export interface Host {
 	/** What to review: a commit, `a..b`, a pull request's address, or nothing for the work in the folder. */
 	spec: string;
-	review(): Promise<{ review: Review; marks: Marks; drawn: boolean; film: Film | null; tour: Tour | null }>;
+	review(): Promise<Opened>;
 	/** To another change. */
 	goTo(spec: string): void;
 	patches(id: string, paths: string[]): Promise<string[]>;
-	files(id: string, path: string): Promise<{ old: string; new: string }>;
+	/** `from`: a content that was read, in place of the old one. */
+	files(id: string, path: string, from?: string): Promise<{ old: string; new: string }>;
+	/** Steps a person read, and those that are to count no more. */
+	read(review: Review, add: Way[], drop: Way[]): Promise<unknown>;
 	mark(place: string, op: MarkOp): Promise<unknown>;
 	draw(id: string): Promise<unknown>;
 	/** A change without a map or a tour gets them as it opens, unasked. */
@@ -36,11 +52,11 @@ export interface Host {
 	watchFilm(id: string, place: string, on: (film: Film) => void): () => void;
 	/** Has the tour written. It comes through `watchTour`. */
 	askTour(id: string, place: string): Promise<unknown>;
-	watchTour(id: string, place: string, on: (tour: Tour) => void): () => void;
-	/** Marks changed by another than this page: an answer. */
-	watchMarks(place: string, on: (marks: Marks) => void): () => void;
-	/** The code may have changed: an agent's turn ended. */
-	watchCode(on: () => void): () => void;
+	watchTour(id: string, place: string, on: (tour: StandingTour) => void): () => void;
+	/** Notes changed by another than this page: an answer. */
+	watchMarks(place: string, on: (notes: Note[]) => void): () => void;
+	/** Told when the code of `review` is no longer what it was; again at the next look when `on` fails. */
+	watchCode(review: Review, on: () => Promise<void>): () => void;
 	/** Who answers. */
 	who: string;
 	worker(): Worker;

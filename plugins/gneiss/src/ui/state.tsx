@@ -1,10 +1,11 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { checkAtlas, type Drawn } from "../engine/atlas-model.ts";
 import type { Film } from "../model/film.ts";
-import { type Anchor, applyMark, type MarkOp, type Marks, type Message, type Note } from "../model/marks.ts";
-import type { Tour } from "../model/tour.ts";
+import { type Anchor, applyMark, type MarkOp, type Message, type Note } from "../model/marks.ts";
+import { judge, type ReadState, type Since } from "../model/seen.ts";
+import type { StandingTour } from "../model/tour.ts";
 import type { Atlas, Facts, FileChange, Part, Review, Sym } from "../model/types.ts";
-import { type Drawing, useHost } from "./host.ts";
+import { type Drawing, type Opened, useHost, type Way } from "./host.ts";
 
 export interface View {
 	part?: string;
@@ -12,7 +13,8 @@ export interface View {
 	path?: string;
 	/** Counts up so that going to the same place twice scrolls there twice. */
 	jump: number;
-	tab: "contracts" | "code";
+	/** `since`: the code again, as no more than what is new since it was read. */
+	tab: "contracts" | "code" | "since";
 	flow?: string;
 	step: number;
 	sequence: boolean;
@@ -84,17 +86,23 @@ interface Desk {
 	film: Film | null;
 	filmState: "none" | "writing" | "there" | { failed: string };
 	askFilm(): void;
-	tour: Tour | null;
+	tour: StandingTour | null;
 	tourState: "none" | "writing" | "there" | { failed: string };
 	askTour(): void;
-	refresh(): void;
+	/** How many files differ in newer code that is there. What is on screen holds still until `show`. */
+	newer: number | undefined;
+	show(): Promise<void>;
 	view: View;
 	go(to: Partial<View>): void;
 	/** To a step of the flow being walked. With the code open, the code comes along. */
 	walk(step: number): void;
 	/** To a symbol or a file, wherever it is. */
 	open(symbol: string): void;
+	/** Read as they are now. */
 	read: Set<string>;
+	states: Map<string, ReadState>;
+	/** What is new in files that changed since they were read. */
+	since: Map<string, Since>;
 	markRead(paths: string[], read: boolean): void;
 	/** Those said, and the one being started. */
 	notes: Note[];
@@ -111,31 +119,46 @@ interface Desk {
 const DeskContext = createContext<Desk | null>(null);
 export const useDesk = () => useContext(DeskContext)!;
 
-type Loaded = { review: Review; marks: Marks; drawn: boolean; film: Film | null; tour: Tour | null };
-
-/** Read again with nothing new in it: what is on screen stays as it is. */
-const same = (was: Loaded | string | null, now: Loaded) =>
-	was !== null &&
-	typeof was !== "string" &&
-	was.review.id === now.review.id &&
-	was.drawn === now.drawn &&
-	was.review.older === now.review.older &&
-	Boolean(was.film) === Boolean(now.film) &&
-	Boolean(was.tour) === Boolean(now.tour);
+/** How many files are not what they were, those that came and went included. */
+function differing(was: Facts, now: Facts): number {
+	const before = new Map(was.files.map((f) => [f.path, `${f.old} ${f.now} ${f.hash}`]));
+	const changed = now.files.filter((f) => before.get(f.path) !== `${f.old} ${f.now} ${f.hash}`).length;
+	const after = new Set(now.files.map((f) => f.path));
+	return changed + was.files.filter((f) => !after.has(f.path)).length;
+}
 
 export function DeskProvider({ children }: { children: ReactNode }) {
 	const host = useHost();
-	const [loaded, setLoaded] = useState<Loaded | string | null>(null);
+	const [loaded, setLoaded] = useState<Opened | string | null>(null);
+	const [newer, setNewer] = useState<number>();
 	const refresh = useCallback(
 		() =>
 			host.review().then(
-				(now) => setLoaded((was) => (same(was, now) ? was : now)),
-				(error: Error) => setLoaded((now) => (now && typeof now !== "string" ? now : error.message)),
+				(now) => {
+					setNewer(undefined);
+					setLoaded(now);
+				},
+				(error: Error) => setLoaded(error.message),
 			),
 		[host.review],
 	);
 	useEffect(() => void refresh(), [refresh]);
-	useEffect(() => host.watchCode(refresh), [host.watchCode, refresh]);
+	const shown = loaded && typeof loaded !== "string" ? loaded : undefined;
+	useEffect(() => {
+		if (!shown) return;
+		let over = false;
+		const stop = host.watchCode(shown.review, async () => {
+			const { review } = await host.review();
+			if (over) return;
+			// Put back as it was, there is nothing to say.
+			const same = review.id === shown.review.id;
+			setNewer(same ? undefined : Math.max(1, differing(shown.review.facts, review.facts)));
+		});
+		return () => {
+			over = true;
+			stop();
+		};
+	}, [host.watchCode, host.review, shown]);
 	if (loaded === null) return <div className="wait">Reading the change…</div>;
 	if (typeof loaded === "string")
 		return (
@@ -149,34 +172,80 @@ export function DeskProvider({ children }: { children: ReactNode }) {
 	if (loaded.review.facts.files.length === 0)
 		return (
 			<div className="wait">
-				<p>Nothing changed in {loaded.review.source.label}.</p>
-				<button type="button" className="main" onClick={refresh}>
-					Look again
-				</button>
+				<div>
+					<p>
+						{loaded.review.source.scope.kind === "uncommitted"
+							? "There is no uncommitted work."
+							: `Nothing changed in ${loaded.review.source.label}.`}
+					</p>
+					<Missing of={loaded.review.source.missing} />
+					<div className="choices">
+						{loaded.review.source.scope.kind !== "all" && loaded.review.source.scopes && (
+							<button type="button" className="main" onClick={() => host.goTo(loaded.review.source.scopes!.all)}>
+								Show everything
+							</button>
+						)}
+						<button type="button" className="quiet" onClick={refresh}>
+							Look again
+						</button>
+					</div>
+				</div>
 			</div>
 		);
 	return (
-		<Desk key={loaded.review.place} {...loaded} refresh={refresh}>
+		<Desk
+			key={`${loaded.review.place} ${JSON.stringify(loaded.review.source.scope)}`}
+			{...loaded}
+			newer={newer}
+			// Read anew: what was ticked since the code was looked at counts.
+			show={refresh}
+		>
 			{children}
 		</Desk>
 	);
 }
 
+/** What is not in the change, because it could not be: nothing is left out without a word. */
+export function Missing({ of }: { of: Review["source"]["missing"] }) {
+	if (!of?.length) return null;
+	const say = (why: string, words: string) => {
+		const some = of.filter((m) => m.why === why).map((m) => m.path);
+		if (!some.length) return null;
+		const more = some.length > 2 ? `, and ${some.length - 2} more` : "";
+		return (
+			<p className="missing" title={some.join("\n")}>
+				Left out, {words}: {some.slice(0, 2).join(", ")}
+				{more}
+			</p>
+		);
+	};
+	return (
+		<>
+			{say("unreadable", "can’t be read")}
+			{say("large", "over 10 MB")}
+		</>
+	);
+}
+
 function Desk({
 	review,
-	marks: stored,
+	notes: storedNotes,
+	steps: storedSteps,
+	since: storedSince,
 	drawn,
 	film: storedFilm,
 	tour: storedTour,
-	refresh,
+	newer,
+	show,
 	children,
-}: Loaded & { refresh(): void; children: ReactNode }) {
+}: Opened & { newer: number | undefined; show(): Promise<void>; children: ReactNode }) {
 	const host = useHost();
 	const [atlas, setAtlas] = useState(review.atlas);
 	const [drawing, setDrawing] = useState<Desk["drawing"]>({ state: drawn ? "done" : "none" });
 	const [older, setOlder] = useState(review.older === true);
 	const [view, setView] = useState<View>({ jump: 0, tab: "contracts", step: 0, sequence: false });
-	const [marks, setMarks] = useState(stored);
+	const [kept, setKept] = useState(storedNotes);
+	const [steps, setSteps] = useState(storedSteps);
 	const [film, setFilm] = useState(storedFilm);
 	const [filmState, setFilmState] = useState<Desk["filmState"]>(storedFilm ? "there" : "none");
 	const [tour, setTour] = useState(storedTour);
@@ -189,7 +258,13 @@ function Desk({
 		setAtlas(review.atlas);
 		setOlder(review.older === true);
 	}, [review]);
-	useEffect(() => setMarks(stored), [stored]);
+	useEffect(() => setKept(storedNotes), [storedNotes]);
+	useEffect(() => setSteps(storedSteps), [storedSteps]);
+	// Newer code may have moved away from a tour that stood, or from an explainer.
+	useEffect(() => {
+		setTour(storedTour);
+		setFilm(storedFilm);
+	}, [storedTour, storedFilm]);
 	useEffect(
 		() =>
 			host.watchFilm(review.id, review.place, (made) => {
@@ -210,7 +285,7 @@ function Desk({
 		setTourState("writing");
 		host.askTour(review.id, review.place).catch((error: Error) => setTourState({ failed: error.message }));
 	}, [host.askTour, review.id, review.place]);
-	useEffect(() => host.watchMarks(review.place, setMarks), [host.watchMarks, review.place]);
+	useEffect(() => host.watchMarks(review.place, setKept), [host.watchMarks, review.place]);
 
 	const draw = useCallback(() => {
 		setOlder(false);
@@ -241,23 +316,68 @@ function Desk({
 	);
 
 	const index = useMemo(() => indexOf(review.facts, atlas), [review, atlas]);
-	const read = useMemo(() => {
-		const keys = new Set(marks.read);
-		return new Set(review.facts.files.filter((f) => keys.has(`${f.path}@${f.hash}`)).map((f) => f.path));
-	}, [marks.read, review]);
+	const { states, since } = useMemo(() => {
+		const judged = judge(review.facts.files, steps, review.place);
+		const since = new Map<string, Since>();
+		// Git's word is for the steps as they were when it was asked: one made since is the whole way, and needs none.
+		for (const [path, told] of Object.entries(storedSince)) {
+			const names = [path, index.file.get(path)?.oldPath, told.as];
+			if (judged.states.get(path) === "read" || !steps.some((s) => names.includes(s.path))) continue;
+			judged.states.set(path, told.state);
+			if (told.state === "changed") since.set(path, told);
+		}
+		return { states: judged.states, since };
+	}, [review, index, steps, storedSince]);
+	const read = useMemo(() => new Set([...states].filter(([, s]) => s === "read").map(([p]) => p)), [states]);
+	const markRead = useCallback(
+		(paths: string[], on: boolean) => {
+			const files = paths.flatMap((p) => review.facts.files.find((f) => f.path === p) ?? []);
+			const add: Way[] = on
+				? files.flatMap((f) => (f.old && f.now ? [{ path: f.path, from: f.old, to: f.now }] : []))
+				: [];
+			const names = new Set(files.flatMap((f) => [f.path, f.oldPath, storedSince[f.path]?.as]));
+			const same = (a: Way, b: Way) => a.path === b.path && a.from === b.from && a.to === b.to;
+			const drop = on
+				? []
+				: steps.filter((s) => names.has(s.path)).map(({ path, from, to }) => ({ path, from, to }));
+			const { place } = review;
+			setSteps((now) => [
+				...now.filter((s) => !drop.some((d) => same(d, s)) && !add.some((a) => same(a, s) && s.place === place)),
+				...add.map((a) => ({ ...a, place, at: Date.now() })),
+			]);
+			// One that was not kept must not look read.
+			host.read(review, add, drop).catch(() => setSteps(steps));
+		},
+		[host.read, review, steps, storedSince],
+	);
 	const mark = useCallback(
 		(op: MarkOp) => {
-			setMarks((now) => applyMark(now, op));
+			setKept((now) => applyMark(now, op));
 			return host.mark(review.place, op);
 		},
 		[host.mark, review.place],
 	);
 
 	const go = useCallback(
-		(to: Partial<View>) =>
-			setView((v) => ({ ...v, ...to, ...(to.tour === undefined ? {} : { reached: to.tour }), jump: v.jump + 1 })),
-		[],
+		(asked: Partial<View>) => {
+			// What is new in a part comes first, where something is.
+			const news =
+				asked.part &&
+				asked.tab === "contracts" &&
+				index.part.get(asked.part)?.files.some((f) => states.get(f) === "changed");
+			const to = news ? { ...asked, tab: "since" as const } : asked;
+			setView((v) => ({ ...v, ...to, ...(to.tour === undefined ? {} : { reached: to.tour }), jump: v.jump + 1 }));
+		},
+		[index, states],
 	);
+	// Newer code was asked for: in the part that is open, what is new of it comes up.
+	const seen = useRef(review.id);
+	// biome-ignore lint: when the review is another
+	useEffect(() => {
+		if (seen.current !== review.id && view.part)
+			go({ part: view.part, tab: "contracts", symbol: undefined, path: undefined });
+		seen.current = review.id;
+	}, [review.id]);
 	const open = useCallback(
 		(id: string) => {
 			const path = id.split("#")[0]!;
@@ -288,11 +408,11 @@ function Desk({
 		if (!reading) setOpenNote(undefined);
 	}, [reading]);
 
-	const notes = draft ? [...marks.notes, draft] : marks.notes;
+	const notes = draft ? [...kept, draft] : kept;
 	const say = (note: Note, text: string, asked?: Message["asked"]) => {
 		const message: Message = { by: "me", text, ...(asked ? { asked } : {}) };
 		setDraft(undefined);
-		const kept = mark({ do: "say", note: note.id, anchor: note.anchor, message });
+		const said = mark({ do: "say", note: note.id, anchor: note.anchor, message });
 		if (!asked) return;
 		const show = (words: string | undefined) =>
 			setWriting((all) => {
@@ -300,7 +420,7 @@ function Desk({
 				words === undefined ? next.delete(note.id) : next.set(note.id, words);
 				return next;
 			});
-		kept
+		said
 			.then(() => host.ask(review.id, review.place, { ...note, messages: [...note.messages, message] }, show))
 			.catch((error: Error) =>
 				mark({ do: "say", note: note.id, message: { by: "model", text: `Not sent: ${error.message}` } }),
@@ -324,7 +444,8 @@ function Desk({
 		tour,
 		tourState,
 		askTour,
-		refresh,
+		newer,
+		show,
 		view,
 		go,
 		open,
@@ -336,7 +457,9 @@ function Desk({
 			if (view.part) symbol ? open(symbol) : go({ part, symbol: undefined, path: undefined });
 		},
 		read,
-		markRead: (paths, on) => void mark({ do: "read", keys: paths.map((p) => `${p}@${index.file.get(p)!.hash}`), on }),
+		states,
+		since,
+		markRead,
 		notes,
 		annotate(anchor, question) {
 			const there = notes.find((n) => JSON.stringify(n.anchor) === JSON.stringify(anchor));

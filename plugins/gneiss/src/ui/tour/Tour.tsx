@@ -2,7 +2,7 @@ import { type FileDiffMetadata, parsePatchFiles, type SelectedLineRange } from "
 import { CodeView } from "@pierre/diffs/react";
 import { useEffect, useMemo, useState } from "react";
 import { sight } from "../../model/slice.ts";
-import { bare, type Place } from "../../model/tour.ts";
+import { bare, type Place, type StandingTour } from "../../model/tour.ts";
 import type { Part } from "../../model/types.ts";
 import { Count } from "../bits.tsx";
 import { useHost } from "../host.ts";
@@ -72,6 +72,9 @@ export function Words() {
 				{page} of {chapters.length}
 			</small>
 			<h2>{chapter.title}</h2>
+			{tour!.moved.includes(page - 1) && (
+				<p className="movedon">The code moved on after this was written{missed(tour!, page - 1)}</p>
+			)}
 			<Telling text={chapter.text} terms={terms} />
 			{concern && (
 				<div className="concern">
@@ -117,6 +120,14 @@ export function Words() {
 	);
 }
 
+/** The places of a chapter whose code is gone, by the names it gave them. */
+const missed = (tour: StandingTour, chapter: number) => {
+	const names = tour.chapters[chapter]!.code.flatMap((c, i) =>
+		tour.gone.includes(`${chapter} ${i}`) ? [c.symbol ? bare(c.symbol) : c.file.split("/").at(-1)!] : [],
+	);
+	return names.length ? `. Not there any more: ${names.join(", ")}.` : ".";
+};
+
 type Meta = { note: string };
 const texts = new Map<string, string>();
 
@@ -125,11 +136,18 @@ const NONE: Place[] = [];
 
 /** What is beside the words: a chapter's code, or at the end the parts not shown. On the opening page the map is. */
 export function Beside() {
-	const { tour, view } = useDesk();
+	const { tour, view, index } = useDesk();
 	const page = view.tour!;
+	const there = useMemo(
+		() =>
+			tour!.chapters.map((c, i) =>
+				c.code.filter((p, n) => index.file.has(p.file) && !tour!.gone.includes(`${i} ${n}`)),
+			),
+		[tour, index],
+	);
 	if (page === 0) return null;
 	return tour!.chapters[page - 1] ? (
-		<Sights key={page} code={tour!.chapters[page - 1]!.code} next={tour!.chapters[page]?.code ?? NONE} />
+		<Sights key={page} code={there[page - 1]!} next={there[page] ?? NONE} />
 	) : (
 		<LeftOut />
 	);

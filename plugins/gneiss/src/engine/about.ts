@@ -1,6 +1,7 @@
 import type { Anchor, Message } from "../model/marks.ts";
 import { reviewOf } from "./desk.ts";
 import { QUOTED, quoted } from "./quoted.ts";
+import { whereIs } from "./where.ts";
 
 /**
  * What a person points at, in words, for the model that is to answer. `short` leaves the diffs out: a session's agent
@@ -9,9 +10,7 @@ import { QUOTED, quoted } from "./quoted.ts";
 export async function about(id: string, anchor: Anchor, messages: Message[], short: boolean): Promise<string> {
 	const { review, patches } = await reviewOf(id);
 	const { atlas, facts, source } = review;
-	const where = source.head
-		? `It goes from commit ${source.base} to ${source.head} in ${source.repo}. The working tree may be on another commit: read files with \`git show ${source.head}:path\` and search with \`git grep pattern ${source.head}\`.`
-		: `It is the uncommitted work in ${source.repo}, against ${source.base}.`;
+	const where = whereIs(source);
 	const out = [`The change: ${atlas.title}. ${atlas.thesis}`];
 	if (!short)
 		out.push(

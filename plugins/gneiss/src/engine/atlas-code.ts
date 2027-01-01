@@ -81,7 +81,11 @@ export function atlasFromCode(source: ReviewSource, facts: Facts): Atlas {
 	}));
 	for (const part of made) part.layer = `h${heights.get(part.id)}`;
 	return {
-		title: source.description.split("\n")[0]?.replace(/^- /, "") || source.label,
+		// Of several commits none has the title of them all.
+		title:
+			((source.scopes?.commits.length ?? 0) > 1 && source.scope.kind === "all"
+				? ""
+				: source.description.split("\n")[0]?.replace(/^- /, "")) || source.label,
 		thesis: "",
 		layers,
 		parts: made,

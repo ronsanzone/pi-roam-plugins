@@ -1,49 +1,18 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { num } from "./bits.tsx";
 import { useHost } from "./host.ts";
-import { useDesk } from "./state.tsx";
+import { ScopeButton } from "./Scope.tsx";
+import { Missing, useDesk } from "./state.tsx";
 import { partsOf } from "./tour/Tour.tsx";
 
-/** What the change is, the ways through it, and what is left to read. */
+/** What the change is, and the ways through it. */
 export function Story({ watch, point }: { watch(): void; point(parts: string[] | undefined): void }) {
-	const {
-		review,
-		atlas,
-		index,
-		drawing,
-		older,
-		draw,
-		view,
-		go,
-		read,
-		film,
-		filmState,
-		askFilm,
-		tour,
-		tourState,
-		askTour,
-	} = useDesk();
+	const { review, atlas, index, drawing, older, draw, view, go, film, filmState, askFilm, tour, tourState, askTour } =
+		useDesk();
 	const { who } = useHost();
 	const [whole, setWhole] = useState(false);
 	const { files } = review.facts;
-	const lines = useMemo(() => {
-		const real = files.filter((f) => !f.noise);
-		const sum = (list: typeof files) => list.reduce((n, f) => n + f.add + f.del, 0);
-		return { all: sum(real), read: sum(real.filter((f) => read.has(f.path))), quiet: files.length - real.length };
-	}, [files, read]);
-	// The parts the tour goes through, as it does; then those with a question; then the rest from the top.
-	const next = useMemo(() => {
-		const toured = tour
-			? partsOf(
-					tour.chapters.flatMap((c) => c.code),
-					index,
-				).map((p) => p.id)
-			: [];
-		const rank = (id: string, watch?: string) => (toured.includes(id) ? toured.indexOf(id) : watch ? 1e3 : 1e4);
-		return [...atlas.parts]
-			.sort((a, b) => rank(a.id, a.watch) - rank(b.id, b.watch))
-			.find((p) => p.id !== view.part && p.files.some((f) => !read.has(f) && !index.file.get(f)!.noise));
-	}, [atlas, tour, read, index, view.part]);
+	const { scope } = review.source;
 	const start = (page: number) => {
 		point(undefined);
 		go({ tour: page, part: undefined, flow: undefined, sequence: false, layer: undefined });
@@ -60,9 +29,10 @@ export function Story({ watch, point }: { watch(): void; point(parts: string[] |
 						</a>
 					) : (
 						review.source.label
-					)}
+					)}{" "}
+					<ScopeButton />
 				</small>
-				<h1>{tour?.title ?? atlas.title}</h1>
+				<h1>{scope.kind === "commit" ? scope.title : (tour?.title ?? atlas.title)}</h1>
 				{atlas.thesis && !tour ? (
 					<p className="thesis" data-whole={whole || undefined} onClick={() => setWhole(!whole)}>
 						{atlas.thesis}
@@ -77,6 +47,17 @@ export function Story({ watch, point }: { watch(): void; point(parts: string[] |
 						>
 							{view.reached ? "Go on with the tour" : "Take the tour"}
 						</button>
+						{tour.moved.length > 0 &&
+							(tourState === "writing" ? (
+								<span className="reading"> {who} is writing it again</span>
+							) : (
+								<button type="button" className="redraw again" onClick={askTour}>
+									Write it again
+								</button>
+							))}
+						{typeof tourState === "object" && (
+							<span className="failed"> It did not work: {tourState.failed}</span>
+						)}
 					</p>
 				) : tourState === "writing" ? (
 					<p className="reading">{who} is reading the code to write the tour. That takes a few minutes</p>
@@ -136,6 +117,7 @@ export function Story({ watch, point }: { watch(): void; point(parts: string[] |
 								Make an explainer
 							</button>
 						)}
+						{film?.older && <span> It is of earlier code.</span>}
 						{typeof filmState === "object" && (
 							<span className="failed"> It did not work: {filmState.failed}</span>
 						)}
@@ -145,6 +127,7 @@ export function Story({ watch, point }: { watch(): void; point(parts: string[] |
 					<span className="add">+{num(add)}</span> <span className="del">−{num(del)}</span> in {num(files.length)}{" "}
 					files
 				</p>
+				<Missing of={review.source.missing} />
 			</div>
 			{tour && (
 				<div className="stops">
@@ -162,6 +145,7 @@ export function Story({ watch, point }: { watch(): void; point(parts: string[] |
 											onClick={() => start(i)}
 										>
 											{name}
+											{tour.moved.includes(i - 1) && <small>code moved on</small>}
 										</button>
 									</li>
 								);
@@ -200,37 +184,6 @@ export function Story({ watch, point }: { watch(): void; point(parts: string[] |
 					))}
 				</div>
 			)}
-			<div className="left">
-				<div className="bar">
-					<i style={{ width: `${(lines.read / Math.max(1, lines.all)) * 100}%` }} />
-				</div>
-				<p>
-					{num(lines.read)} of {num(lines.all)} lines read
-					{lines.quiet > 0 && (
-						<span className="quieter">{`, ${lines.quiet} generated ${lines.quiet === 1 ? "file" : "files"} left out`}</span>
-					)}
-				</p>
-				{next && (
-					<div className="next">
-						<button
-							type="button"
-							className={tour ? "redraw" : "main"}
-							onClick={() =>
-								go({
-									part: next.id,
-									path: undefined,
-									symbol: undefined,
-									tab: "contracts",
-									flow: undefined,
-									layer: undefined,
-								})
-							}
-						>
-							Read {next.name}
-						</button>
-					</div>
-				)}
-			</div>
 		</aside>
 	);
 }

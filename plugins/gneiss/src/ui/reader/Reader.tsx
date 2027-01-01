@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Sym } from "../../model/types.ts";
-import { Count, Mark } from "../bits.tsx";
+import { Count, Mark, Ring } from "../bits.tsx";
 import { type Index, useDesk } from "../state.tsx";
 import { Code, Contracts } from "./Code.tsx";
 
@@ -15,7 +15,7 @@ export function readingOrder(paths: string[], index: Index): string[] {
 }
 
 export function Reader() {
-	const { atlas, index, view, go, annotate, read, markRead } = useDesk();
+	const { atlas, index, view, go, annotate, read, states, markRead } = useDesk();
 	const part = index.part.get(view.part!)!;
 	const [split, setSplit] = useState(false);
 	const paths = useMemo(() => readingOrder(part.files, index), [part, index]);
@@ -31,7 +31,19 @@ export function Reader() {
 	}, [paths, index]);
 	const inward = atlas.links.filter((l) => l.to === part.id);
 	const outward = atlas.links.filter((l) => l.from === part.id);
-	const tab = contracts.length === 0 ? "code" : view.tab;
+	const changed = useMemo(() => paths.filter((p) => states.get(p) === "changed"), [paths, states]);
+	// What was new and is read by now stays in sight until one leaves, or it would be gone under the finger.
+	const [news, setNews] = useState<{ part: string; files: string[] }>({ part: part.id, files: changed });
+	const held = news.part === part.id ? news.files.filter((f) => paths.includes(f)) : [];
+	const fresh = [...held, ...changed.filter((f) => !held.includes(f))];
+	if (news.part !== part.id || fresh.length !== held.length) setNews({ part: part.id, files: fresh });
+	const tab =
+		view.tab === "since" && fresh.length
+			? "since"
+			: view.tab === "contracts" && contracts.length
+				? "contracts"
+				: "code";
+	const rest = paths.length - fresh.length;
 	const allRead = part.files.every((f) => read.has(f));
 
 	return (
@@ -68,6 +80,11 @@ export function Reader() {
 				<Ways label="From" links={inward.map((l) => ({ id: l.from, label: l.label, change: l.change }))} />
 				<Ways label="To" links={outward.map((l) => ({ id: l.to, label: l.label, change: l.change }))} />
 				<nav>
+					{fresh.length > 0 && (
+						<button type="button" data-on={tab === "since" || undefined} onClick={() => go({ tab: "since" })}>
+							Since you read it <small>{fresh.length}</small>
+						</button>
+					)}
 					{contracts.length > 0 && (
 						<button
 							type="button"
@@ -78,11 +95,11 @@ export function Reader() {
 						</button>
 					)}
 					<button type="button" data-on={tab === "code" || undefined} onClick={() => go({ tab: "code" })}>
-						Code <small>{paths.length}</small>
+						{fresh.length > 0 ? "All code" : "Code"} <small>{paths.length}</small>
 					</button>
 					<span />
-					{tab === "code" && (
-						<button type="button" className="quiet" onClick={() => setSplit(!split)}>
+					{tab !== "contracts" && (
+						<button type="button" className="quiet split" onClick={() => setSplit(!split)}>
 							{split ? "Unified" : "Split"}
 						</button>
 					)}
@@ -90,7 +107,22 @@ export function Reader() {
 			</header>
 			<div className="body">
 				<Outline paths={paths} />
-				{tab === "contracts" ? <Contracts symbols={contracts} /> : <Code paths={paths} split={split} />}
+				{tab === "contracts" ? (
+					<Contracts symbols={contracts} />
+				) : tab === "since" ? (
+					<div className="sincecode">
+						<Code key="since" paths={fresh} split={split} since />
+						{rest > 0 && (
+							<p>
+								{rest === 1 ? "One other file" : `${rest} other files`} here{" "}
+								{paths.every((p) => read.has(p) || fresh.includes(p)) ? "as you read" : "not changed since"}{" "}
+								{rest === 1 ? "it" : "them"}.
+							</p>
+						)}
+					</div>
+				) : (
+					<Code key="all" paths={paths} split={split} />
+				)}
 			</div>
 		</section>
 	);
@@ -119,7 +151,7 @@ function Ways({ label, links }: { label: string; links: { id: string; label: str
 
 /** The part's files with what changed in them; the open file's symbols listed. */
 function Outline({ paths }: { paths: string[] }) {
-	const { index, view, go, open, read } = useDesk();
+	const { index, view, go, open, read, states, since } = useDesk();
 	const names = useMemo(() => shortNames(paths), [paths]);
 	return (
 		<div className="outline">
@@ -141,10 +173,13 @@ function Outline({ paths }: { paths: string[] }) {
 							data-on={on || undefined}
 							data-change={file.change}
 							title={path}
-							onClick={() => go({ path, symbol: undefined, tab: "code" })}
+							onClick={() =>
+								go({ path, symbol: undefined, tab: states.get(path) === "changed" ? "since" : "code" })
+							}
 						>
+							<Ring state={states.get(path)!} />
 							<span>{names.get(path)}</span>
-							<Count add={file.add} del={file.del} />
+							<Count add={(since.get(path) ?? file).add} del={(since.get(path) ?? file).del} />
 						</button>
 						{(on || paths.length < 6) &&
 							symbols.slice(0, 40).map((s) => (

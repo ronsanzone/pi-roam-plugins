@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
 import type { Film } from "../model/film.ts";
 import type { Tour } from "../model/tour.ts";
@@ -15,6 +16,10 @@ const does: Record<string, (...args: never[]) => Promise<unknown>> = {
 	keepAtlas: desk.keepAtlas,
 	patchesOf: desk.patchesOf,
 	filesOf: desk.filesOf,
+	peek: desk.peek,
+	since: desk.since,
+	hold: desk.holdFiles,
+	translate: desk.translate,
 	filmBrief: async (id: string) => filmBrief((await desk.reviewOf(id)).review),
 	keepFilm: async (id: string, film: Film) => ({
 		wrong: await desk.keepFilm(id, film),
@@ -33,7 +38,9 @@ const does: Record<string, (...args: never[]) => Promise<unknown>> = {
 	about,
 };
 const [name, args] = process.argv.slice(2);
-const answer = await does[name!]!(...(JSON.parse(args!) as never[])).then(
+// Much to read comes in a file: Linux takes no single argument above 128 KB.
+const given = args!.startsWith("@") ? await readFile(args!.slice(1), "utf8") : args!;
+const answer = await does[name!]!(...(JSON.parse(given) as never[])).then(
 	(ok) => ({ ok }),
 	(error: Error) => ({ error: error.message }),
 );

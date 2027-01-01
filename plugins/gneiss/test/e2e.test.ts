@@ -2,7 +2,7 @@
 // change by the agent, a push to a place, the theme. Pi's test model stands in for the model.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { appendFile, cp, mkdir, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, it } from "node:test";
@@ -22,7 +22,8 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import { MarksStore } from "../notes.ts";
 import { placeOf, readPlace } from "../place.ts";
-import type { Marks } from "../src/model/marks.ts";
+import type { Kept, Note } from "../src/model/marks.ts";
+import type { Step } from "../src/model/seen.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const SHOTS = "/tmp/gneiss-shots";
@@ -154,6 +155,7 @@ before(async () => {
 	const git = (...a: string[]) =>
 		execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: folder });
 	git("init", "-q");
+	git("symbolic-ref", "HEAD", "refs/heads/main");
 	await writeFile(join(folder, "person.ts"), "export interface Person {\n\tfirst: string;\n}\n");
 	await writeFile(
 		join(folder, "greet.ts"),
@@ -162,6 +164,7 @@ before(async () => {
 	await writeFile(join(folder, "serve.go"), 'package main\n\nfunc serve(port int) string {\n\treturn "up"\n}\n');
 	git("add", ".");
 	git("commit", "-qm", "first");
+	git("checkout", "-qb", "work");
 	await writeFile(
 		join(folder, "serve.go"),
 		'package main\n\n// serve says so.\nfunc serve(port int, tls bool) string {\n\tif tls {\n\t\treturn "up, safely"\n\t}\n\treturn "up"\n}\n' +
@@ -176,23 +179,32 @@ before(async () => {
 
 	// A note from when the engine kept them, as a file. The engine Pi runs looks in the same cache, which is this test's.
 	process.env.GNEISS_CACHE = await mkdtemp(join(tmpdir(), "gneiss-cache-"));
-	const { mark, open } = await import("../src/engine/desk.ts");
+	const { open } = await import("../src/engine/desk.ts");
 	const { review } = await open(folder, "");
 	place = review.place;
-	await mark(place, {
-		do: "say",
-		note: "old",
-		anchor: {
-			kind: "lines",
-			part: "unplaced",
-			path: "serve.go",
-			side: "new",
-			line: 171,
-			endLine: 171,
-			quote: "// the end\n",
-		},
-		message: { by: "me", text: "Written before notes moved." },
-	});
+	const kept: Kept = {
+		// Read as it is now.
+		read: review.facts.files.filter((f) => f.path === "person.ts").map((f) => `${f.path}@${f.hash}`),
+		notes: [
+			{
+				id: "old",
+				anchor: {
+					kind: "lines",
+					part: "unplaced",
+					path: "serve.go",
+					side: "new",
+					line: 171,
+					endLine: 171,
+					quote: "// the end\n",
+				},
+				messages: [{ by: "me", text: "Written before notes moved." }],
+			},
+		],
+	};
+	await writeFile(
+		join(process.env.GNEISS_CACHE, "reviews", `${review.source.was[0]}.marks.json`),
+		JSON.stringify(kept),
+	);
 	told = join(await mkdtemp(join(tmpdir(), "gneiss-told-")), "note");
 
 	// As Pi installs it: without what only builds and tests need.
@@ -289,23 +301,55 @@ it(
 			"the old note",
 			`[...document.querySelectorAll(".gneiss .tools button")].some((b) => b.textContent.trim() === "Notes 1")`,
 		);
-		const marks = await page.server.host.root(async (ctx) => {
+		const found = await page.server.host.root(async (ctx) => {
 			const store = await ctx.get(MarksStore, {});
 			const at = { machine: "m", place: "p" };
-			const say = (id: string) =>
-				store.change(
+			const note = (id: string): Note => ({
+				id,
+				anchor: { kind: "part", part: "x" },
+				messages: [{ by: "me", text: id }],
+			});
+			const say = (id: string) => {
+				const { anchor, messages } = note(id);
+				return store.change(
+					{ ...at, now: 5, op: { do: "say", note: id, anchor, message: messages[0] } as never },
+					ctx,
+				);
+			};
+			await Promise.all(Array.from({ length: 40 }, (_, n) => say(`n${n}`)));
+			const way = { path: "a", from: "1", to: "2" };
+			const adopt = (kept: Kept, taken?: unknown) =>
+				store.adopt(
 					{
-						...at,
-						op: { do: "say", note: id, anchor: { kind: "part", part: "x" }, message: { by: "me", text: id } },
+						...{ ...at, was: "before", repo: "r", steps: [way], now: 1 },
+						kept: kept as never,
+						...(taken === undefined ? {} : { taken: taken as never }),
 					},
 					ctx,
 				);
-			await Promise.all(Array.from({ length: 40 }, (_, n) => say(`n${n}`)));
-			// Taken over a second time, it changes nothing.
-			await store.adopt({ ...at, marks: { read: [], notes: [] } }, ctx);
-			return (await store.of(at, ctx)).marks as unknown as Marks;
+			const before: Kept = { read: ["a@1"], notes: [note("o1"), note("o2")] };
+			// Two pages at once take it over once.
+			await Promise.all([adopt(before), adopt(before)]);
+			await store.change({ ...at, now: 6, op: { do: "drop", note: "o2" } as never }, ctx);
+			// The earlier version ran again and added one: it comes along, and what was removed stays away.
+			const { taken } = await store.former({ machine: "m", place: "before" }, ctx);
+			await adopt({ ...before, notes: [...before.notes, note("o3")] }, taken);
+			const notes = (await store.notes(at, ctx)) as unknown as Note[];
+			// The same note in another place is another note.
+			const place = "elsewhere";
+			const same = { kept: before as never, was: "copy", repo: "r", steps: [], now: 1 };
+			await store.adopt({ machine: "m", place, ...same }, ctx);
+			const copies = (await store.notes({ machine: "m", place }, ctx)).length;
+			const steps = async () => (await store.steps({ ...at, repo: "r", paths: ["a"] }, ctx)) as Step[];
+			const held = await steps();
+			await store.read({ ...at, place: "q", repo: "r", add: [way], drop: [], now: 9 }, ctx);
+			const two = await steps();
+			await store.read({ ...at, repo: "r", add: [], drop: [way], now: 9 }, ctx);
+			return { copies, ids: notes.map((n) => n.id), steps: [held.length, two.length, (await steps()).length] };
 		}, context);
-		assert.equal(marks.notes.length, 40);
+		assert.deepEqual([found.ids.length, found.copies], [42, 2]);
+		assert.deepEqual(found.ids.slice(0, 2), ["o1", "o3"]);
+		assert.deepEqual(found.steps, [1, 2, 0]);
 	},
 );
 
@@ -487,6 +531,50 @@ it("follows the page's colors, not the device's", { timeout: 30_000 }, async () 
 	await shot("7-light-on-dark");
 	assert.equal(await back(), light);
 	assert.equal(await scheme(), "light");
+});
+
+const ringOf = (file: string) =>
+	`[...document.querySelectorAll(".gneiss .outline .file")].find((b) => b.innerText.includes(${JSON.stringify(file)}))?.querySelector(".ring").dataset.state`;
+it("shows what changed since it was read, once asked to, and a commit alone", { timeout: 90_000 }, async () => {
+	const git = (...a: string[]) =>
+		execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: folder });
+	await when("what 0.1 had as read", `document.querySelector(".gneiss .card[data-read] .name")`);
+	await when("the file unread", `${ringOf("greet.ts")} === "unread"`);
+	// Folding says nothing of reading.
+	await see(`document.querySelector(".gneiss .code .fold").click()`);
+	await when("still unread", `${ringOf("greet.ts")} === "unread"`);
+	await press("All read", ".gneiss .reader");
+	await when("read", `${ringOf("greet.ts")} === "read"`);
+	git("commit", "-qam", "Greets by both names");
+	await appendFile(join(folder, "greet.ts"), "\nexport const later = 1;\n");
+	// Somebody comes back to the page.
+	const look = setInterval(() => void see(`(window.dispatchEvent(new Event("focus")), 1)`).catch(() => {}), 500);
+	look.unref();
+	await when("word of it", has("Code changed since you opened this: 1 file"));
+	clearInterval(look);
+	assert.equal(await see(ringOf("greet.ts")), "read");
+	await shot("9-newer");
+	await press("Show", ".gneiss .news");
+	await when("the file changed since", `${ringOf("greet.ts")} === "changed"`);
+	await when("how many", has("1 file changed since you read it"));
+	await press("Since you read it", ".gneiss .reader nav");
+	const added = `[...document.querySelectorAll(".gneiss diffs-container")].flatMap((e) => [...e.shadowRoot.querySelectorAll('[data-line-type="change-addition"][data-line]')]).map((e) => e.textContent.trim()).filter(Boolean).join()`;
+	await when("only the new line", `${added} === "export const later = 1;"`);
+	await shot("10-since");
+	await see(`document.querySelector(".gneiss .readbox input").click()`);
+	await when("read again", `${ringOf("greet.ts")} === "read"`);
+	await press("Close", ".gneiss .reader .title");
+	await press("Everything", ".gneiss .scope");
+	await shot("11-scope");
+	await press("Only uncommitted work", ".gneiss .scope");
+	await when("the one file", `document.querySelectorAll(".gneiss .card").length === 1`);
+	await when("its name", has("Only uncommitted work"));
+	// Kept in Pi, not in the page.
+	await page.open(
+		`/w/${pi}/${home}/${session}/-/~side/ronsanzone.gneiss.map/${placeOf("", "greet.ts")}?app=pi.coding.app`,
+	);
+	await when("still read after a reload", `${ringOf("greet.ts")} === "read"`);
+	assert.deepEqual(await see(`window.__csp`), []);
 });
 
 // GNEISS_BIG="<folder> <change>": a large change, for the eye and the clock.

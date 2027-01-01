@@ -8,6 +8,7 @@ import {
 import { CodeView, type CodeViewHandle, useWorkerPool, WorkerPoolContextProvider } from "@pierre/diffs/react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Anchor } from "../../model/marks.ts";
+import type { Since } from "../../model/seen.ts";
 import type { Sym } from "../../model/types.ts";
 import { useHost } from "../host.ts";
 import { Thread } from "../notes/Thread.tsx";
@@ -59,31 +60,49 @@ export const OPTIONS = {
 	unsafeCSS: "[data-diffs-header]{cursor:default}",
 } as const;
 
-/** The diffs of `paths`, one long list. Patches come when a part is opened and stay. */
+/**
+ * The diffs of `paths`, one long list. Patches come when a part is opened and stay. `since`: no more than what is new in
+ * them since they were read.
+ */
 const patches = new Map<string, FileDiffMetadata>();
-export function Code({ paths, split }: { paths: string[]; split: boolean }) {
-	const { review, index, view, go, read, markRead, notes, openNote, annotate } = useDesk();
+export function Code({ paths, split, since: only = false }: { paths: string[]; split: boolean; since?: boolean }) {
+	const { review, index, view, go, read, since, markRead, notes, openNote, annotate } = useDesk();
+	// Held once shown: read by now, a file's new edits stay what they were.
+	const news = useRef(new Map<string, Since>());
+	if (only) for (const path of paths) if (since.has(path)) news.current.set(path, since.get(path)!);
+	const newIn = useCallback((path: string) => (only ? news.current.get(path) : undefined), [only]);
 	const ready = usePoolReady();
 	const host = useHost();
 	const colors = useColors();
-	const key = useCallback((path: string) => `${path}@${index.file.get(path)?.hash}`, [index]);
+	const key = useCallback(
+		(path: string) => {
+			const { patch, from } = newIn(path) ?? {};
+			const { hash, now } = index.file.get(path)!;
+			return patch === undefined ? `${path}@${hash}` : `${path}@${from}..${now}`;
+		},
+		[index, newIn],
+	);
 	const [, loaded] = useState(0);
 	const viewer = useRef<CodeViewHandle<Meta, undefined>>(null);
 	const [opened, setOpened] = useState<Set<string>>(new Set());
 
 	useEffect(() => {
-		const missing = paths.filter((p) => !patches.has(key(p)));
+		const keep = (path: string, text: string) => {
+			const diff = parsePatchFiles(text, { cacheKeyPrefix: key(path) })[0]?.files[0];
+			if (diff) patches.set(key(path), diff);
+		};
+		const here = paths.filter((p) => !patches.has(key(p)) && newIn(p)?.patch !== undefined);
+		for (const path of here) keep(path, newIn(path)!.patch!);
+		if (here.length) loaded((n) => n + 1);
+		const missing = paths.filter((p) => !patches.has(key(p)) && !here.includes(p));
 		if (!missing.length) return;
 		let stale = false;
 		host.patches(review.id, missing).then((texts) => {
-			texts.forEach((text, i) => {
-				const diff = parsePatchFiles(text, { cacheKeyPrefix: key(missing[i]!) })[0]?.files[0];
-				if (diff) patches.set(key(missing[i]!), diff);
-			});
+			texts.forEach((text, i) => keep(missing[i]!, text));
 			if (!stale) loaded((n) => n + 1);
 		});
 		return () => void (stale = true);
-	}, [paths, review.id, key, host.patches]);
+	}, [paths, review.id, key, newIn, host.patches]);
 
 	const all = paths.every((p) => patches.has(key(p)));
 	const versions = useRef(new Map<string, { key: string; version: number }>());
@@ -91,11 +110,13 @@ export function Code({ paths, split }: { paths: string[]; split: boolean }) {
 		if (!all) return [];
 		return paths.map((path) => {
 			const file = index.file.get(path)!;
-			const mine = notes.filter((n) => n.anchor.kind === "lines" && n.anchor.path === path);
+			const all = notes.filter((n) => n.anchor.kind === "lines" && n.anchor.path === path);
+			// Among the new edits only the notes on them; the others are in the whole change.
+			const mine = newIn(path) ? all.filter((n) => lineNow(patches.get(key(path))!, n.anchor as Lines) > 0) : all;
 			const collapsed = opened.has(path)
 				? false
-				: read.has(path) || file.noise !== undefined || file.add + file.del > 4000;
-			const state = `${collapsed} ${file.hash} ${mine.map((n) => n.id).join()}`;
+				: read.has(path) || (!newIn(path) && (file.noise !== undefined || file.add + file.del > 4000));
+			const state = `${collapsed} ${key(path)} ${mine.map((n) => n.id).join()}`;
 			const last = versions.current.get(path);
 			const version = last?.key === state ? last.version : (last?.version ?? 0) + 1;
 			versions.current.set(path, { key: state, version });
@@ -112,7 +133,7 @@ export function Code({ paths, split }: { paths: string[]; split: boolean }) {
 				})),
 			};
 		});
-	}, [paths, all, notes, read, opened, index, key]);
+	}, [paths, all, notes, read, opened, index, key, newIn]);
 
 	// biome-ignore lint: `jump` says when
 	useEffect(() => {
@@ -175,7 +196,7 @@ export function Code({ paths, split }: { paths: string[]; split: boolean }) {
 				onGutterUtilityClick: (range: SelectedLineRange, context: { item: { id: string } }) =>
 					note(context.item.id, range),
 				loadDiffFiles: async (diff) => {
-					const both = await host.files(review.id, diff.name);
+					const both = await host.files(review.id, diff.name, newIn(diff.name)?.from);
 					return {
 						oldFile: { name: diff.prevName ?? diff.name, contents: both.old },
 						newFile: { name: diff.name, contents: both.new },
@@ -183,17 +204,20 @@ export function Code({ paths, split }: { paths: string[]; split: boolean }) {
 				},
 			}}
 			renderHeaderMetadata={(item) => (
-				<label className="readbox">
-					<input
-						type="checkbox"
-						checked={read.has(item.id)}
-						onChange={(e) => {
-							setOpened((s) => new Set([...s].filter((p) => p !== item.id)));
-							markRead([item.id], e.target.checked);
-						}}
-					/>
-					Read
-				</label>
+				<>
+					{newIn(item.id) && <New of={newIn(item.id)!} />}
+					<label className="readbox">
+						<input
+							type="checkbox"
+							checked={read.has(item.id)}
+							onChange={(e) => {
+								setOpened((s) => new Set([...s].filter((p) => p !== item.id)));
+								markRead([item.id], e.target.checked);
+							}}
+						/>
+						Read
+					</label>
+				</>
 			)}
 			renderHeaderPrefix={(item) => (
 				<button
@@ -214,13 +238,27 @@ export function Code({ paths, split }: { paths: string[]; split: boolean }) {
 	function toggled(s: Set<string>, id: string, shut: boolean): Set<string> {
 		const next = new Set(s);
 		if (shut) next.add(id);
-		else {
-			next.delete(id);
-			if (!read.has(id)) markRead([id], true);
-		}
+		else next.delete(id);
 		go({});
 		return next;
 	}
+}
+
+/** What there is to say of a file's new edits beside the edits. */
+function New({ of: { why, moved, add, del, patch } }: { of: Since }) {
+	const said =
+		why === "lost"
+			? "What you read is gone, so this is all of it"
+			: why === "clash"
+				? add + del === 0
+					? "Main changed the same lines; yours were kept"
+					: "Main changed the same lines"
+				: patch !== undefined && add + del === 0
+					? "No line changed, but the file did"
+					: moved
+						? "Main changed this file too"
+						: undefined;
+	return said ? <span className="newin">{said}</span> : null;
 }
 
 /** The first line of a symbol that the diff shows. */

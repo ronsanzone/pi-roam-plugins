@@ -1,10 +1,24 @@
-import { arr, int, method, obj, oneOf, Server, Session, SessionId, str, unknown } from "@earendil-works/pi-roam/v1";
+import {
+	arr,
+	int,
+	method,
+	obj,
+	oneOf,
+	opt,
+	Server,
+	Session,
+	SessionId,
+	str,
+	unknown,
+} from "@earendil-works/pi-roam/v1";
 import { LocationInput, toolSwitches } from "@earendil-works/pi-roam/v1/harness";
 import { gneissPlugin } from "./plugin.ts";
 
 /** The engine on the session's machine, and the way to its agent. What goes through is JSON, zipped: a review is megabytes. */
+const Ways = arr(obj({ path: str(), from: str(), to: str() }));
+
 export const Reviews = gneissPlugin.remote("reviews", {
-	version: 1,
+	version: 2,
 	params: { session: SessionId },
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -15,14 +29,35 @@ export const Reviews = gneissPlugin.remote("reviews", {
 		engine: method(
 			obj({
 				at: LocationInput,
-				name: oneOf("open", "describe", "keepAtlas", "patchesOf", "filesOf", "filmOf", "tourOf"),
+				name: oneOf(
+					"open",
+					"peek",
+					"since",
+					"hold",
+					"describe",
+					"keepAtlas",
+					"patchesOf",
+					"filesOf",
+					"filmOf",
+					"tourOf",
+				),
 				args: str(),
 			}),
 			str(),
 		),
-		/** The notes and what was read of a place (`Marks` of src/model/marks.ts). */
-		marks: method(obj({ at: LocationInput, place: str() }), unknown()),
-		/** One change of them (`MarkOp`). */
+		/** The notes of a place (`Note`s of src/model/marks.ts). */
+		notes: method(obj({ at: LocationInput, place: str() }), unknown()),
+		/**
+		 * What people left on review `id`: `{ notes, steps }` as JSON, zipped. `was`: the names its place had, whose notes
+		 * and read marks come along. `paths`: the files whose steps are wanted.
+		 */
+		kept: method(
+			obj({ at: LocationInput, id: str(), place: str(), repo: str(), was: arr(str()), paths: arr(str()) }),
+			str(),
+		),
+		/** Steps a person read, and those that are to count no more. */
+		read: method(obj({ at: LocationInput, place: str(), repo: str(), add: Ways, drop: Ways })),
+		/** One change of a note (`MarkOp`). */
 		mark: method(obj({ at: LocationInput, place: str(), op: unknown() })),
 		/** The last thing said in a note, to the session's agent. */
 		send: method(obj({ at: LocationInput, id: str(), place: str(), note: str(), requestId: str() })),
@@ -35,7 +70,7 @@ export const Reviews = gneissPlugin.remote("reviews", {
 		/** The agent's tour, or the places in it that were wrong; answers what is wrong with it, nothing when it is kept. */
 		handInTour: method(obj({ at: LocationInput, id: str(), given: unknown() }), arr(str())),
 		/** The agent's answer. */
-		reply: method(obj({ at: LocationInput, place: str(), note: str(), text: str() })),
+		reply: method(obj({ at: LocationInput, place: opt(str()), note: str(), text: str() })),
 	},
 });
 

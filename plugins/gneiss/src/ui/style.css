@@ -99,7 +99,7 @@
 		inset: 0;
 		outline: none;
 		display: grid;
-		grid-template: minmax(0, 1fr) / 316px minmax(0, 1fr);
+		grid-template: minmax(0, 1fr) auto / 316px minmax(0, 1fr);
 	}
 	main[data-reading] {
 		grid-template-columns: minmax(340px, 38fr) minmax(0, 62fr);
@@ -198,15 +198,35 @@
 		background: none;
 		border: 1px dashed var(--del);
 	}
-	.left {
-		margin-top: auto;
+	/* Along the bottom, over the whole width: how far, and what next. */
+	.along {
+		grid-column: 1 / -1;
+		display: flex;
+		align-items: center;
+		gap: 8px 14px;
+		padding: 9px 16px;
+		border-top: 1px solid var(--rule);
+		background: var(--sheet);
+		position: relative;
+		z-index: 5;
 	}
-	.left p {
+	.along p {
 		color: var(--soft);
 		font-size: 13px;
-		margin: 8px 0 12px;
+		margin-right: auto;
+	}
+	.along p b {
+		color: var(--way);
+		font-weight: 600;
+	}
+	.along > button {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.bar {
+		width: 130px;
+		flex: none;
 		height: 4px;
 		border-radius: 2px;
 		background: var(--rule);
@@ -218,11 +238,140 @@
 		background: var(--way);
 		transition: width 0.4s;
 	}
-	.next {
+	.news {
+		position: absolute;
+		left: 50%;
+		bottom: calc(100% + 12px);
+		transform: translateX(-50%);
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: 6px;
+		gap: 14px;
+		width: max-content;
+		max-width: calc(100% - 24px);
+		background: var(--ink);
+		color: var(--sheet);
+		border-radius: 10px;
+		padding: 9px 10px 9px 15px;
+	}
+	.news button {
+		font-weight: 650;
+		padding: 5px 11px;
+		border-radius: 6px;
+		background: color-mix(in oklab, var(--sheet) 18%, transparent);
+	}
+
+	/* How far a file or a part is read: hollow, dashed, a tick, half full. */
+	.ring {
+		display: inline-block;
+		flex: none;
+		position: relative;
+		width: 12px;
+		height: 12px;
+		border: 1.5px solid var(--edge);
+		border-radius: 50%;
+		vertical-align: -1px;
+	}
+	.ring[data-state="some"] {
+		border-style: dashed;
+	}
+	.ring[data-state="read"] {
+		border-color: transparent;
+	}
+	.ring[data-state="read"]::after {
+		content: "";
+		position: absolute;
+		left: 2.5px;
+		top: -1px;
+		width: 4px;
+		height: 8px;
+		border: solid var(--soft);
+		border-width: 0 1.7px 1.7px 0;
+		transform: rotate(42deg);
+	}
+	.ring[data-state="changed"] {
+		border-color: var(--way);
+		background: linear-gradient(90deg, var(--way) 50%, transparent 50%);
+	}
+
+	/* What of the change is looked at */
+	.scope {
+		position: relative;
+		display: inline-block;
+	}
+	.scope > button {
+		padding: 2px 7px;
+		border-radius: 6px;
+		color: var(--ink);
+		font-weight: 600;
+	}
+	.scope > button::after {
+		content: "";
+		display: inline-block;
+		margin-left: 6px;
+		vertical-align: 2px;
+		border: 4px solid transparent;
+		border-top: 5px solid var(--soft);
+		border-bottom: 0;
+	}
+	.scope > button:hover {
+		background: color-mix(in oklab, var(--ink) 7%, transparent);
+	}
+	.scope [role="menu"] {
+		position: fixed;
+		z-index: 8;
+		overflow: auto;
+		overscroll-behavior: contain;
+		background: var(--card);
+		border: 1px solid var(--edge);
+		border-radius: 10px;
+		padding: 5px;
+		box-shadow: 0 10px 34px -14px color-mix(in oklab, var(--ink) 45%, transparent);
+	}
+	.scope [role="menuitemradio"] {
+		display: block;
+		width: 100%;
+		padding: 7px 10px;
+		border-radius: 7px;
+		font-size: 14px;
+		color: var(--ink);
+	}
+	.scope [role="menuitemradio"]:hover,
+	.scope [aria-checked="true"] {
+		background: color-mix(in oklab, var(--way) 12%, transparent);
+	}
+	.scope [role="menuitemradio"] b {
+		display: block;
+		font-weight: 600;
+		overflow-wrap: anywhere;
+	}
+	.scope [role="menuitemradio"] span {
+		color: var(--soft);
+		font-size: 13px;
+	}
+	.missing {
+		color: var(--soft);
+		font-size: 13px;
+		overflow-wrap: anywhere;
+	}
+	.choices {
+		display: flex;
+		justify-content: center;
+		align-items: center;
+		gap: 8px;
+		margin-top: 14px;
+	}
+	.again {
+		margin-left: 12px;
+	}
+	.stops small {
+		display: block;
+		color: var(--way) !important;
+		font-size: 12.5px;
+	}
+	.words-of .movedon {
+		color: var(--way);
+		font-size: 14px;
+		margin: -8px 0 16px;
 	}
 
 	/* The tour */
@@ -743,14 +892,6 @@
 		box-shadow: 0 0 0 2px var(--way);
 		z-index: 2;
 	}
-	.card[data-read]::after {
-		content: "Read";
-		position: absolute;
-		right: 8px;
-		bottom: 5px;
-		font-size: 10px;
-		color: var(--faint);
-	}
 	.card[data-read] .name {
 		color: var(--soft);
 	}
@@ -805,7 +946,15 @@
 	.decls button:hover b {
 		color: var(--way);
 	}
+	.name > span {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
 	.name {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 8px;
 		font-weight: 640;
 		font-size: 15px;
 		line-height: 1.15;
@@ -1367,7 +1516,11 @@
 		gap: 6px;
 		justify-content: space-between;
 	}
-	.outline .file > span:first-child {
+	.outline .file {
+		align-items: center;
+	}
+	.outline .file > .ring + span {
+		flex: 1;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		direction: rtl;
@@ -1380,7 +1533,7 @@
 	.outline .file[data-on] {
 		font-weight: 650;
 	}
-	.outline .file[data-change="removed"] > span:first-child {
+	.outline .file[data-change="removed"] > .ring + span {
 		text-decoration: line-through;
 		color: var(--soft);
 	}
@@ -1401,8 +1554,8 @@
 		color: var(--on-way);
 		text-decoration: none;
 	}
-	.outline [data-read] {
-		opacity: 0.5;
+	.outline [data-read] .file > .ring + span {
+		color: var(--soft);
 	}
 	.outline [data-dull] .file {
 		color: var(--faint);
@@ -1414,6 +1567,27 @@
 		--diffs-bg-context-override: var(--sheet);
 		--diffs-dark-bg: var(--sheet);
 		--diffs-light-bg: var(--sheet);
+	}
+	.newin {
+		color: var(--way);
+		font-size: 12px;
+		margin-right: 12px;
+	}
+	.sincecode {
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+		min-width: 0;
+	}
+	.sincecode .code {
+		flex: 1;
+		min-height: 0;
+	}
+	.sincecode > p {
+		color: var(--soft);
+		font-size: 13px;
+		padding: 9px 14px;
+		border-top: 1px solid var(--rule);
 	}
 	.readbox {
 		display: flex;
@@ -1828,10 +2002,13 @@
 		}
 		main,
 		main[data-reading] {
-			grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+			grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
 		}
 		main[data-reading] {
-			grid-template-rows: minmax(0, 1fr);
+			grid-template-rows: minmax(0, 1fr) auto;
+		}
+		.along .bar {
+			display: none;
 		}
 		/* The map gives way; the walk and the notes stay, over the code. */
 		main[data-reading] .field {
@@ -1946,22 +2123,6 @@
 		.flows i {
 			margin-top: 4px;
 		}
-		.left {
-			margin: 0;
-			display: grid;
-			grid-template-columns: 1fr auto;
-			align-items: center;
-			gap: 0 12px;
-		}
-		.left .bar {
-			grid-column: 1 / -1;
-		}
-		.left p {
-			margin: 6px 0 0;
-		}
-		.left .next {
-			margin-top: 6px;
-		}
 	}
 	@container (max-width: 700px) {
 		.story .thesis {
@@ -1974,7 +2135,20 @@
 		.story .thesis[data-whole] {
 			display: block;
 		}
-		.story .quieter {
+		.along .quieter {
+			display: none;
+		}
+		.along {
+			padding: 8px 12px;
+		}
+		.reader nav {
+			overflow-x: auto;
+			scrollbar-width: none;
+		}
+		.reader nav button {
+			white-space: nowrap;
+		}
+		.reader nav .split {
 			display: none;
 		}
 		.tools kbd {
