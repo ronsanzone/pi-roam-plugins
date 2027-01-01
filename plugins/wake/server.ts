@@ -11,6 +11,7 @@ import {
 	sessionOf,
 	until,
 	uuidv7,
+	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import {
 	admitOwner,
@@ -260,7 +261,7 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 					const to = { ...defined(given, old, now), ...(given.state === undefined ? {} : { state: given.state }) };
 					const rescheduled = given.trigger !== undefined || given.expires !== undefined;
 					if (Object.keys(given).length > 0) await store.change({ thing, to, rescheduled, now }, ctx);
-					// A new name is given just before.
+					// A new name is given just before a change of nothing.
 					reread();
 					return null;
 				},
@@ -272,21 +273,26 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 					return null;
 				},
 				stop: async (_args, ctx) => {
-					const found = await store.read({ thing }, ctx);
-					const run = found?.routine.running;
-					if (found == null || run == null) return null;
-					const { id } = jobOf(found.routine, run);
-					await runtime.value.host.root(async (root) => {
-						const asked = root
-							.get(Runner, { session: sessionOf(found.workspace) })
-							.then((runner) => runner.stop({ id }, root));
-						// A session that can't be reached doesn't keep it from ending here.
-						await Promise.race([asked, later(STOPPING)]).catch(() => {});
-					}, ctx);
-					// What it had said comes with the end the clock hears; this is for one nobody hears any more.
-					const over = async () => (await store.read({ thing }, ctx))?.routine.running?.id !== run.id;
+					const run = (await store.read({ thing }, ctx))?.routine.running;
+					if (run == null) return null;
+					// Outlasts this call: a worker that is still waking is told too, and then doesn't start the job.
+					const tell = (workspace: WorkspaceId, id: string) =>
+						void runtime.value.host
+							.root(async (root) => {
+								const runner = await root.get(Runner, { session: sessionOf(workspace) });
+								await runner.stop({ id }, root);
+							}, BACKGROUND_CONTEXT)
+							.catch(() => {});
+					let told: string | undefined;
+					// What it had said comes with the end the clock hears; the end below is for one nobody hears any more.
 					for (let waited = 0; waited < STOPPING; waited += 100) {
-						if (await over()) return null;
+						const found = await store.read({ thing }, ctx);
+						const running = found?.routine.running;
+						if (found == null || running?.id !== run.id) return null;
+						// Its code may hand a prompt on meanwhile: another job.
+						const { id } = jobOf(found.routine, running);
+						if (id !== told) tell(found.workspace, id);
+						told = id;
 						await later(100);
 					}
 					const said = "Stopped by hand.";
@@ -318,8 +324,8 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 				.get(Runner, { session: sessionOf(row.workspace) })
 				.then(async (runner) => {
 					const { id } = jobOf(row.routine, running);
-					await runner.stop({ id }, ctx);
-					await runner.forget({ id }, ctx);
+					// One not started yet is remembered as stopped until the clock has heard that.
+					if (await runner.stop({ id }, ctx)) await runner.forget({ id }, ctx);
 					await runner.gone({ automation: thing }, ctx);
 				})
 				.catch(() => {});
@@ -327,5 +333,5 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 	});
 });
 /** How long the end of a stopped run is waited for before it is written down without it. */
-const STOPPING = 3_000;
+const STOPPING = 6_000;
 const later = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));

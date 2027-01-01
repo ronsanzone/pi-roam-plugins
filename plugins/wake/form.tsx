@@ -71,9 +71,13 @@ export function EditForm({
 			model={<Model agents="own" draft={now} set={set} workspace={workspace} />}
 			onCancel={close}
 			onSave={async (ctx) => {
-				// The name first: with the change the page reads it again.
-				if (now.name.trim() !== first.name) await rename?.(now.name.trim(), ctx);
+				// First what may be refused, so that a refused change leaves the name too.
 				await edit.change(changeFrom(now, first), ctx);
+				if (rename !== undefined && now.name.trim() !== first.name) {
+					await rename(now.name.trim(), ctx);
+					// The page reads the names again with a change.
+					await edit.change({}, ctx);
+				}
 				close();
 			}}
 			ready={changed}

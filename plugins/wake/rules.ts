@@ -1,7 +1,15 @@
 // What becomes of an automation as time passes, pure: what a due time does, what a run's end does, what the agent reads.
 import type { JsonValue } from "@earendil-works/pi-roam/v1";
-import { type Action, type Automation, type CodeResult, HISTORY, type Prompt, type Run } from "./contract.ts";
-import { AGENT_EVERY_MIN, nextAfter, stamp, type Trigger, zoneOf } from "./trigger.ts";
+import {
+	type Action,
+	type Automation,
+	type CodeResult,
+	HISTORY,
+	PROMPT_MAX,
+	type Prompt,
+	type Run,
+} from "./contract.ts";
+import { AGENT_EVERY_MIN, nextAfter, stamp, type Trigger, timesIn, zoneOf } from "./trigger.ts";
 
 const MINUTE = 60_000;
 /** How late a repeating automation still runs; one asked for once always does. */
@@ -51,9 +59,17 @@ export function dueAt(automation: Automation, id: string, now: number): Automati
 	if (automation.paused || due === null || due > now) return automation;
 	const on = { ...automation, next: within(automation, nextAfter(automation.trigger, now, due)) };
 	if (on.running !== null) return { ...on, running: { ...on.running, skipped: on.running.skipped + 1 } };
-	if (on.trigger.kind !== "once" && now - due > LATE) return { ...on, missed: on.missed + 1 };
+	if (on.trigger.kind !== "once" && now - due > LATE)
+		return { ...on, missed: on.missed + timesIn(on.trigger, due, Math.min(now, on.expires ?? now)) };
 	return started(on, { id, due, manual: false }, now);
 }
+
+/**
+ * The milliseconds from `now` to the next of `due` that is worth a look. One overdue at the last look (`looked`) waits
+ * for its session, as that look couldn't start it; one that came due since is looked at now.
+ */
+export const untilNext = (due: readonly (number | null)[], looked: number, now: number): number =>
+	Math.min(...due.map((at) => (at === null || at <= looked ? Infinity : Math.max(0, at - now))));
 
 /** `automation` with a run started by hand. */
 export const byHand = (automation: Automation, id: string, now: number): Automation =>
@@ -169,6 +185,8 @@ export function resultOf(value: JsonValue): CodeResult | string {
 	if (send === undefined || send === null) return answer;
 	const { prompt, to = "session", model } = send as { prompt?: JsonValue; to?: JsonValue; model?: JsonValue };
 	if (typeof prompt !== "string" || prompt.trim() === "") return `${wrong}: send needs a prompt`;
+	if (prompt.length > PROMPT_MAX)
+		return `code may send a prompt of ${PROMPT_MAX} characters at most: this one has ${prompt.length}`;
 	// Before 0.4 `to` was an object holding the kind and the model.
 	const old = typeof to === "object" && to !== null && !Array.isArray(to) ? to : undefined;
 	const kind = old === undefined ? to : old.kind;

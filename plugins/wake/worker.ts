@@ -40,7 +40,7 @@ import {
 } from "./contract.ts";
 import { modelOf } from "./models.ts";
 import { isOwn, jobOf, LIMIT } from "./rules.ts";
-import { runnerExtension, serveRunner } from "./runner.ts";
+import { runnerExtension, serveRunner, spared } from "./runner.ts";
 import { serverZone, stamp, zoneOf } from "./trigger.ts";
 
 type Scope = Parameters<Parameters<typeof chord>[0]>[0];
@@ -171,11 +171,14 @@ async function read(id: AutomationId, ctx: Scope): Promise<Automation> {
 	const ref = await getThingWith(AutomationKind, id, "read", ctx);
 	return (await until(ref.automation, (now) => now !== null, ctx))!;
 }
-async function one(id: AutomationId, here: Here, ctx: Scope, whole?: { readonly runs: number }) {
+/** The name of the session's automation `id`; refused when it has no such automation. */
+async function named(id: AutomationId, here: Here, ctx: Scope): Promise<string> {
 	const found = (await all(here, ctx)).find((each) => each.id === id);
 	if (found === undefined) throw invalid("args", `there is no automation ${id} in this session: see list`);
-	return told(id, found.name, await read(id, ctx), whole);
+	return found.name;
 }
+const one = async (id: AutomationId, here: Here, ctx: Scope, whole?: { readonly runs: number }) =>
+	told(id, await named(id, here, ctx), await read(id, ctx), whole);
 
 /** An action as an agent gives it: a model by its id, or whole. */
 const ActionAsked = obj({
@@ -280,17 +283,21 @@ export default defineFacet((host, self) => {
 					answered(
 						await chord(async (ctx) => {
 							const ref = await open(automation, ctx);
-							if (name !== undefined) {
-								const workspace = await ctx.get(Workspace, { workspace: await place(here, ctx) });
-								const rename = withTicks(workspace, "rename");
-								if (rename === undefined) throw invalid("args", "you may not rename things here");
-								await rename.renameThing({ thing: automation, name }, ctx);
-							}
+							const workspace = await ctx.get(Workspace, { workspace: await place(here, ctx) });
+							const rename = withTicks(workspace, "rename");
+							if (name !== undefined && rename === undefined)
+								throw invalid("args", "you may not rename things here");
 							const fields = {
 								...rest,
 								...(action === undefined ? {} : { action: await actionFrom(action, here, ctx) }),
 							};
+							// First what may be refused, so that a refused change leaves the name too.
 							await ref.change(fields, ctx);
+							if (name !== undefined) {
+								await rename!.renameThing({ thing: automation, name }, ctx);
+								// The page reads the names again with a change.
+								await ref.change({}, ctx);
+							}
 							if (paused !== undefined) await ref.setPaused({ paused }, ctx);
 							return { ...clock(), saved: await one(automation, here, ctx) };
 						}, context),
@@ -349,6 +356,11 @@ export default defineFacet((host, self) => {
 							const workspace = await ctx.get(Workspace, { workspace: await place(here, ctx) });
 							const move = withTicks(workspace, "move");
 							if (move === undefined) throw invalid("args", "you may not delete things here");
+							// The tick deletes things of every kind.
+							await named(automation, here, ctx);
+							const { running, ...rest } = await read(automation, ctx);
+							// It may be answering this very automation: that answer goes on.
+							if (running !== null) spared.add(jobOf({ running, ...rest }, running).id);
 							await move.removeThing({ thing: automation }, ctx);
 							return { removed: true };
 						}, context),

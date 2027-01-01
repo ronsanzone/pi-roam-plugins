@@ -1,5 +1,6 @@
 // Automations on a real server with real session workers and scripted models.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { cp, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -32,10 +33,12 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import type { Access } from "@earendil-works/pi-roam/v1/web";
 import { type ActionGiven, type Automation, type AutomationId, AutomationKind } from "../contract.ts";
+import { Runner } from "../own.ts";
 import { Automations } from "../store.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 process.env.RONSANZONE_WAKE_TICK_MS = "100";
+process.env.RONSANZONE_WAKE_GRACE_MS = "2000";
 
 let t: TestServer;
 let folder: string;
@@ -186,6 +189,24 @@ const calls = (...tools: readonly (readonly [string, JsonValue])[]) =>
 		code: `const out = []; for (const [tool, args] of ${JSON.stringify(tools)}) { try { out.push(await tools["ronsanzone__wake__routine__" + tool](args)); } catch (e) { out.push("REFUSED " + e.message); } } return JSON.stringify(out);`,
 	});
 
+/** The processes `pid` started, and theirs. */
+const workersOf = (pid: number): number[] => {
+	const rows = execFileSync("ps", ["-A", "-o", "pid=,ppid="], { encoding: "utf8" })
+		.trim()
+		.split("\n")
+		.map((row) => row.trim().split(/\s+/).map(Number));
+	const below = (of: number): number[] =>
+		rows.flatMap(([child, parent]) => (parent === of ? [child!, ...below(child!)] : []));
+	// Not `ps` itself.
+	return below(pid).filter((each) => {
+		try {
+			return process.kill(each, 0);
+		} catch {
+			return false;
+		}
+	});
+};
+
 const HOUR = 3_600_000;
 const due = (thing: AutomationId) => put(thing, { next: Date.now() - 1_000 });
 const runs = (n: number) => (now: Automation) => now.history.length === n;
@@ -324,6 +345,17 @@ describe("code", () => {
 		assert.equal((await when(thing, runs(1))).state, "through");
 		assert.equal(await lines(log), 2);
 	});
+	it("is refused a prompt or a model that can't be", async () => {
+		const bot = await session("no");
+		const thing = await automation(bot, script(`return { send: { prompt: "x".repeat(20_001) } };`));
+		await due(thing);
+		assert.match((await when(thing, runs(1))).history[0]!.said, /20000 characters at most: this one has 20001/);
+		const model = `{ model: "faux-1", thinking: "ultra" }`;
+		const code = script(`return { send: { prompt: "x", to: "fresh", model: ${model} } };`);
+		await asEditor(bot, thing, (ref, ctx) => ref.change({ action: code }, ctx));
+		await due(thing);
+		assert.match((await when(thing, runs(2))).history[0]!.said, /no thinking level ultra/);
+	});
 	it("says what went wrong, and pauses after five failures", async () => {
 		const bot = await session("no");
 		const thing = await automation(bot, script(`return { stat: 1 };`));
@@ -418,6 +450,66 @@ it("is stopped by hand, whatever it does", async () => {
 	assert.equal(await lines(log), 0);
 });
 
+it("is stopped by hand while it is still starting", async () => {
+	const log = join(folder, "log");
+	const command = `sleep 2; echo x >> ${log}`;
+	const actions: ActionGiven[] = [
+		{ kind: "shell", command },
+		script(`await tools.bash({ command: "${command}" });`),
+		{ ...PROMPT, to: "fresh" },
+		PROMPT,
+		// Its code is over, and the prompt it hands on is what starts.
+		script(`return { send: { prompt: "Write it." } };`),
+	];
+	for (const action of actions) {
+		// A session nobody has opened: its worker is yet to start.
+		const bot = await session(callAnswer("bash", { command }), "Never said.");
+		const thing = await automation(bot, action);
+		await asEditor(bot, thing, (ref, ctx) => ref.runNow({}, ctx));
+		if (action.kind === "code" && action.code!.includes("send"))
+			await when(thing, ({ running }) => running?.send != null);
+		await asEditor(bot, thing, (ref, ctx) => ref.stop({}, ctx));
+		const { history, running } = await read(thing);
+		assert.deepEqual([running, history[0]?.state], [null, "stopped"], JSON.stringify(action));
+		await pause(3_000);
+		assert.equal(await lines(log), 0, JSON.stringify(action));
+	}
+});
+
+it("tells the session when a run is given up because its worker never answered", async () => {
+	const bot = await session("no");
+	const thing = await automation(bot, { kind: "shell", command: "sleep 60" }, { timeout: 3 });
+	await put(thing, { failures: 4 });
+	await due(thing);
+	await when(thing, ({ running }) => running?.conversation != null);
+	const workers = workersOf(process.pid);
+	assert.ok(workers.length > 0);
+	for (const pid of workers) process.kill(pid, "SIGSTOP");
+	try {
+		const now = await when(thing, runs(1));
+		assert.deepEqual([now.paused, now.history[0]?.said], [true, "Its session didn't answer."]);
+	} finally {
+		for (const pid of workers) process.kill(pid, "SIGCONT");
+	}
+	for (let n = 0; n < 200 && (await entriesWith(bot, "wake.trouble")).length === 0; n++) await pause(50);
+	assert.match((await entriesWith(bot, "wake.trouble"))[0]!, /Paused: 5 runs failed in a row/);
+});
+
+it("keeps a job that ended in time, however late the server asks", async () => {
+	const bot = await session("no");
+	const thing = await automation(bot, script("return;"));
+	const send = { prompt: "x", to: { kind: "fresh", model: "faux-1" } };
+	await server(async (ctx) => {
+		const runner = await ctx.get(Runner, { session: sessionOf(bot) });
+		const action = { kind: "code", code: `return { send: ${JSON.stringify(send)} };` } as const;
+		const job = { id: "late", automation: thing, name: "Late", action, text: "", input: {} };
+		const ended = await runner.finish({ ...job, until: Date.now() + 60_000 }, ctx);
+		assert.equal(ended.state, "done");
+		for (let n = 0; n < 30; n++)
+			assert.deepEqual(await runner.finish({ ...job, until: Date.now() - 1 }, ctx), ended, `${n}`);
+	});
+});
+
 it("runs nothing while it is off, and by hand beside its schedule", async () => {
 	const bot = await session("By hand.");
 	const thing = await automation(bot);
@@ -467,6 +559,44 @@ it("lets the agent make, try and change its own, and refuses what can't run", as
 	await say(bot, "Try it.");
 	await heard(bot, "Changed.");
 	assert.match((await entriesWith(bot, "NOW done")).at(-1)!, /NOW done 1 every 30 seconds null/);
+});
+
+it("lets the agent delete an automation from its own answer to it, and nothing that is none", async () => {
+	const bot = await session(
+		callAnswer("codemode", {
+			code: `const r = "ronsanzone__wake__routine__"; const [{ automation, name }] = (await tools[r + "list"]({})).automations;
+				const say = (p) => p.then(() => "TAKEN", (e) => "REFUSED " + e.message);
+				const change = await say(tools[r + "change"]({ automation, name: "Renamed", trigger: { kind: "every", seconds: 5 } }));
+				const after = (await tools[r + "list"]({})).automations[0].name;
+				const other = await say(tools[r + "remove"]({ automation: (await tools.bash({ command: "cat ${join(folder, "other")}" })).output.trim() }));
+				await tools[r + "remove"]({ automation });
+				return "NOW " + JSON.stringify({ change, after, other });`,
+		}),
+		"Deleted, and here is the brief.",
+	);
+	const other = await server(
+		async (ctx) =>
+			(
+				await makeThing(
+					await ctx.get(Things, {}),
+					(
+						await import(join(folder, "model", "contract.ts"))
+					).FauxModelProvider,
+					{ workspace: bot, name: "Other", input: { script: [] }, by: by() },
+					ctx,
+				)
+			).thing,
+	);
+	await writeFile(join(folder, "other"), other);
+	const thing = await automation(bot);
+	await due(thing);
+	await heard(bot, "here is the brief.");
+	const told = JSON.parse(/NOW (\{.*?\})/.exec((await entriesWith(bot, "NOW {")).at(-1)!)![1]!.replaceAll('\\"', '"'));
+	assert.match(told.change, /REFUSED.*An interval is 15 seconds or more/i);
+	assert.equal(told.after, "Morning brief", "a refused change renames nothing");
+	assert.match(told.other, /REFUSED.*no automation/);
+	assert.equal(await server(async (ctx) => (await ctx.get(Things, {})).nameOf({ thing: other }, ctx)), "Other");
+	assert.deepEqual(await server(async (ctx) => (await ctx.get(Automations, {})).all({}, ctx)), []);
 });
 
 it("belongs in a session", async () => {

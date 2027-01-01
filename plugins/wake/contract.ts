@@ -36,7 +36,9 @@ export const HISTORY = 20;
 /** Who gets a prompt: the session's own agent, or a new one that knows nothing but the prompt. */
 export const Target = union([obj({ kind: oneOf("session") }), obj({ kind: oneOf("fresh"), model: opt(ModelChoice) })]);
 export type Target = Static<typeof Target>;
-const Text = str({ min: 1, max: 20_000 });
+/** The characters a prompt may have. */
+export const PROMPT_MAX = 20_000;
+const Text = str({ min: 1, max: PROMPT_MAX });
 export const Prompt = obj({ prompt: Text, to: Target });
 export type Prompt = Static<typeof Prompt>;
 

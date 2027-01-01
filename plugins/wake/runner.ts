@@ -61,8 +61,11 @@ import { isOwn, resultOf } from "./rules.ts";
 type Scope = Ctx<PiRoamPrincipal>;
 /** What a job started: a tool call's task, or an agent's input, in the automation's conversation at `entry`. */
 type Started = { conversation: number; task?: number; entry?: number };
-type Kept = { runs: Record<string, Started>; talks: Record<string, number> };
-/** The jobs the server hasn't heard the end of, and each automation's conversation. */
+type Kept = { runs: Record<string, Started>; talks: Record<string, number>; stopped?: Record<string, true> };
+/**
+ * The jobs the server hasn't heard the end of, each automation's conversation, and the jobs stopped before anything of
+ * them was written down: what starts one looks there in the same commit, or right after.
+ */
 const JobsDoc = defineDoc<Kept>({
 	kind: wakePlugin.id("runs"),
 	version: 2,
@@ -74,6 +77,14 @@ const JobsDoc = defineDoc<Kept>({
 	}),
 	checkpointWhen: () => true,
 });
+
+/** Stopped before it started. */
+class StoppedEarly extends Error {}
+/**
+ * The jobs whose automation an agent of this session deleted: one it is answering isn't cut off, as that would be the
+ * answer it is giving. In memory alone: it deletes in the middle of a call, which no restart outlives.
+ */
+export const spared = new Set<string>();
 
 /** Owns an automation's conversation, in the background of the main one: a Stop there never reaches it. */
 const Anchor = defineTask<null, { phase: "done" }, null>({
@@ -119,13 +130,13 @@ export function serveRunner(host: FacetHost<PiRoamPrincipal>): void {
 				return { open, settings, main: conversationId(known.main) };
 			};
 			/** `work`, whose failure is what the job came to; one cut off from outside is asked for again. */
-			const tried = async <T>(ctx: Scope, work: (place: Place) => Promise<T>, failed: (why: string) => T) => {
+			const tried = async <T>(ctx: Scope, work: (place: Place) => Promise<T>, failed: (error: unknown) => T) => {
 				const place = await at(ctx);
 				try {
 					return await work(place);
 				} catch (error) {
 					if (ctx.abortSignal?.aborted === true || place.open.closing) throw error;
-					return failed(error instanceof Error ? error.message : String(error));
+					return failed(error);
 				}
 			};
 			return {
@@ -136,10 +147,18 @@ export function serveRunner(host: FacetHost<PiRoamPrincipal>): void {
 						// `finish` meets it again and says it.
 						() => ELSEWHERE,
 					),
-				finish: (job, ctx) => tried(ctx, (place) => limited(job, place, ctx), failed),
-				stop: async ({ id }, ctx) => stopJob(id, await at(ctx), ctx),
+				finish: (job, ctx) => tried(ctx, (place) => limited(job, place, ctx), threw),
+				stop: async ({ id }, ctx) => stop(id, await at(ctx), ctx),
 				forget: async ({ id }, ctx) => {
-					await keep(await at(ctx), (doc) => void delete doc.runs[id], ctx);
+					spared.delete(id);
+					await keep(
+						await at(ctx),
+						(doc) => {
+							delete doc.runs[id];
+							delete doc.stopped?.[id];
+						},
+						ctx,
+					);
 					return null;
 				},
 				tell: async (trouble, ctx) => {
@@ -161,6 +180,10 @@ export function serveRunner(host: FacetHost<PiRoamPrincipal>): void {
 
 const ELSEWHERE: Begun = { conversation: null, entry: null };
 const failed = (said: string): Ended => ({ state: "failed", said });
+const threw = (error: unknown): Ended =>
+	error instanceof StoppedEarly
+		? { state: "stopped", said: "" }
+		: failed(error instanceof Error ? error.message : String(error));
 const keep = <T>({ open }: Place, change: (doc: Kept) => T, ctx: Scope): Promise<T> =>
 	open.durable.commit(async (tx) => change(await tx.doc(JobsDoc)), ctx);
 
@@ -189,7 +212,10 @@ async function limited(job: Job, place: Place, ctx: Scope): Promise<Ended> {
 	timer = setTimeout(stop, Math.max(0, job.until - Date.now()));
 	try {
 		const ended = await finish(job, place, ctx);
-		return cut ? failed([ended.said, "It took longer than it may."].filter(Boolean).join("\n")) : ended;
+		// Asked late, it may have ended in time.
+		return cut && ended.state === "stopped"
+			? failed([ended.said, "It took longer than it may."].filter(Boolean).join("\n"))
+			: ended;
 	} finally {
 		over = true;
 		clearTimeout(timer);
@@ -224,20 +250,34 @@ async function named(ended: Ended, { open }: Place, ctx: Scope): Promise<Ended> 
 	return { ...ended, result: { ...result, send: { ...result!.send, to: { ...to, model } } } as JsonValue };
 }
 
+/** Stops job `id` by hand: now, or as it starts. */
+async function stop(id: string, place: Place, ctx: Scope): Promise<boolean> {
+	if (!spared.has(id))
+		await keep(
+			place,
+			(doc) => {
+				if (doc.runs[id] === undefined) doc.stopped = { ...doc.stopped, [id]: true };
+			},
+			ctx,
+		);
+	return stopJob(id, place, ctx);
+}
+const isStopped = ({ id }: Pick<Job, "id">, place: Place, ctx: Scope) =>
+	keep(place, ({ stopped }) => stopped?.[id] === true, ctx);
+
 /** Stops job `id`: what it started, or a prompt to the session's agent that waits or is being answered. */
 async function stopJob(id: string, place: Place, ctx: Scope): Promise<boolean> {
 	const { open, main } = place;
 	const run = await keep(place, ({ runs }) => (runs[id] === undefined ? undefined : { ...runs[id] }), ctx);
 	if (run?.task !== undefined) {
-		await open.durable.abortTask(run.task as TaskId, ctx);
-		return true;
+		return (await open.durable.abortTask(run.task as TaskId, ctx)) === "marked";
 	}
 	const conversation = run === undefined ? main : (run.conversation as ConversationId);
 	const input = await inputOf({ id }, conversation, place, ctx);
 	if (input === undefined || input.status === "done" || input.status === "unanswered") return false;
 	if (input.status === "queued" && (await open.durable.abortSubmission(input.id, ctx)) === "aborted") return true;
 	const live = await open.durable.snapshot(LiveDoc, conversation, ctx);
-	if (live?.run?.inputs.includes(input.id) !== true) return false;
+	if (live?.run?.inputs.includes(input.id) !== true || spared.has(id)) return false;
 	await stopConversation(open, conversationKey(conversation), ctx);
 	return true;
 }
@@ -363,6 +403,7 @@ async function started(job: Job, place: Place, ctx: Scope): Promise<Started> {
 	await shelve(place, conversation, false, ctx);
 	await setModel(place, conversation, action.to.kind === "fresh" ? (action.to.model ?? null) : null, ctx);
 	await open.ready(ctx);
+	if (await isStopped(job, place, ctx)) throw new StoppedEarly();
 	const talk = (await open.durable.conversation(conversation, ctx))!;
 	// Each under an id of its own: a crash between them starts neither twice.
 	await talk.submit(
@@ -379,6 +420,8 @@ async function started(job: Job, place: Place, ctx: Scope): Promise<Started> {
 		},
 		ctx,
 	);
+	// Its stop may have come between: it found nothing to stop then.
+	if (await isStopped(job, place, ctx)) await stopJob(job.id, place, ctx);
 	return run;
 }
 
@@ -413,8 +456,9 @@ async function startCall(
 	tool: string,
 	args: { readonly [name: string]: JsonValue },
 ): Promise<Started> {
-	const { runs } = await tx.doc(JobsDoc);
+	const { runs, stopped } = await tx.doc(JobsDoc);
 	if (runs[id] !== undefined) return { ...runs[id] };
+	if (stopped?.[id] === true) throw new StoppedEarly();
 	const entry = await tx.appendEntry(AssistantEntry, conversation, {
 		model: [
 			{
@@ -448,12 +492,17 @@ const requestOf = ({ id }: Pick<Job, "id">) => `inputs:plugin:${wakePlugin.name}
 
 const againOf = (job: Pick<Job, "id">) => `${requestOf(job)}:again`;
 
-const askOwn = (job: Job, { open }: Place, ctx: Scope): Promise<SubmissionId> => {
+async function askOwn(job: Job, place: Place, ctx: Scope): Promise<void> {
+	const { open, main } = place;
+	if ((await isStopped(job, place, ctx)) && (await inputOf(job, main, place, ctx)) === undefined)
+		throw new StoppedEarly();
 	const input = { text: job.text, author: authorOf(job), requestId: requestOf(job), whenBusy: "followUp" as const };
 	// Cast: JSON on the wire, as the server made it.
 	const entry = job.entry === undefined ? {} : { entry: { kind: WokenEntry.kind, data: job.entry as never } };
-	return open.submit(undefined, { ...input, ...entry }, ctx);
-};
+	await open.submit(undefined, { ...input, ...entry }, ctx);
+	// Its stop may have come between: it found nothing to stop then.
+	if (await isStopped(job, place, ctx)) await stopJob(job.id, place, ctx);
+}
 
 /** The input job `id` gave `conversation`, if it did, or what went on with it (`goOn`). */
 const inputOf = (
