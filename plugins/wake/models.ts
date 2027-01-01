@@ -1,6 +1,6 @@
 // A model by the name an agent or a script knows it by. On a session's worker.
 import { type Ctx, invalid, type PiRoamPrincipal, until, withTicks } from "@earendil-works/pi-roam/v1";
-import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import { type ModelChoice, THINKING_LEVELS } from "@earendil-works/pi-roam/v1/harness";
 import { SessionModels } from "@earendil-works/pi-roam/v1/providers";
 import type { SessionObjects } from "@earendil-works/pi-roam/v1/worker/harness";
 
@@ -26,5 +26,8 @@ export async function modelOf(model: unknown, here: SessionObjects["here"], ctx:
 		const names = (near.length > 0 ? near : offered).slice(0, 12).map(({ model }) => model);
 		throw invalid("args", `there is no model ${asked.model}: these are offered: ${names.join(", ")}`);
 	}
-	return { provider: found.provider, model: found.model, thinking: asked.thinking ?? "medium" } as ModelChoice;
+	const { thinking = "medium" } = asked;
+	if (!THINKING_LEVELS.includes(thinking))
+		throw invalid("args", `there is no thinking level ${thinking}: give one of ${THINKING_LEVELS.join(", ")}`);
+	return { provider: found.provider, model: found.model, thinking } as ModelChoice;
 }

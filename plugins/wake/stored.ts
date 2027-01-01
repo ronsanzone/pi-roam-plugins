@@ -2,11 +2,11 @@
 import { type Automation, HISTORY, type Run } from "./contract.ts";
 import type { RoutineV1, RunV1 } from "./stored-v1.ts";
 import type { AutomationV2, StoredRunV2 } from "./stored-v2.ts";
-import type { Trigger } from "./trigger.ts";
+import type { AutomationV3, StoredRunV3 } from "./stored-v3.ts";
 
 const WEEK = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
-function triggerFromV1({ schedule }: RoutineV1): Trigger {
+function triggerFromV1({ schedule }: RoutineV1): AutomationV2["trigger"] {
 	if (schedule.kind === "every") return { kind: "every", seconds: schedule.minutes * 60 };
 	if (schedule.kind === "once") return schedule;
 	const [hour, minute] = schedule.time.split(":").map(Number);
@@ -37,8 +37,8 @@ export function fromV1(old: RoutineV1): AutomationV2 {
 }
 
 /** Version 0.3 kept due times that were skipped or missed as runs of their own: now they are counted. */
-export function fromV2({ history, running, ...old }: AutomationV2): Automation {
-	const kept = (run: StoredRunV2, state: Run["state"]): Run => ({
+export function fromV2({ history, running, ...old }: AutomationV2): AutomationV3 {
+	const kept = (run: StoredRunV2, state: StoredRunV3["state"]): StoredRunV3 => ({
 		...run,
 		state,
 		leg: run.at,
@@ -46,7 +46,7 @@ export function fromV2({ history, running, ...old }: AutomationV2): Automation {
 		skipped: 0,
 		missed: 0,
 	});
-	const runs: Run[] = [];
+	const runs: StoredRunV3[] = [];
 	let skipped = 0;
 	let missed = 0;
 	for (const run of [...history].reverse()) {
@@ -63,5 +63,16 @@ export function fromV2({ history, running, ...old }: AutomationV2): Automation {
 		missed,
 		running: running === null ? null : { ...kept(running, "running"), skipped },
 		history: runs.slice(0, HISTORY),
+	};
+}
+
+/** Before 0.6 nothing was called from outside, and a missing tool was a failure. */
+export function fromV3(old: AutomationV3): Automation {
+	const kept = (run: StoredRunV3): Run => ({ ...run, event: null });
+	return {
+		...old,
+		...{ waits: null, waiting: 0 },
+		running: old.running === null ? null : kept(old.running),
+		history: old.history.map(kept),
 	};
 }

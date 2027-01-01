@@ -38,6 +38,7 @@ import { Detail } from "./detail.tsx";
 import { Drafts, NEW, NewForm } from "./form.tsx";
 import { IN_CODING } from "./places.ts";
 import { wakePlugin } from "./plugin.ts";
+import { isDone } from "./rules.ts";
 import { useNow, useWords } from "./words.ts";
 
 /** What is open beside the list: an automation by id, or a new one. */
@@ -46,16 +47,15 @@ export const boardRoute: RouteShape<string | undefined> = {
 	format: (chosen) => (chosen === undefined ? [] : [chosen]),
 };
 
-export const isOver = ({ next, paused, running }: BoardRow) => next === null && !paused && running === null;
 export const isRed = ({ last, running }: BoardRow) => running === null && last?.failed === true;
 const GROUPS = [
-	["activeGroup", (row: BoardRow) => !row.archived && !row.paused && !isOver(row)],
-	["waitingGroup", (row: BoardRow) => row.archived && !row.paused && !isOver(row)],
+	["activeGroup", (row: BoardRow) => !row.archived && !row.paused && !isDone(row)],
+	["waitingGroup", (row: BoardRow) => row.archived && !row.paused && !isDone(row)],
 	["pausedGroup", (row: BoardRow) => row.paused],
-	["completedGroup", isOver],
+	["completedGroup", (row: BoardRow) => isDone(row)],
 ] as const;
 /** What failed first, then the soonest; without a next run, the one that ran last. */
-const inOrder = (a: BoardRow, b: BoardRow) =>
+export const inOrder = (a: BoardRow, b: BoardRow) =>
 	Number(isRed(b)) - Number(isRed(a)) ||
 	(a.next ?? Number.MAX_SAFE_INTEGER) - (b.next ?? Number.MAX_SAFE_INTEGER) ||
 	(b.last?.at ?? 0) - (a.last?.at ?? 0);
@@ -243,7 +243,7 @@ function Say() {
 
 const ICONS = { prompt: ChatBubbleIcon, code: CodeIcon, shell: TerminalIcon } as const;
 
-function Row({
+export function Row({
 	row,
 	selected,
 	onChoose,
@@ -255,7 +255,7 @@ function Row({
 	const { t, trigger, away, ago, lasted } = useWords();
 	const now = useNow(row.running === null ? 30_000 : 1_000);
 	const [drafts] = usePageSlot(Drafts);
-	const { name, running, last, next, archived, paused } = row;
+	const { name, running, last, next, archived, paused, waiting, waits } = row;
 	const Icon = ICONS[row.does];
 	const red = isRed(row);
 	const stands =
@@ -267,14 +267,16 @@ function Row({
 					? t("runningFor", lasted(now - running))
 					: [
 							...(red && last !== null ? [t("failedAgo", 1, ago(last.at, now), 0)] : []),
-							trigger(row),
+							waits === null ? trigger(row) : t("waitsFor", waits),
 							...(red
 								? []
-								: next !== null
-									? [next <= now ? t("dueNow") : away(next, now)]
-									: last !== null && !paused
-										? [ago(last.at, now)]
-										: []),
+								: waiting > 0
+									? [t("callsWait", waiting)]
+									: next !== null
+										? [next <= now ? t("dueNow") : away(next, now)]
+										: last !== null && !paused
+											? [ago(last.at, now)]
+											: []),
 						].join(" · ");
 	return (
 		<li>
@@ -305,7 +307,7 @@ const WHOLE = ["automation"] as const;
 const NOTHING = [] as const;
 type ChosenProps = { readonly row: BoardRow; readonly onGone: () => void };
 
-function Chosen(props: ChosenProps) {
+export function Chosen(props: ChosenProps) {
 	return props.row.archived ? <Away {...props} /> : <Here {...props} />;
 }
 

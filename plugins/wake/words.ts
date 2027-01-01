@@ -127,6 +127,8 @@ function cronWords(text: string, locale: Locale, t: T): string {
 
 export function triggerWords(trigger: Trigger, locale: Locale, t: T): string {
 	switch (trigger.kind) {
+		case "event":
+			return t("whenCalled");
 		case "cron":
 			return cronWords(trigger.cron, locale, t);
 		case "every":

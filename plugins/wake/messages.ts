@@ -8,6 +8,7 @@ export const messages = wakePlugin.messages({
 		kindTitle: "Automation",
 		tickRead: "See when it runs and how its runs went",
 		tickEdit: "Change, pause, run and stop it",
+		tickManage: "Manage the automations of every session",
 		problem: (text: string) => text,
 
 		page: "Automations",
@@ -23,6 +24,9 @@ export const messages = wakePlugin.messages({
 		pausedGroup: "Paused",
 		completedGroup: "Completed",
 		back: "All automations",
+		backHere: "This session’s automations",
+		countHere: many("One automation here", (n) => `${n} automations here`),
+		noneHere: "This session has no automations. Ask its agent for one: “every night at 2:30, run the backup”.",
 		unsaved: "Not saved yet",
 
 		everyDay: "Every day",
@@ -34,6 +38,7 @@ export const messages = wakePlugin.messages({
 		everyMinutes: many("Every minute", (n) => `Every ${n} minutes`),
 		everyHours: many("Every hour", (n) => `Every ${n} hours`),
 		everyDays: many("Every 24 hours", (n) => `Every ${n} days`),
+		whenCalled: "When its address is called",
 		onceAt: (at: string) => `Once, ${at}`,
 
 		active: "Active",
@@ -51,6 +56,10 @@ export const messages = wakePlugin.messages({
 		runningFor: (time: string) => `Running for ${time}`,
 		nextIn: (away: string) => `next ${away}`,
 		dueNow: "due now",
+		callsWait: many("one call waits", (n) => `${n} calls wait`),
+		waitsFor: (tool: string) => `Waiting for ${tool}`,
+		waitsSince: (tool: string, ago: string) =>
+			`${tool} isn’t there (first noticed ${ago}). It tries again at each due time. After a day, that counts as a failure.`,
 		endsAt: (at: string) => `ends ${at}`,
 		limitOf: (time: string) => `at most ${time} a run`,
 		openSession: "Open session",
@@ -73,6 +82,14 @@ export const messages = wakePlugin.messages({
 		code: "Runs code, without a model",
 		shell: "Runs a command, without a model",
 		state: "What it remembers",
+		address: "Its address",
+		addressText:
+			'Call it with POST, such as curl -d "main" and the address. Whoever knows it can start this automation.',
+		addressOutside: "From outside this Mac:",
+		renew: "New address",
+		renewTitle: "Make a new address?",
+		renewText: "The old one stops working at once. Change it wherever it is called.",
+		renewAct: "Make a new one",
 		showAll: (lines: string) => `Show all ${lines} lines`,
 		showLess: "Show less",
 
@@ -91,6 +108,7 @@ export const messages = wakePlugin.messages({
 		stopped: "Stopped",
 		justNow: "just now",
 		byHand: "by hand",
+		byCall: "called",
 		handedOn: "its code asked an agent",
 		ranLate: many("a minute late", (n) => `${n} minutes late`),
 		skipped: many("one due time skipped meanwhile", (n) => `${n} due times skipped meanwhile`),
@@ -122,6 +140,9 @@ export const messages = wakePlugin.messages({
 		editEvery: "Interval",
 		editDays: "Days",
 		editCron: "Cron",
+		editEvent: "When called",
+		eventHint:
+			"It gets an address of its own, shown once it is saved. A git hook, a build or a Shortcut can call that.",
 		editAt: "Day and time",
 		editTime: "Time",
 		editNumber: "Every",
@@ -147,6 +168,9 @@ export const messages = wakePlugin.messages({
 		script: "Code",
 		scriptHint:
 			"JavaScript with the agent’s tools. Return { state } to remember, { send: { prompt } } to ask an agent.",
+		commandCalled: "What the call brings is in $AUTOMATION_EVENT.",
+		scriptCalled: "What the call brings is in event.data.",
+		promptCalled: "What the call brings is added below it.",
 		bodyNeeded: "Say what it should do.",
 		who: "Who answers",
 		toSession: "The session’s agent",

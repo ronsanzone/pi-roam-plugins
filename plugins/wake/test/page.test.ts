@@ -27,7 +27,14 @@ import {
 	TEST_MODEL_PROVIDER,
 	testModelProvider,
 } from "@earendil-works/pi-roam/v1/testing";
-import { type ActionGiven, type AutomationId, AutomationKind, type MakeGiven, type TriggerGiven } from "../contract.ts";
+import {
+	type ActionGiven,
+	type AutomationId,
+	AutomationKind,
+	bodyOf,
+	type MakeGiven,
+	type TriggerGiven,
+} from "../contract.ts";
 import { Automations } from "../store.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -172,6 +179,7 @@ return { state: { last: output, seen: (state?.seen ?? 0) + 1 } };`,
 
 const SIDEBAR = "[data-automations-open]";
 const DETAIL = "[data-automation-detail]";
+const PANE = "[data-automations-pane]";
 const AHEAD = "[data-automation-ahead]";
 const ROW = (name: string) => `[data-automation-row][data-name="${name}"]`;
 
@@ -336,6 +344,33 @@ describe("the Automations page", () => {
 		await b.wait(`document.querySelector(${JSON.stringify(ROW("Checks of PR 12"))}) === null`);
 	});
 
+	it("keeps what is written in one's Settings out of another's", BROWSER, async () => {
+		const b = page.browser;
+		const { thing: plants } = (await rows()).find(({ routine }) => bodyOf(routine.action).includes("the plants"))!;
+		const { thing: brief } = (await rows()).find(({ routine }) => bodyOf(routine.action).includes("my calendar"))!;
+		const settings = (thing: string) => `/at/w/${day}/t/${thing}/settings`;
+		/** Goes there without loading the page anew, which would forget what is written. */
+		const go = (path: string) =>
+			b.evaluate(
+				`(() => { history.pushState(null, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate")); })()`,
+			);
+		await page.open(settings(plants));
+		await b.wait(says(DETAIL, "Remind me to water the plants."));
+		await b.click("[data-automation-edit]");
+		await b.type('[data-automation-form] textarea[name="body"]', " All of them.");
+		await go(settings(brief));
+		await b.wait(says(DETAIL, "Look at my calendar"));
+		await shot("settings-light");
+		assert.equal(await b.evaluate(`document.querySelector("[data-automation-draft]") === null`), true);
+		await go(settings(plants));
+		await b.wait(says("[data-automation-draft]", "Go on editing"));
+		await b.click("[data-automation-edit]");
+		await b.wait(
+			`document.querySelector('[data-automation-form] textarea[name="body"]').value.includes("All of them.")`,
+		);
+		await page.open("/?app=ronsanzone.wake.app");
+	});
+
 	it("makes one by hand, and by asking an agent", BROWSER, async () => {
 		const b = page.browser;
 		await b.click("[data-automations-new]");
@@ -392,6 +427,58 @@ describe("the Automations page", () => {
 		await shot("archived-light");
 		await b.click("[data-automation-restore]");
 		await b.wait(says(DETAIL, "Needs a reply"));
+	});
+
+	it("makes one that is called, and shows where", BROWSER, async () => {
+		const b = page.browser;
+		await page.open("/-/new?app=ronsanzone.wake.app");
+		await b.click('[data-automations-way="form"]');
+		const pick = (text: string) =>
+			b.evaluate(
+				`[...document.querySelectorAll("[data-automation-form] button")].find((each) => each.textContent === ${JSON.stringify(text)}).click()`,
+			);
+		await b.wait(`document.querySelector("[data-automation-form]") !== null`);
+		await pick("When called");
+		await pick("Run a command");
+		await b.wait(says(AHEAD, "an address of its own"));
+		await b.type('[data-automation-form] input[name="name"]', "After a push");
+		await b.type('[data-automation-form] textarea[name="body"]', 'echo "pushed: $AUTOMATION_EVENT"');
+		await shot("event-form-light");
+		await b.click('[data-automation-form] button[type="submit"]');
+		await b.wait(says("[data-automation-address]", "/x/ronsanzone.wake/run/"));
+		await b.wait(says("[data-automation-status]", "When its address is called"));
+		const url = await b.evaluate<string>(
+			`/http\\S+/.exec(document.querySelector("[data-automation-address]").innerText)[0]`,
+		);
+		assert.equal((await fetch(url.replace("localhost", "127.0.0.1"), { method: "POST", body: "main" })).status, 202);
+		await b.wait(says(DETAIL, "pushed: main"));
+		await shot("event-light");
+		await b.click("[data-automation-renew]");
+		await b.wait(says("body", "Make a new address?"));
+		await b.evaluate(
+			`[...document.querySelectorAll('[role="dialog"] button, [role="alertdialog"] button')].find((each) => each.textContent === "Make a new one").click()`,
+		);
+		await b.wait(`!${says("[data-automation-address]", url)}`);
+		assert.equal((await fetch(url.replace("localhost", "127.0.0.1"), { method: "POST" })).status, 404);
+	});
+
+	it("stands beside its session's chat", BROWSER, async () => {
+		const b = page.browser;
+		await page.open(`/at/w/${day}`);
+		await b.click("[data-automations-here]");
+		await b.wait(says(PANE, "Morning brief"));
+		assert.ok(!(await b.evaluate<boolean>(says(PANE, "Nightly backup"))), "only the session's own");
+		await shot("pane-list-light");
+		await b.click(`${PANE} ${ROW("Morning brief")}`);
+		await b.wait(says(`${PANE} [data-automation-detail]`, "Needs a reply"));
+		await shot("pane-detail-light");
+		await b.colorScheme("dark");
+		await shot("pane-detail-dark");
+		await b.colorScheme("light");
+		await b.click(`${PANE} [data-automation-edit]`);
+		await b.wait(says(AHEAD, "Next: "));
+		await shot("pane-edit-light");
+		await b.click("[data-automation-cancel]");
 	});
 
 	it("is one screen at a time on a phone", BROWSER, async () => {

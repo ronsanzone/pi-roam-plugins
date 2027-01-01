@@ -56,9 +56,10 @@ function RunRow({ run, automation, workspace, first }: Props & { readonly run: R
 	const { state, said, at, ended, manual, conversation, send, skipped, missed } = run;
 	const byAgent = automation.action.kind === "prompt" || send !== null;
 	const text = state === "unfinished" ? t("unfinishedWhy") : said;
-	const late = manual ? 0 : lateBy(run);
+	const late = manual || run.event !== null ? 0 : lateBy(run);
 	const notes = [
 		...(manual ? [t("byHand")] : []),
+		...(run.event === null ? [] : [t("byCall")]),
 		...(late > 0 ? [t("ranLate", late)] : []),
 		...(send === null ? [] : [t("handedOn")]),
 		...(skipped === 0 ? [] : [t("skipped", skipped)]),

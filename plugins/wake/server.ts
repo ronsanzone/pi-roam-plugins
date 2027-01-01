@@ -11,6 +11,7 @@ import {
 	sessionOf,
 	until,
 	uuidv7,
+	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import {
 	admitOwner,
@@ -22,21 +23,16 @@ import {
 	WorkspaceKindOf,
 } from "@earendil-works/pi-roam/v1/server";
 import { SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { BoardKind, type BoardRow, Desk, SHARED_SESSION } from "./board.ts";
+import { serveAddress } from "./address.ts";
+import { Desk, SHARED_SESSION } from "./board.ts";
+import { serveBoard } from "./board-server.ts";
 import { serveClock } from "./clock.ts";
-import {
-	AUTOMATIONS_MAX,
-	type Automation,
-	type AutomationId,
-	AutomationKind,
-	bodyOf,
-	type ChangeGiven,
-} from "./contract.ts";
+import { AUTOMATIONS_MAX, type Automation, type AutomationId, AutomationKind, type ChangeGiven } from "./contract.ts";
 import { actionOf, triggerOf, wallOf } from "./given.ts";
 import { messages } from "./messages.ts";
 import { Runner } from "./own.ts";
-import { isFailing, jobOf, made, tooOften } from "./rules.ts";
-import { Automations, type Row, serveStore } from "./store.ts";
+import { jobOf, made, tooOften } from "./rules.ts";
+import { Automations, serveStore } from "./store.ts";
 import { nextAfter, problemOf, serverZone, type Trigger, zoneOf } from "./trigger.ts";
 
 type Scope = Ctx<PiRoamPrincipal>;
@@ -95,74 +91,11 @@ function defined(given: ChangeGiven, old: Definition | undefined, now: number): 
 	return { action, trigger, expires, timeout: own ? null : asked };
 }
 
-/** The most automations the page shows. */
-const BOARD_MAX = 1_000;
-/** How much of an action the list searches in. */
-const SEARCHED = 400;
-
-const inShort = (
-	{ thing, workspace, routine }: Row,
-	{ name, archived }: { readonly name: string; readonly archived: boolean },
-): BoardRow => {
-	const { action, trigger, paused, next, running, history } = routine;
-	const last = history[0];
-	return {
-		...{ thing, workspace, name, archived, trigger, paused, next },
-		does: action.kind,
-		text: bodyOf(action).slice(0, SEARCHED),
-		running: running?.at ?? null,
-		last: last === undefined ? null : { at: last.ended ?? last.at, failed: isFailing(routine) },
-	};
-};
-
 export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 	serveStore(host);
 	serveClock(host);
-	/** Reads the automations' names again. */
-	let reread = () => {};
-
-	thingServer(host, BoardKind, {
-		implement: ({ self }) => {
-			const things = self.get(Things, {});
-			const stored = self.liveQuery(self.get(Automations, {}).rows.every, {}, { first: BOARD_MAX });
-			/** What the things layer knows of each: read again as the rows change, and now and then for what
-			 * the sidebar did (a rename, an archived session). */
-			const about = self.writable<Readonly<Record<string, { name: string; archived: boolean }>>>({});
-			const read = async (rows: readonly Row[], ctx: Scope) => {
-				const workspaces = [...new Set(rows.map(({ workspace }) => workspace))];
-				const away = new Set(
-					(await things.archivedOf({ workspaces }, ctx)).flatMap((one) => (one.archived ? [one.workspace] : [])),
-				);
-				const found = await Promise.all(
-					rows.map(async ({ thing, workspace }) => {
-						const name = (await things.nameOf({ thing }, ctx)) ?? "";
-						return [thing, { name, archived: away.has(workspace) }] as const;
-					}),
-				);
-				const next = Object.fromEntries(found);
-				if (JSON.stringify(next) !== JSON.stringify(about.value)) about.set(next);
-			};
-			self.on(stored, ({ value: { rows } }, ctx) => read(rows, ctx as Scope));
-			const runtime = self.registry(ServerRuntime);
-			self.open(
-				async () => {
-					reread = () => {
-						const rows = stored.value?.rows ?? [];
-						void runtime.value.host.root((root) => read(rows, root as Scope), BACKGROUND_CONTEXT).catch(() => {});
-					};
-					return setInterval(reread, 10_000);
-				},
-				(timer) => clearInterval(timer),
-			);
-			return {
-				rows: () =>
-					self.derive([stored, about], ([{ rows }, known]) =>
-						rows.flatMap((row) => (known[row.thing] === undefined ? [] : [inShort(row, known[row.thing]!)])),
-					),
-			};
-		},
-		making: async () => {},
-	});
+	const addressOf = serveAddress(host);
+	const reread = serveBoard(host);
 
 	host.serve(
 		Desk,
@@ -260,7 +193,7 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 					const to = { ...defined(given, old, now), ...(given.state === undefined ? {} : { state: given.state }) };
 					const rescheduled = given.trigger !== undefined || given.expires !== undefined;
 					if (Object.keys(given).length > 0) await store.change({ thing, to, rescheduled, now }, ctx);
-					// A new name is given just before.
+					// A new name is given just before a change of nothing.
 					reread();
 					return null;
 				},
@@ -271,22 +204,33 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 						throw refuse("its last run is still under way");
 					return null;
 				},
-				stop: async (_args, ctx) => {
+				address: async ({ renew = false }, ctx) => {
 					const found = await store.read({ thing }, ctx);
-					const run = found?.routine.running;
-					if (found == null || run == null) return null;
-					const { id } = jobOf(found.routine, run);
-					await runtime.value.host.root(async (root) => {
-						const asked = root
-							.get(Runner, { session: sessionOf(found.workspace) })
-							.then((runner) => runner.stop({ id }, root));
-						// A session that can't be reached doesn't keep it from ending here.
-						await Promise.race([asked, later(STOPPING)]).catch(() => {});
-					}, ctx);
-					// What it had said comes with the end the clock hears; this is for one nobody hears any more.
-					const over = async () => (await store.read({ thing }, ctx))?.routine.running?.id !== run.id;
+					if (found?.routine.trigger.kind !== "event")
+						throw refuse("only an automation started by a call has an address");
+					return addressOf((await store.key({ thing, renew }, ctx))!);
+				},
+				stop: async (_args, ctx) => {
+					const run = (await store.read({ thing }, ctx))?.routine.running;
+					if (run == null) return null;
+					// Outlasts this call: a worker that is still waking is told too, and then doesn't start the job.
+					const tell = (workspace: WorkspaceId, id: string) =>
+						void runtime.value.host
+							.root(async (root) => {
+								const runner = await root.get(Runner, { session: sessionOf(workspace) });
+								await runner.stop({ id }, root);
+							}, BACKGROUND_CONTEXT)
+							.catch(() => {});
+					let told: string | undefined;
+					// What it had said comes with the end the clock hears; the end below is for one nobody hears any more.
 					for (let waited = 0; waited < STOPPING; waited += 100) {
-						if (await over()) return null;
+						const found = await store.read({ thing }, ctx);
+						const running = found?.routine.running;
+						if (found == null || running?.id !== run.id) return null;
+						// Its code may hand a prompt on meanwhile: another job.
+						const { id } = jobOf(found.routine, running);
+						if (id !== told) tell(found.workspace, id);
+						told = id;
 						await later(100);
 					}
 					const said = "Stopped by hand.";
@@ -318,8 +262,8 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 				.get(Runner, { session: sessionOf(row.workspace) })
 				.then(async (runner) => {
 					const { id } = jobOf(row.routine, running);
-					await runner.stop({ id }, ctx);
-					await runner.forget({ id }, ctx);
+					// One not started yet is remembered as stopped until the clock has heard that.
+					if (await runner.stop({ id }, ctx)) await runner.forget({ id }, ctx);
 					await runner.gone({ automation: thing }, ctx);
 				})
 				.catch(() => {});
@@ -327,5 +271,5 @@ export default defineFacet((host: FacetHost<PiRoamPrincipal>) => {
 	});
 });
 /** How long the end of a stopped run is waited for before it is written down without it. */
-const STOPPING = 3_000;
+const STOPPING = 6_000;
 const later = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));

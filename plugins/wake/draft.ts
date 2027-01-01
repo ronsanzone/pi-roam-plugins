@@ -3,7 +3,7 @@ import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { type Automation, bodyOf, type ChangeGiven, type MakeGiven, type TriggerGiven } from "./contract.ts";
 import { parseCron } from "./cron.ts";
 
-export type When = "once" | "every" | "days" | "cron";
+export type When = "once" | "every" | "days" | "cron" | "event";
 export type Does = "prompt" | "shell" | "code";
 export const UNITS = { seconds: 1, minutes: 60, hours: 3_600, days: 86_400 } as const;
 export type Unit = keyof typeof UNITS;
@@ -60,7 +60,7 @@ export function draftOf(name: string, automation: Automation, now: number): Draf
 		...blank(now),
 		name,
 		when: trigger.kind,
-		zone: trigger.kind === "every" ? null : trigger.zone,
+		zone: "zone" in trigger ? trigger.zone : null,
 		does: action.kind,
 		body: bodyOf(action),
 		to: action.kind === "prompt" ? action.to.kind : "session",
@@ -68,6 +68,7 @@ export function draftOf(name: string, automation: Automation, now: number): Draf
 		ends: expires === null ? "" : localOf(expires),
 		...(limit === undefined ? {} : { limit: limit.count, limitUnit: limit.unit }),
 	};
+	if (trigger.kind === "event") return draft;
 	if (trigger.kind === "once") return { ...draft, at: trigger.at };
 	if (trigger.kind === "every") return { ...draft, ...inUnit(trigger.seconds) };
 	const cron = parseCron(trigger.cron);
@@ -92,6 +93,8 @@ export function triggerFrom({ when, at, count, unit, days, time, cron, zone }: D
 			return { kind: when, days: days.map((day) => DAYS[day]!), time, ...place };
 		case "cron":
 			return { kind: when, cron, ...place };
+		case "event":
+			return { kind: when };
 	}
 }
 

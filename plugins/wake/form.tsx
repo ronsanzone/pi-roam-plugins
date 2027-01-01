@@ -71,9 +71,13 @@ export function EditForm({
 			model={<Model agents="own" draft={now} set={set} workspace={workspace} />}
 			onCancel={close}
 			onSave={async (ctx) => {
-				// The name first: with the change the page reads it again.
-				if (now.name.trim() !== first.name) await rename?.(now.name.trim(), ctx);
+				// First what may be refused, so that a refused change leaves the name too.
 				await edit.change(changeFrom(now, first), ctx);
+				if (rename !== undefined && now.name.trim() !== first.name) {
+					await rename(now.name.trim(), ctx);
+					// The page reads the names again with a change.
+					await edit.change({}, ctx);
+				}
 				close();
 			}}
 			ready={changed}
@@ -148,7 +152,8 @@ export function NewForm({
 
 /** A field that takes the focus by itself raises the keyboard there. */
 const TOUCH = () => matchMedia("(pointer: coarse)").matches;
-const WHENS = { once: "editOnce", every: "editEvery", days: "editDays", cron: "editCron" } as const;
+const WHENS = { once: "editOnce", every: "editEvery", days: "editDays", cron: "editCron", event: "editEvent" } as const;
+const CALLED = { prompt: "promptCalled", shell: "commandCalled", code: "scriptCalled" } as const;
 const DOES = { prompt: "doesPrompt", shell: "doesShell", code: "doesCode" } as const;
 const TOS = { session: "toSession", fresh: "toFresh" } as const;
 const BODIES = { prompt: "prompt", shell: "command", code: "script" } as const;
@@ -247,7 +252,9 @@ function Form({
 				{tried && missing === "body" ? (
 					<Field.Error match>{t("bodyNeeded")}</Field.Error>
 				) : (
-					<Field.Description>{t(HINTS[draft.does])}</Field.Description>
+					<Field.Description>
+						{[t(HINTS[draft.does]), ...(draft.when === "event" ? [t(CALLED[draft.does])] : [])].join(" ")}
+					</Field.Description>
 				)}
 			</Field.Root>
 			{draft.does === "prompt" ? (
@@ -325,6 +332,7 @@ function usePreview(draft: Draft, same: boolean): { readonly text: string; reado
 			clearTimeout(timer);
 		};
 	}, [plain, trigger, does, overlap]);
+	if (draft.when === "event") return { text: t("eventHint"), problem: "" };
 	if (draft.when === "days" && draft.days.length === 0) return { text: t("daysNeeded"), problem: "days" };
 	if (seen === undefined) return { text: "\u00a0", problem: "" };
 	if (seen.problem !== "" && draft.when === "once")
@@ -480,6 +488,8 @@ function Native({
 function WhenFields({ draft, set }: { readonly draft: Draft; readonly set: Set }) {
 	const { t } = useWords();
 	switch (draft.when) {
+		case "event":
+			return null;
 		case "once":
 			return (
 				<Native

@@ -36,7 +36,9 @@ export const HISTORY = 20;
 /** Who gets a prompt: the session's own agent, or a new one that knows nothing but the prompt. */
 export const Target = union([obj({ kind: oneOf("session") }), obj({ kind: oneOf("fresh"), model: opt(ModelChoice) })]);
 export type Target = Static<typeof Target>;
-const Text = str({ min: 1, max: 20_000 });
+/** The characters a prompt may have. */
+export const PROMPT_MAX = 20_000;
+const Text = str({ min: 1, max: PROMPT_MAX });
 export const Prompt = obj({ prompt: Text, to: Target });
 export type Prompt = Static<typeof Prompt>;
 
@@ -81,6 +83,8 @@ export const Run = obj({
 	skipped: int(),
 	/** Due times before it that nothing could run, too long ago to be run late. */
 	missed: int(),
+	/** The call of its address that started it. */
+	event: nullable(obj({ id: str(), at: int() })),
 });
 export type Run = Static<typeof Run>;
 
@@ -105,7 +109,11 @@ export const Automation = obj({
 	failures: int(),
 	/** Due times missed since the last run. */
 	missed: int(),
-	/** When it is due next; `null`: never again, or paused. */
+	/** The tool its code lacks, and since when: its runs count for nothing meanwhile, for `GRACE` at most. */
+	waits: nullable(obj({ for: str(), since: int() })),
+	/** The calls of its address that wait, the one under way among them. */
+	waiting: int(),
+	/** When it is due next; `null`: never again, or paused, or its address isn't called. */
 	next: nullable(int()),
 	running: nullable(Run),
 	/** Newest first. */
@@ -119,7 +127,7 @@ const words = (max: number) => opt(str({ min: 1, max }));
  * plain object each, so that a slip in one field isn't told as another kind.
  */
 export const TriggerGiven = obj({
-	kind: oneOf("in", "once", "every", "days", "cron"),
+	kind: oneOf("in", "once", "every", "days", "cron", "event"),
 	seconds: opt(num()),
 	minutes: opt(num()),
 	hours: opt(num()),
@@ -139,6 +147,10 @@ export const ActionGiven = obj({
 	model: opt(nullable(ModelChoice)),
 });
 export type ActionGiven = Static<typeof ActionGiven>;
+
+/** Where an automation is called that waits for that: from this machine, and from outside where there is a way. */
+export const Address = obj({ here: str(), outside: nullable(str()) });
+export type Address = Static<typeof Address>;
 
 /** When it ends: a wall-clock time of the server's zone, as an agent gives it, or a moment, as the page does. */
 const Ends = opt(nullable(union([str({ max: 40 }), int()])));
@@ -162,7 +174,7 @@ export const ChangeGiven = obj({
 export type ChangeGiven = Static<typeof ChangeGiven>;
 
 export const AutomationKind = wakePlugin.thing("routine", {
-	version: 3,
+	version: 4,
 	// People make one on the Automations page or ask their agent; "+ New" has no form for it.
 	make: { atLeast: editor, for: "agents" },
 	/** `null` while it is on its way. */
@@ -174,12 +186,14 @@ export const AutomationKind = wakePlugin.thing("routine", {
 		runNow: method(obj({})),
 		/** Stops the run under way; its schedule goes on. */
 		stop: method(obj({})),
+		/** Its address, which whoever knows may call: here alone, never in its state. With `renew` another, the old one dead. */
+		address: method(obj({ renew: opt(bool()) }), Address),
 	},
 	ticks: {
 		read: { label: messages.message("tickRead"), gives: ["automation"], atLeast: viewer },
 		edit: {
 			label: messages.message("tickEdit"),
-			gives: ["read", "change", "setPaused", "runNow", "stop"],
+			gives: ["read", "change", "setPaused", "runNow", "stop", "address"],
 			atLeast: editor,
 		},
 	},
@@ -194,6 +208,8 @@ export type Woken = {
 	readonly due: number;
 	readonly late: number;
 	readonly manual: boolean;
+	/** Its address was called. */
+	readonly event?: boolean;
 };
 export const WokenEntry = wakePlugin.entry<Woken>("woken");
 /** What the transcript shows, starting nothing, when an automation needs someone. */

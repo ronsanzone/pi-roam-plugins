@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.6.0]
+
+### Added
+
+- An automation can start when its address is called, by a git hook, a build or a Shortcut, and gets what was sent. Choose **When called** in the form, or ask an agent.
+
+### Changed
+
+- A tool that code needs and that isn't there, such as an MCP server that is away, no longer counts as a failure at once. The automation says what it waits for, and tries again at each due time for a day.
+
+### Fixed
+
+- What code printed before it failed no longer stands between marks.
+
+## [0.5.0]
+
+### Added
+
+- The agent of any chat can list, change, run, stop, pause and delete the automations of every session: "pause the morning brief" works wherever you say it. Hide Automations in a session to keep it out of this.
+- A session's automations stand beside its chat: the number under the message box opens them, and so does **+**.
+
+## [0.4.2]
+
+### Fixed
+
+- **Stop** pressed while a run is still starting keeps it from running. It said "Stopped", and the run went on.
+- An agent asked to delete an automation can delete nothing but an automation of its session. Given the id of something else, such as a document, it deleted that.
+- Unsaved changes in one automation's Settings no longer show up in another's, where Save would have put them.
+- An automation that pauses itself, or a one-time run that fails, also says so when its session had stopped answering.
+- An agent can delete an automation while it answers it, and finishes that answer.
+- An automation due at the moment Pi looks for what is due could start up to 30 seconds late.
+- A change that is refused leaves the name as it was.
+- After a while away, the page says how many due times were missed. It always said one.
+- A run that ended in time no longer counts as failed when Pi hears of it only after its time limit.
+- Code that hands on a prompt that is too long, or names a thinking level there isn't, fails at once and says why. It used to hang until its time limit.
+
 ## [0.4.1]
 
 ### Fixed
