@@ -34,6 +34,10 @@ const SNAPSHOT =
 	/__snapshots__\/|\.snap$|(^|\/)(drizzle|migrations)\/.*snapshot.*\.json$|(^|\/)(fixtures|__fixtures__)\//;
 const TEST = /(^|\/)(tests?|__tests__|e2e|spec)\/|[._-](test|spec)\.[a-z]+$|_test\.(go|py)$|(^|\/)test_[^/]+\.py$/;
 
+/** What the engine reads symbols of it as, if it does. */
+export const langOf = (path: string): string | undefined => LANGS[path.slice(path.lastIndexOf(".") + 1)];
+export const toolWrote = (path: string) => GENERATED.test(path) || SNAPSHOT.test(path);
+
 /** One pass over the patch's characters: a 10 MB patch must not become a million strings. */
 export function splitPatch(patch: string): FilePatch[] {
 	const out: FilePatch[] = [];

@@ -103,6 +103,8 @@ export const ICON_ITEMS: readonly IconItem[] = [
 		"Icons and keys to split and zoom Pi's panes, on a computer, a phone and an iPhone Duo."),
 	plugin("homescreen", "Home screen sign-in", "key",
 		"A box to paste a sign-in link into, for Pi on a phone's home screen."),
+	plugin("outlet", "Outlet", "plug_connect",
+		"Lets programs on this machine pair with this Pi and use its models and agents."),
 ];
 
 interface CellSpec {
@@ -369,6 +371,18 @@ export const ICON_SPECS: Record<string, IconGeometrySpec> = {
 			{ originX: 18, originY: 20, cellSize: 5, cells: [[0, 0, "blue"], [0, 1, "blue"], [1, 0, "cyan"], [1, 1, "cyan"]] },
 			{ originX: 40, originY: 20, cellSize: 5, cells: [[0, 0, "yellow"]] },
 			{ originX: 40, originY: 38, cellSize: 5, cells: [[0, 0, "coral"]] },
+		],
+	},
+	outlet: {
+		wire: [
+			`<rect x="12" y="16" width="25" height="32" rx="4"/>`,
+			`<path d="M19 25V30M28 25V30"/>`,
+			`<rect x="40" y="26" width="10" height="12" rx="2"/>`,
+			`<path d="M38 32H40M50 32H53"/>`,
+		],
+		groups: [
+			{ originX: 19.7, originY: 34, cellSize: 4.8, cells: [[0, 0, "blue"], [0, 1, "cyan"]] },
+			{ originX: 41.7, originY: 31.2, cellSize: 3.6, cells: [[0, 0, "yellow"], [0, 1, "coral"]] },
 		],
 	},
 	themes: {

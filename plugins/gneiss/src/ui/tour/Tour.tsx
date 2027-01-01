@@ -2,10 +2,12 @@ import { type FileDiffMetadata, parsePatchFiles, type SelectedLineRange } from "
 import { CodeView } from "@pierre/diffs/react";
 import { useEffect, useMemo, useState } from "react";
 import { sight } from "../../model/slice.ts";
-import { bare, type Place } from "../../model/tour.ts";
+import { bare, type Place, type StandingTour } from "../../model/tour.ts";
 import type { Part } from "../../model/types.ts";
+import { isRead } from "../../model/way.ts";
 import { Count } from "../bits.tsx";
 import { useHost } from "../host.ts";
+import { floats } from "../notes/Panel.tsx";
 import { Thread } from "../notes/Thread.tsx";
 import { OPTIONS, quote, useColors, usePoolReady } from "../reader/Code.tsx";
 import { type Index, useDesk } from "../state.tsx";
@@ -66,16 +68,21 @@ export function Words() {
 	const parts = partsOf(chapter.code, index);
 	const sym = first && symbolOf(first, index);
 	const { concern } = chapter;
+	const moved = tour!.moved.includes(page - 1);
 	return (
 		<div className="words-of">
 			<small>
 				{page} of {chapters.length}
 			</small>
 			<h2>{chapter.title}</h2>
+			{tour!.moved.includes(page - 1) && (
+				<p className="movedon">The code moved on after this was written{missed(tour!, page - 1)}</p>
+			)}
 			<Telling text={chapter.text} terms={terms} />
 			{concern && (
 				<div className="concern">
 					<small>For you to judge</small>
+					{moved && <p className="movedon">The code here changed since. This may be settled already.</p>}
 					<h3>
 						{concern.ask.split("`").map((piece, i) =>
 							// biome-ignore lint: pieces of one sentence
@@ -92,7 +99,7 @@ export function Words() {
 								sym
 									? { kind: "symbol", part: parts[0]!.id, symbol: sym.id }
 									: { kind: "part", part: parts[0]!.id },
-								`${concern.ask}\n\n${concern.why}\n\nIs this right? Check it against the code.`,
+								`${concern.ask}\n\n${concern.why}\n\n${moved ? "The code changed after this was written. Is it still so, or settled by now? If it is, say by which commit." : "Is this right? Check it against the code."}`,
 							)
 						}
 					>
@@ -117,6 +124,14 @@ export function Words() {
 	);
 }
 
+/** The places of a chapter whose code is gone, by the names it gave them. */
+const missed = (tour: StandingTour, chapter: number) => {
+	const names = tour.chapters[chapter]!.code.flatMap((c, i) =>
+		tour.gone.includes(`${chapter} ${i}`) ? [c.symbol ? bare(c.symbol) : c.file.split("/").at(-1)!] : [],
+	);
+	return names.length ? `. Not there any more: ${names.join(", ")}.` : ".";
+};
+
 type Meta = { note: string };
 const texts = new Map<string, string>();
 
@@ -125,11 +140,18 @@ const NONE: Place[] = [];
 
 /** What is beside the words: a chapter's code, or at the end the parts not shown. On the opening page the map is. */
 export function Beside() {
-	const { tour, view } = useDesk();
+	const { tour, view, index } = useDesk();
 	const page = view.tour!;
+	const there = useMemo(
+		() =>
+			tour!.chapters.map((c, i) =>
+				c.code.filter((p, n) => index.file.has(p.file) && !tour!.gone.includes(`${i} ${n}`)),
+			),
+		[tour, index],
+	);
 	if (page === 0) return null;
 	return tour!.chapters[page - 1] ? (
-		<Sights key={page} code={tour!.chapters[page - 1]!.code} next={tour!.chapters[page]?.code ?? NONE} />
+		<Sights key={page} code={there[page - 1]!} next={there[page] ?? NONE} />
 	) : (
 		<LeftOut />
 	);
@@ -138,6 +160,8 @@ export function Beside() {
 /** Only the code a chapter speaks of, each piece under what it is and what to look for. */
 function Sights({ code, next }: { code: Place[]; next: Place[] }) {
 	const { review, index, open, notes, openNote, annotate } = useDesk();
+	const shown = notes.find((n) => n.id === openNote);
+	const floating = shown !== undefined && floats(shown, index.file, false);
 	const host = useHost();
 	const colors = useColors();
 	const ready = usePoolReady();
@@ -257,52 +281,35 @@ function Sights({ code, next }: { code: Place[]; next: Place[] }) {
 				);
 			}}
 			renderAnnotation={(...args) => (
-				<Thread id={args[0].metadata.note} open={openNote === args[0].metadata.note} inline />
+				<Thread id={args[0].metadata.note} open={openNote === args[0].metadata.note && !floating} inline />
 			)}
 		/>
 	);
 }
 
-/** The parts the tour did not open, or only touched: first those with a question of their own. */
+/** What is not read after the tour, as the list of what to read first has it, without the tour's own. */
 function LeftOut() {
-	const { atlas, tour, index, go, read } = useDesk();
+	const { tour, index, way, states, goTo } = useDesk();
 	const shown = new Set(tour!.chapters.flatMap((c) => c.code.map((p) => p.file)));
-	const rows = atlas.parts
-		.map((part) => {
-			const files = part.files.map((f) => index.file.get(f)!).filter((f) => !f.noise);
-			const rest = files.filter((f) => !shown.has(f.path));
-			const code = rest.reduce((n, f) => n + (f.test ? 0 : f.add + f.del), 0);
-			return {
-				part,
-				rest: rest.length,
-				files: files.length,
-				code,
-				visited: rest.length < files.length,
-				done: part.files.every((f) => read.has(f)),
-			};
-		})
-		.filter((r) => r.rest > 0 && !r.done)
-		.sort((a, b) => b.code - a.code);
+	const sum = (files: string[], of: "add" | "del") => files.reduce((n, f) => n + index.file.get(f)![of], 0);
 	return (
 		<div className="leftout">
 			<div className="inwords">
 				<Words />
 			</div>
-			<h3>Not shown, by part of the map</h3>
-			{rows.map((r) => (
-				<button
-					type="button"
-					key={r.part.id}
-					onClick={() => go({ part: r.part.id, path: undefined, symbol: undefined, tab: "contracts" })}
-				>
-					<b>{r.part.name}</b>
-					<Count add={index.weight.get(r.part.id)!.add} del={index.weight.get(r.part.id)!.del} />
-					<span>{r.part.summary}</span>
-					<small>
-						{r.visited ? `${r.rest} of ${r.files} files` : `${r.files} ${r.files === 1 ? "file" : "files"}`}
-					</small>
-				</button>
-			))}
+			<h3>Not shown, in the order to read it</h3>
+			{way
+				.filter((s) => !isRead(s, states) && !s.files.every((f) => shown.has(f)))
+				.map((s) => (
+					<button type="button" key={s.id} onClick={() => goTo(s)}>
+						<b>{s.name}</b>
+						<Count add={sum(s.files, "add")} del={sum(s.files, "del")} />
+						<span>{s.why.join(". ") || index.part.get(index.partOf.get(s.files[0]!)!)?.summary}</span>
+						<small>
+							{s.files.length} {s.files.length === 1 ? "file" : "files"}
+						</small>
+					</button>
+				))}
 		</div>
 	);
 }
@@ -336,7 +343,7 @@ export function Onward() {
 			<button
 				type="button"
 				className="main"
-				onClick={() => go({ tour: page === names.length - 1 ? undefined : page + 1 })}
+				onClick={() => go(page === names.length - 1 ? { tour: undefined, first: true } : { tour: page + 1 })}
 			>
 				{page === names.length - 1 ? "Done" : "Next"}
 			</button>

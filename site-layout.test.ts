@@ -188,7 +188,9 @@ describe("static catalog site layout & copy hygiene", () => {
 			return args;
 		};
 
-		const isRawDomNodeExpr = (expr: string): boolean => {
+		const isRawDomNodeExpr = (code: string): boolean => {
+			// What is quoted is a selector, or a script for a real browser, which answers JSON.
+			const expr = code.replace(/(["'`])(?:\\[\s\S]|(?!\1)[^\\])*\1/g, '""');
 			if (expr.includes("===") || expr.includes("!==")) return false;
 			if (
 				/\.(?:length|textContent|innerHTML|outerHTML|value|id|tagName|nodeName|className|getAttribute|hasAttribute|style|dataset|disabled|checked|open|scrollTop|scrollLeft|clientWidth|clientHeight)\b/.test(

@@ -2,7 +2,7 @@
 // change by the agent, a push to a place, the theme. Pi's test model stands in for the model.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { appendFile, cp, mkdir, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, it } from "node:test";
@@ -22,7 +22,8 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import { MarksStore } from "../notes.ts";
 import { placeOf, readPlace } from "../place.ts";
-import type { Marks } from "../src/model/marks.ts";
+import type { Kept, Note } from "../src/model/marks.ts";
+import { CLEARED, type Step } from "../src/model/seen.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const SHOTS = "/tmp/gneiss-shots";
@@ -154,6 +155,7 @@ before(async () => {
 	const git = (...a: string[]) =>
 		execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: folder });
 	git("init", "-q");
+	git("symbolic-ref", "HEAD", "refs/heads/main");
 	await writeFile(join(folder, "person.ts"), "export interface Person {\n\tfirst: string;\n}\n");
 	await writeFile(
 		join(folder, "greet.ts"),
@@ -162,6 +164,7 @@ before(async () => {
 	await writeFile(join(folder, "serve.go"), 'package main\n\nfunc serve(port int) string {\n\treturn "up"\n}\n');
 	git("add", ".");
 	git("commit", "-qm", "first");
+	git("checkout", "-qb", "work");
 	await writeFile(
 		join(folder, "serve.go"),
 		'package main\n\n// serve says so.\nfunc serve(port int, tls bool) string {\n\tif tls {\n\t\treturn "up, safely"\n\t}\n\treturn "up"\n}\n' +
@@ -176,23 +179,32 @@ before(async () => {
 
 	// A note from when the engine kept them, as a file. The engine Pi runs looks in the same cache, which is this test's.
 	process.env.GNEISS_CACHE = await mkdtemp(join(tmpdir(), "gneiss-cache-"));
-	const { mark, open } = await import("../src/engine/desk.ts");
+	const { open } = await import("../src/engine/desk.ts");
 	const { review } = await open(folder, "");
 	place = review.place;
-	await mark(place, {
-		do: "say",
-		note: "old",
-		anchor: {
-			kind: "lines",
-			part: "unplaced",
-			path: "serve.go",
-			side: "new",
-			line: 171,
-			endLine: 171,
-			quote: "// the end\n",
-		},
-		message: { by: "me", text: "Written before notes moved." },
-	});
+	const kept: Kept = {
+		// Read as it is now.
+		read: review.facts.files.filter((f) => f.path === "person.ts").map((f) => `${f.path}@${f.hash}`),
+		notes: [
+			{
+				id: "old",
+				anchor: {
+					kind: "lines",
+					part: "unplaced",
+					path: "serve.go",
+					side: "new",
+					line: 171,
+					endLine: 171,
+					quote: "// the end\n",
+				},
+				messages: [{ by: "me", text: "Written before notes moved." }],
+			},
+		],
+	};
+	await writeFile(
+		join(process.env.GNEISS_CACHE, "reviews", `${review.source.was[0]}.marks.json`),
+		JSON.stringify(kept),
+	);
 	told = join(await mkdtemp(join(tmpdir(), "gneiss-told-")), "note");
 
 	// As Pi installs it: without what only builds and tests need.
@@ -287,25 +299,58 @@ it(
 	async () => {
 		await when(
 			"the old note",
-			`[...document.querySelectorAll(".gneiss .tools button")].some((b) => b.textContent.trim() === "Notes 1")`,
+			`[...document.querySelectorAll(".gneiss .along button")].some((b) => b.textContent.trim() === "Notes 1")`,
 		);
-		const marks = await page.server.host.root(async (ctx) => {
+		const found = await page.server.host.root(async (ctx) => {
 			const store = await ctx.get(MarksStore, {});
 			const at = { machine: "m", place: "p" };
-			const say = (id: string) =>
-				store.change(
+			const note = (id: string): Note => ({
+				id,
+				anchor: { kind: "part", part: "x" },
+				messages: [{ by: "me", text: id }],
+			});
+			const say = (id: string) => {
+				const { anchor, messages } = note(id);
+				return store.change(
+					{ ...at, now: 5, op: { do: "say", note: id, anchor, message: messages[0] } as never },
+					ctx,
+				);
+			};
+			await Promise.all(Array.from({ length: 40 }, (_, n) => say(`n${n}`)));
+			const way = { path: "a", from: "1", to: "2" };
+			const adopt = (kept: Kept, taken?: unknown) =>
+				store.adopt(
 					{
-						...at,
-						op: { do: "say", note: id, anchor: { kind: "part", part: "x" }, message: { by: "me", text: id } },
+						...{ ...at, was: "before", repo: "r", steps: [way], now: 1 },
+						kept: kept as never,
+						...(taken === undefined ? {} : { taken: taken as never }),
 					},
 					ctx,
 				);
-			await Promise.all(Array.from({ length: 40 }, (_, n) => say(`n${n}`)));
-			// Taken over a second time, it changes nothing.
-			await store.adopt({ ...at, marks: { read: [], notes: [] } }, ctx);
-			return (await store.of(at, ctx)).marks as unknown as Marks;
+			const before: Kept = { read: ["a@1"], notes: [note("o1"), note("o2")] };
+			// Two pages at once take it over once.
+			await Promise.all([adopt(before), adopt(before)]);
+			await store.change({ ...at, now: 6, op: { do: "drop", note: "o2" } as never }, ctx);
+			// The earlier version ran again and added one: it comes along, and what was removed stays away.
+			const { taken } = await store.former({ machine: "m", place: "before" }, ctx);
+			await adopt({ ...before, notes: [...before.notes, note("o3")] }, taken);
+			const notes = (await store.notes(at, ctx)) as unknown as Note[];
+			// The same note in another place is another note.
+			const place = "elsewhere";
+			const same = { kept: before as never, was: "copy", repo: "r", steps: [], now: 1 };
+			await store.adopt({ machine: "m", place, ...same }, ctx);
+			const copies = (await store.notes({ machine: "m", place }, ctx)).length;
+			const steps = async () =>
+				((await store.steps({ ...at, repo: "r", paths: ["a"] }, ctx)) as Step[]).filter((s) => s.to !== CLEARED);
+			const held = await steps();
+			await store.read({ ...at, place: "q", repo: "r", add: [way], clear: [], now: 9 }, ctx);
+			const two = await steps();
+			await store.read({ ...at, repo: "r", add: [], clear: ["a"], now: 9 }, ctx);
+			return { copies, ids: notes.map((n) => n.id), steps: [held.length, two.length, (await steps()).length] };
 		}, context);
-		assert.equal(marks.notes.length, 40);
+		assert.deepEqual([found.ids.length, found.copies], [42, 2]);
+		assert.deepEqual(found.ids.slice(0, 2), ["o1", "o3"]);
+		assert.deepEqual(found.steps, [1, 2, 1], "the other branch keeps what was read there");
 	},
 );
 
@@ -330,6 +375,7 @@ it("has the session's model draw the map", { timeout: 60_000 }, async () => {
 
 it("opens a part's code, colored in workers, with nothing blocked", { timeout: 60_000 }, async () => {
 	await press("Greeter", ".gneiss .card");
+	await press("More", ".gneiss .reader .gist");
 	await when("its question", has("What if the last name is empty?"));
 	await press("Code", ".gneiss nav");
 	const spans = `[...document.querySelectorAll(".gneiss diffs-container")].flatMap((e) => [...e.shadowRoot.querySelectorAll("[data-line] span")])`;
@@ -356,7 +402,7 @@ it("colors Go too, under Pi's own rules for styles", { timeout: 30_000 }, async 
 
 it("opens a note from the list at its line", { timeout: 30_000 }, async () => {
 	await press("Close", ".gneiss .reader .title");
-	await press("Notes 1", ".gneiss .tools");
+	await press("Notes 1", ".gneiss .along");
 	await press("Written before notes moved", ".gneiss .tray");
 	await when(
 		"the note in sight",
@@ -413,12 +459,13 @@ it("comes back to the same place after a reload", { timeout: 60_000 }, async () 
 	await when("the function", `document.querySelector(".gneiss .inside [data-on]")?.textContent === "greet"`);
 	await when(
 		"both notes",
-		`[...document.querySelectorAll(".gneiss .tools button")].some((b) => b.textContent.trim() === "Notes 2")`,
+		`[...document.querySelectorAll(".gneiss .along button")].some((b) => b.textContent.trim() === "Notes 2")`,
 	);
 });
 
 it("has the agent write an explainer, which plays and leads into the code", { timeout: 60_000 }, async () => {
 	await press("Close", ".gneiss .reader .title");
+	await press("More", ".gneiss .story");
 	await press("Make an explainer");
 	await when("the ask in the chat", `document.body.innerText.includes("Make an explainer of this change.")`);
 	await when(
@@ -488,6 +535,110 @@ it("follows the page's colors, not the device's", { timeout: 30_000 }, async () 
 	assert.equal(await back(), light);
 	assert.equal(await scheme(), "light");
 });
+
+const ringOf = (file: string) =>
+	`[...document.querySelectorAll(".gneiss .outline .file")].find((b) => b.innerText.includes(${JSON.stringify(file)}))?.querySelector(".ring").dataset.state`;
+it("shows what changed since it was read, once asked to, and a commit alone", { timeout: 90_000 }, async () => {
+	const git = (...a: string[]) =>
+		execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: folder });
+	await when("what 0.1 had as read", `document.querySelector(".gneiss .card[data-read] .name")`);
+	await when("the file unread", `${ringOf("greet.ts")} === "unread"`);
+	// Folding says nothing of reading.
+	await see(`document.querySelector(".gneiss .code .fold").click()`);
+	await when("still unread", `${ringOf("greet.ts")} === "unread"`);
+	await press("All read", ".gneiss .reader");
+	await when("read", `${ringOf("greet.ts")} === "read"`);
+	await see(`document.querySelector(".gneiss .readbox input").click()`);
+	await when("unread again", `${ringOf("greet.ts")} === "unread"`);
+	await see(`document.querySelector(".gneiss .readbox input").click()`);
+	await when("and read", `${ringOf("greet.ts")} === "read"`);
+	git("commit", "-qam", "Greets by both names");
+	await appendFile(join(folder, "greet.ts"), "\nexport const later = 1;\n");
+	// Somebody comes back to the page.
+	const look = setInterval(() => void see(`(window.dispatchEvent(new Event("focus")), 1)`).catch(() => {}), 500);
+	look.unref();
+	await when("word of it", has("Code changed since you opened this: 1 file"));
+	clearInterval(look);
+	assert.equal(await see(ringOf("greet.ts")), "read");
+	await shot("9-newer");
+	// The tour, which has a bar of its own, says so too.
+	await press("Close", ".gneiss .reader .title");
+	await see(`document.querySelector(".gneiss .stops li button").click()`);
+	await when("the tour's bar", `document.querySelector(".gneiss .onward")`);
+	await when("word of it there", has("Code changed since you opened this: 1 file"));
+	await shot("9-tour-newer");
+	await press("Show", ".gneiss .news");
+	await when("it shown", `!document.querySelector(".gneiss .news")`);
+	await press("To the map", ".gneiss .onward");
+	await see(
+		`[...document.querySelectorAll(".gneiss .card")].find((c) => c.innerText.includes("greet")).querySelector("button, .face").click()`,
+	);
+	await when("the file changed since", `${ringOf("greet.ts")} === "changed"`);
+	await press("Since you read it", ".gneiss .reader nav");
+	const added = `[...document.querySelectorAll(".gneiss diffs-container")].flatMap((e) => [...e.shadowRoot.querySelectorAll('[data-line-type="change-addition"][data-line]')]).map((e) => e.textContent.trim()).filter(Boolean).join()`;
+	await when("only the new line", `${added} === "export const later = 1;"`);
+	await shot("10-since");
+	await see(`document.querySelector(".gneiss .readbox input").click()`);
+	await when("read again", `${ringOf("greet.ts")} === "read"`);
+	await press("Close", ".gneiss .reader .title");
+	await press("Everything", ".gneiss .scope");
+	await shot("11-scope");
+	await press("Only uncommitted work", ".gneiss .scope");
+	await when("the one file", `document.querySelectorAll(".gneiss .card").length === 1`);
+	await when("its name", has("Only uncommitted work"));
+	// Kept in Pi, not in the page.
+	await page.open(
+		`/w/${pi}/${home}/${session}/-/~side/ronsanzone.gneiss.map/${placeOf("", "greet.ts")}?app=pi.coding.app`,
+	);
+	await when("still read after a reload", `${ringOf("greet.ts")} === "read"`);
+	// What the explainer shows is no more.
+	await writeFile(join(folder, "person.ts"), "export interface Person {\n\tfirst: string;\n}\n");
+	await page.open(`/w/${pi}/${home}/${session}/-/~side/ronsanzone.gneiss.map/-/-?app=pi.coding.app`);
+	await when("the map", `document.querySelector(".gneiss .card")`);
+	await new Promise((done) => setTimeout(done, 500));
+	await press("More", ".gneiss .story");
+	await when("that the explainer is of earlier code", has("It is of earlier code"));
+	await when("a way to a new one", has("Make the explainer again"));
+	assert.deepEqual(await see(`window.__csp`), []);
+});
+
+it(
+	"opens a note as large as a phone, and keeps the words and the place as it is turned",
+	{ timeout: 60_000 },
+	async () => {
+		const size = (width: number, height: number, phone = true) => page.browser.size({ width, height, phone });
+		assert.equal(await see(`getComputedStyle(document.querySelector(".gneiss .story")).flexDirection`), "column");
+		await size(390, 844);
+		await when("the map", `document.querySelector(".gneiss .tools")`);
+		await press("Notes", ".gneiss .along");
+		await press("What if the last name is empty?", ".gneiss .tray");
+		await when("a large note", `document.querySelector(".gneiss .float[data-tall]")`);
+		const fills = `(() => { const [f, p] = [".gneiss .float", ".gneiss"].map((s) => document.querySelector(s).getBoundingClientRect()); return Math.abs(f.height - p.height) < 2 && Math.abs(f.width - p.width) < 2; })()`;
+		assert.ok(await see(fills));
+		await page.browser.type(".gneiss .float textarea", "And a first one?");
+		// Pi puts the pane up anew when it gets this much wider.
+		await size(844, 390);
+		const kept = `document.querySelector(".gneiss .float[data-tall] textarea")?.value === "And a first one?"`;
+		await when("the words still there", kept);
+		// As when a keyboard takes the rest: the field and its buttons in sight, and some of the thread.
+		await size(844, 260);
+		await when(
+			"room for both",
+			`(() => { const [said, field, ask] = [".said", "textarea", "form .main"].map((s) => { const b = document.querySelector(".gneiss .float " + s).getBoundingClientRect(); return Math.min(b.bottom, innerHeight) - b.top; }); return said > 40 && field >= 36 && ask >= 40; })()`,
+		);
+		await size(844, 390);
+		await see(`document.querySelector('.gneiss .float [aria-label="Make it small"]').click()`);
+		await when("a small one", `document.querySelector(".gneiss .float:not([data-tall])")`);
+		await press("Close", ".gneiss .float");
+		await when("it gone", `!document.querySelector(".gneiss .float")`);
+		await press("Close", ".gneiss .reader .title");
+		await press("Notes", ".gneiss .along");
+		await press("What if the last name is empty?", ".gneiss .tray");
+		await when("the words back", kept);
+		assert.deepEqual(await see(`window.__csp`), []);
+		await size(1600, 950, false);
+	},
+);
 
 // GNEISS_BIG="<folder> <change>": a large change, for the eye and the clock.
 const [bigFolder, bigSpec] = (process.env.GNEISS_BIG ?? "").split(" ");

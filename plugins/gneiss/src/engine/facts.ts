@@ -13,13 +13,13 @@ export async function readFacts(source: ReviewSource, patches: FilePatch[]): Pro
 	const code = patches.filter(parsed);
 	const [oldText, newText] = await Promise.all([
 		readFiles(
-			source.repo,
+			source,
 			source.base,
 			code.filter((p) => p.file.change !== "added").map((p) => p.file.oldPath ?? p.file.path),
 		),
 		readFiles(
-			source.repo,
-			source.head,
+			source,
+			source.tree,
 			code.filter((p) => p.file.change !== "removed").map((p) => p.file.path),
 		),
 	]);
@@ -209,8 +209,8 @@ const tongue = (path: string) =>
 		.split(".")
 		.at(-1)!
 		.replace(/^[cm]?[jt]sx?$/, "ts");
-const stem = (path: string) => path.replace(/\.[a-z]+$/, "");
-function join(path: string, relative: string): string {
+export const stem = (path: string) => path.replace(/\.[a-z]+$/, "");
+export function join(path: string, relative: string): string {
 	const bits = path.split("/").slice(0, -1);
 	for (const bit of relative.split("/")) {
 		if (bit === "..") bits.pop();

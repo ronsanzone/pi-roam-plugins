@@ -1,0 +1,10 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "ronsanzone.outlet",
+	"version": "0.1.0",
+	"title": "Outlet",
+	"description": "Lets programs on this machine pair with this Pi and use its models and agents.",
+	"icon": "plug_connect",
+	"default": "off",
+	"requires": ["pi.harness", "pi.providers", "pi.sessions", "pi.sign-in"]
+}
