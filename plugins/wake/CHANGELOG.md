@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.6.0]
+
+### Added
+
+- An automation can start when its address is called, by a git hook, a build or a Shortcut, and gets what was sent. Choose **When called** in the form, or ask an agent.
+
+### Changed
+
+- A tool that code needs and that isn't there, such as an MCP server that is away, no longer counts as a failure at once. The automation says what it waits for, and tries again at each due time for a day.
+
+### Fixed
+
+- What code printed before it failed no longer stands between marks.
+
 ## [0.5.0]
 
 ### Added

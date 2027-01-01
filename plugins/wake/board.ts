@@ -17,7 +17,7 @@ import {
 	viewer,
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
-import { Automation, AutomationId, ChangeGiven, MakeGiven, TriggerGiven } from "./contract.ts";
+import { Address, Automation, AutomationId, ChangeGiven, MakeGiven, TriggerGiven } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { wakePlugin } from "./plugin.ts";
 import { Trigger } from "./trigger.ts";
@@ -34,6 +34,12 @@ export const BoardRow = obj({
 	trigger: Trigger,
 	paused: bool(),
 	next: nullable(int()),
+	/** The calls of its address that wait. */
+	waiting: int(),
+	/** When it ends for good. */
+	expires: nullable(int()),
+	/** The tool it waits for. */
+	waits: nullable(str()),
 	/** When the run under way began. */
 	running: nullable(int()),
 	/** When its newest run ended, and whether that failed. */
@@ -66,7 +72,7 @@ export const Act = obj({
 export type Act = Static<typeof Act>;
 
 export const BoardKind = wakePlugin.thing("board", {
-	version: 3,
+	version: 4,
 	state: { rows: arr(BoardRow) },
 	methods: {
 		/** All of them, without what their code keeps and with the newest run alone. */
@@ -74,6 +80,8 @@ export const BoardKind = wakePlugin.thing("board", {
 		/** One whole; `null`: there is none, or its session has nothing to do with the others'. */
 		one: method(obj({ thing: AutomationId }), nullable(Elsewhere)),
 		act: method(obj({ thing: AutomationId, act: Act })),
+		/** Its address (`AutomationKind.address`). */
+		address: method(obj({ thing: AutomationId, renew: opt(bool()) }), Address),
 	},
 	ticks: {
 		read: { label: messages.message("tickRead"), gives: ["rows"], atLeast: admin },
@@ -82,7 +90,7 @@ export const BoardKind = wakePlugin.thing("board", {
 		manage: {
 			label: messages.message("tickManage"),
 			for: "agents",
-			gives: ["every", "one", "act"],
+			gives: ["every", "one", "act", "address"],
 			atLeast: viewer,
 		},
 	},

@@ -3,9 +3,12 @@ import { describe, it } from "node:test";
 import { type Automation, HISTORY } from "../contract.ts";
 import {
 	byHand,
+	called,
 	cutOff,
 	dueAt,
 	FAILURES_MAX,
+	GRACE,
+	isDone,
 	isFailing,
 	LATE,
 	LIMIT,
@@ -17,6 +20,7 @@ import {
 	settled,
 	untilNext,
 	wakeText,
+	withEvent,
 } from "../rules.ts";
 import { printed } from "../runner.ts";
 import { nextAfter } from "../trigger.ts";
@@ -176,4 +180,78 @@ it("tells the agent which automation, when it was due and how late it is", () =>
 		text,
 		/^Automation "Morning brief", due Fri 2026-12-25 16:00 UTC, 12 minutes late:\n\nWrite the brief\./,
 	);
+});
+
+describe("one that is called", () => {
+	const event = (over: Partial<Automation> = {}) => automation({ trigger: { kind: "event" }, next: null, ...over });
+	const from = { id: "call", at: NOW - 10 * LATE };
+	it("starts with the oldest call, however long that waited, and is never over for lack of one", () => {
+		const due = called(event(), 2, from.at);
+		assert.deepEqual([due.next, due.waiting], [from.at, 2]);
+		const now = dueAt(due, "a", NOW, from);
+		assert.deepEqual([now.running?.event, now.running?.due, now.running?.missed, now.next], [from, from.at, 0, null]);
+		assert.equal(dueAt(called(now, 2, from.at), "b", NOW, from).running?.id, "a", "one at a time");
+		assert.ok(!isDone(event()));
+		assert.ok(isDone(event({ expires: NOW })));
+	});
+	it("leaves an interval's shortest time between runs, an agent's where it starts one", () => {
+		const after = (action: Automation["action"], result?: Outcome["result"]) => {
+			let now = settled(byHand(event({ action }), "a", NOW), outcome({ result }), NOW + 1);
+			if (now.running !== null) now = settled(now, outcome(), NOW + 2);
+			return called(now, 1, NOW + 5).next! - NOW;
+		};
+		const code = { kind: "code", code: "" } as const;
+		assert.deepEqual(
+			[after(PROMPT), after(code), after(code, { send: { prompt: "x", to: { kind: "fresh" } } })],
+			[60_000, 15_000, 60_000],
+		);
+	});
+	it("gives a shell and an agent the call's text as text alone", () => {
+		const data = `it's "$(touch x)" \`touch y\` \\ \n\`\`\`\0`;
+		assert.equal(withEvent("echo", "it's\0"), `export AUTOMATION_EVENT='it'\\''s'\necho`);
+		const text = wakeText(
+			"N",
+			{ prompt: "Look.", to: { kind: "session" } },
+			{ kind: "event" },
+			byHand(event(), "a", NOW).running!,
+			{
+				at: NOW,
+				data,
+			},
+		);
+		assert.equal(text.match(/```/g)?.length, 2, "only its own fence");
+		assert.deepEqual(JSON.parse(/```json\n(.*)\n```/.exec(text)![1]!).data, data);
+	});
+});
+
+describe("a tool that isn't there", () => {
+	const hourly = automation({ action: { kind: "code", code: "" }, trigger: { kind: "every", seconds: 3600 } });
+	const lacks = (said: string) => outcome({ state: "failed", said });
+	const gone = lacks("so far\nTypeError: tools.mcp__executor__call does not exist. await api(...) (line 2)");
+	it("is no failure for a day, and then one like any other", () => {
+		const first = settled(byHand(hourly, "a", NOW), gone, NOW);
+		// By hand it is told at once.
+		assert.deepEqual([first.failures, first.waits?.for], [1, undefined]);
+		const due = (now: Automation, at: number) => settled(dueAt({ ...now, next: at }, "x", at), gone, at);
+		const waits = due(due(hourly, NOW), NOW + 3_600_000);
+		assert.deepEqual(
+			[waits.failures, waits.runs, waits.history, waits.waits],
+			[0, 0, [], { for: "mcp__executor__call", since: NOW }],
+		);
+		const late = due(waits, NOW + GRACE);
+		assert.deepEqual([late.failures, late.history.length, late.waits?.since], [1, 1, NOW]);
+		const back = settled(dueAt({ ...waits, next: NOW }, "x", NOW), outcome(), NOW);
+		assert.equal(back.waits, null);
+		const once = automation({ ...hourly, trigger: { kind: "once", at: "2026-12-25T16:00", zone: "UTC" } });
+		assert.equal(settled(dueAt(once, "a", NOW), gone, NOW).failures, 1);
+	});
+	it("is known by what a script says of it", () => {
+		for (const said of [
+			"Error: Tool mcp__x__y is not available: mcp__x is still connecting after a minute",
+			'Error: mcp: the MCP server "x" is not connected: refused',
+			"Error: mcp: server 01a2 is not connected",
+		])
+			assert.ok(settled(dueAt({ ...hourly, next: NOW }, "a", NOW), lacks(said), NOW).waits, said);
+		assert.equal(settled(dueAt({ ...hourly, next: NOW }, "a", NOW), lacks("Error: 500"), NOW).waits, null);
+	});
 });

@@ -429,6 +429,39 @@ describe("the Automations page", () => {
 		await b.wait(says(DETAIL, "Needs a reply"));
 	});
 
+	it("makes one that is called, and shows where", BROWSER, async () => {
+		const b = page.browser;
+		await page.open("/-/new?app=ronsanzone.wake.app");
+		await b.click('[data-automations-way="form"]');
+		const pick = (text: string) =>
+			b.evaluate(
+				`[...document.querySelectorAll("[data-automation-form] button")].find((each) => each.textContent === ${JSON.stringify(text)}).click()`,
+			);
+		await b.wait(`document.querySelector("[data-automation-form]") !== null`);
+		await pick("When called");
+		await pick("Run a command");
+		await b.wait(says(AHEAD, "an address of its own"));
+		await b.type('[data-automation-form] input[name="name"]', "After a push");
+		await b.type('[data-automation-form] textarea[name="body"]', 'echo "pushed: $AUTOMATION_EVENT"');
+		await shot("event-form-light");
+		await b.click('[data-automation-form] button[type="submit"]');
+		await b.wait(says("[data-automation-address]", "/x/ronsanzone.wake/run/"));
+		await b.wait(says("[data-automation-status]", "When its address is called"));
+		const url = await b.evaluate<string>(
+			`/http\\S+/.exec(document.querySelector("[data-automation-address]").innerText)[0]`,
+		);
+		assert.equal((await fetch(url.replace("localhost", "127.0.0.1"), { method: "POST", body: "main" })).status, 202);
+		await b.wait(says(DETAIL, "pushed: main"));
+		await shot("event-light");
+		await b.click("[data-automation-renew]");
+		await b.wait(says("body", "Make a new address?"));
+		await b.evaluate(
+			`[...document.querySelectorAll('[role="dialog"] button, [role="alertdialog"] button')].find((each) => each.textContent === "Make a new one").click()`,
+		);
+		await b.wait(`!${says("[data-automation-address]", url)}`);
+		assert.equal((await fetch(url.replace("localhost", "127.0.0.1"), { method: "POST" })).status, 404);
+	});
+
 	it("stands beside its session's chat", BROWSER, async () => {
 		const b = page.browser;
 		await page.open(`/at/w/${day}`);

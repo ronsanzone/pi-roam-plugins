@@ -33,6 +33,7 @@ import {
 import { type Act, type BoardId, BoardKind, type Elsewhere } from "./board.ts";
 import {
 	type ActionGiven,
+	Address,
 	type Automation,
 	AutomationId,
 	AutomationKind,
@@ -54,7 +55,11 @@ const TRIGGER =
 	'`{ kind: "every", minutes: 30 }` (or `seconds`, `hours`; at least 15 seconds, a minute for a prompt); ' +
 	'`{ kind: "days", days: ["mon", "fri"], time: "08:00" }` (without `days`: every day); `{ kind: "cron", cron: ' +
 	'"0 8 * * 1-5" }`. Times are 24-hour wall-clock times in `zone` (`America/New_York`), this machine\'s when left out; ' +
-	"never with a Z or an offset.";
+	'never with a Z or an offset.\n`{ kind: "event" }` runs it whenever its `address` (in what you get back) is called: ' +
+	'`curl -d \'{"branch":"main"}\' <address>`, from a git hook, a build or a Shortcut, on this machine at `address.here`, ' +
+	"from elsewhere at `address.outside`. At most 16 KB, JSON or text. Code reads it as `event.data`, a command in " +
+	"`$AUTOMATION_EVENT`, a prompt gets it below. Each call is one run, one after another; 20 may wait. The address is a " +
+	"secret: put it only where it is called from.";
 const ACTION =
 	'`action`, one of:\n- `{ kind: "prompt", prompt }` starts an agent: you, in this conversation, which every run makes ' +
 	'longer; or with `to: "fresh"` a new agent each time that knows only the prompt (cheaper; its answer is kept with ' +
@@ -72,7 +77,8 @@ const ACTION =
 const REST =
 	'`expires` ("2027-01-31T17:00") ends it for good. `timeout` (seconds) cuts a run off; an hour when left out, never for ' +
 	"a prompt to you. A due time that comes while a run is under way is skipped. After five failures in a row it pauses " +
-	"itself and tells the person.";
+	"itself and tells the person. A tool that code calls and that isn't there (an MCP server that is away) is no failure " +
+	"for a day: it tries again at each due time.";
 
 const RunTold = obj({
 	due: str(),
@@ -97,6 +103,11 @@ const Told = obj({
 	expires: opt(str()),
 	timeout: opt(int()),
 	running: opt(str()),
+	/** Calls of its address that wait. */
+	waiting: opt(int()),
+	/** The tool its code lacks. */
+	waitsFor: opt(str()),
+	address: opt(Address),
 	runs: int(),
 	last: nullable(RunTold),
 	state: opt(Json),
@@ -109,6 +120,7 @@ const tail = (text: string, max: number) => (text.length <= max ? text : `…${t
 
 function told(id: AutomationId, name: string, automation: Automation, whole?: { readonly runs: number }) {
 	const { action, trigger, paused, why, next, expires, timeout, state, running, history, runs } = automation;
+	const { waiting, waits } = automation;
 	const zone = zoneOf(trigger);
 	const run = (
 		{ due, state, said, at, ended, manual, skipped, missed }: Automation["history"][number],
@@ -141,6 +153,8 @@ function told(id: AutomationId, name: string, automation: Automation, whole?: { 
 		...(expires === null ? {} : { expires: stamp(expires, zone) }),
 		...(isOwn(action) ? {} : { timeout: timeout ?? LIMIT }),
 		...(running === null ? {} : { running: `since ${stamp(running.at, zone)}` }),
+		...(waiting === 0 ? {} : { waiting }),
+		...(waits === null ? {} : { waitsFor: waits.for }),
 		runs,
 		last: history[0] === undefined ? null : run(history[0], 300),
 		...(whole === undefined ? {} : { state, history: history.slice(0, whole.runs).map((one) => run(one, 1_000)) }),
@@ -149,6 +163,8 @@ function told(id: AutomationId, name: string, automation: Automation, whole?: { 
 
 function inWords({ trigger }: Automation): string {
 	switch (trigger.kind) {
+		case "event":
+			return "when its address is called";
 		case "cron":
 			return `cron ${trigger.cron} ${trigger.zone}`;
 		case "every":
@@ -180,12 +196,18 @@ type Found = {
 	readonly name: string;
 	readonly read: () => Promise<Automation>;
 	readonly elsewhere?: Pick<Elsewhere, "session" | "sessionName" | "archived">;
+	readonly address: (renew: boolean) => Promise<Address>;
 	/** Does it to one of another session. */
 	readonly act?: (act: Act) => Promise<unknown>;
 };
 async function find(id: AutomationId, here: Here, main: () => Promise<boolean>, ctx: Scope): Promise<Found> {
 	const own = (await all(here, ctx)).find((each) => each.id === id);
-	if (own !== undefined) return { name: own.name, read: () => read(id, ctx) };
+	if (own !== undefined)
+		return {
+			name: own.name,
+			read: () => read(id, ctx),
+			address: async (renew) => (await open(id, ctx)).address({ renew }, ctx),
+		};
 	const board = await boardOf(here, main, ctx);
 	const found = await board.one({ thing: id }, ctx);
 	if (found === null) throw invalid("args", `there is no automation ${id}: see list`);
@@ -193,6 +215,7 @@ async function find(id: AutomationId, here: Here, main: () => Promise<boolean>, 
 		name: found.name,
 		read: async () => (await board.one({ thing: id }, ctx))?.automation ?? found.automation,
 		elsewhere: found,
+		address: (renew) => board.address({ thing: id, renew }, ctx),
 		act: (act) => board.act({ thing: id, act }, ctx),
 	};
 }
@@ -208,10 +231,12 @@ async function boardOf(here: Here, main: () => Promise<boolean>, ctx: Scope) {
 const sessionOf = ({ session, sessionName, archived }: Pick<Elsewhere, "session" | "sessionName" | "archived">) => ({
 	session: { id: session as string, name: sessionName, ...(archived ? { archived } : {}) },
 });
-/** An automation as it is now, told. */
-async function tellOne(id: AutomationId, found: Found, whole?: { readonly runs: number }) {
+/** An automation as it is now, told; with its address where it has one, or a new one. */
+async function tellOne(id: AutomationId, found: Found, whole?: { readonly runs: number }, renew = false) {
+	const now = await found.read();
 	return {
-		...told(id, found.name, await found.read(), whole),
+		...told(id, found.name, now, whole),
+		...(now.trigger.kind === "event" ? { address: await found.address(renew) } : {}),
 		...(found.elsewhere === undefined ? {} : sessionOf(found.elsewhere)),
 	};
 }
@@ -318,17 +343,19 @@ export default defineFacet((host, self) => {
 				name: "change",
 				description:
 					"Changes an automation: only the fields given, `trigger` and `action` whole and as in make. A new trigger counts " +
-					"from now. `paused: true` stops its runs and keeps it. `null` takes `expires` or `timeout` away.",
+					"from now. `paused: true` stops its runs and keeps it. `null` takes `expires` or `timeout` away. `newAddress: true` " +
+					"gives one that is called another address; the old one is dead.",
 				parameters: obj({
 					automation: WHICH,
 					name: opt(str({ min: 1, max: 120 })),
 					paused: opt(bool()),
+					newAddress: opt(bool()),
 					action: opt(ActionAsked),
 					trigger: opt(TriggerGiven),
 					...Fields,
 				}),
 				structuredOutputSchema: obj({ now: str(), saved: Told }),
-				execute: async ({ automation, name, paused, action, ...rest }, api, context) =>
+				execute: async ({ automation, name, paused, newAddress, action, ...rest }, api, context) =>
 					answered(
 						await chord(async (ctx) => {
 							const found = await find(automation, here, () => topLevel(api, context), ctx);
@@ -342,7 +369,15 @@ export default defineFacet((host, self) => {
 									...(name === undefined ? {} : { name }),
 									...(paused === undefined ? {} : { paused }),
 								});
-								return { ...clock(), saved: await tellOne(automation, { ...found, name: name ?? found.name }) };
+								return {
+									...clock(),
+									saved: await tellOne(
+										automation,
+										{ ...found, name: name ?? found.name },
+										undefined,
+										newAddress,
+									),
+								};
 							}
 							const ref = await open(automation, ctx);
 							const workspace = await ctx.get(Workspace, { workspace: await place(here, ctx) });
@@ -361,7 +396,10 @@ export default defineFacet((host, self) => {
 								await ref.change({}, ctx);
 							}
 							if (paused !== undefined) await ref.setPaused({ paused }, ctx);
-							return { ...clock(), saved: await tellOne(automation, { ...found, name: name ?? found.name }) };
+							return {
+								...clock(),
+								saved: await tellOne(automation, { ...found, name: name ?? found.name }, undefined, newAddress),
+							};
 						}, context),
 					),
 			}),

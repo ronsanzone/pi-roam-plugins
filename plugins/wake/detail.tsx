@@ -22,10 +22,10 @@ import {
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import { SessionMark } from "@earendil-works/pi-roam/v1/web/sessions";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import styles from "./automations.module.css";
 import { Code, Fold, Output } from "./content.tsx";
-import { type Automation, type AutomationKind, bodyOf } from "./contract.ts";
+import { type Address, type Automation, type AutomationKind, bodyOf } from "./contract.ts";
 import { Drafts, EditForm } from "./form.tsx";
 import { IN_CODING } from "./places.ts";
 import { FAILURES_MAX, isDone, isFailing, isOwn, LIMIT } from "./rules.ts";
@@ -79,6 +79,7 @@ export function Detail(props: Props) {
 					</Notice.Actions>
 				</Notice.Root>
 			)}
+			{automation.waits === null || needs ? null : <Waits waits={automation.waits} />}
 			{needs ? <Trouble automation={automation} name={name} workspace={workspace} /> : null}
 			<section className={styles.part}>
 				<h3 className={styles.label}>
@@ -95,6 +96,7 @@ export function Detail(props: Props) {
 					</Fold>
 				)}
 			</section>
+			{automation.trigger.kind === "event" && edit !== undefined ? <AddressPart edit={edit} /> : null}
 			<Runs automation={automation} workspace={workspace} />
 		</article>
 	);
@@ -221,12 +223,12 @@ function Head({ name, workspace, automation, edit, remove, onEditing, back }: Pr
 /** How it stands, in a line: its state, when it runs, when next, and where. */
 function Status({ automation, workspace }: { readonly automation: Automation; readonly workspace: WorkspaceId }) {
 	const { t, moment, away, trigger, lasted } = useWords();
-	const { next, paused, why, running, expires, timeout, trigger: when, action } = automation;
+	const { next, paused, why, running, expires, timeout, trigger: when, action, waiting, waits } = automation;
 	const near = running !== null || (next !== null && next - Date.now() < 90_000);
 	const now = useNow(near ? 1_000 : 30_000);
 	const links = useLinks();
 	const place = useWorkspace(workspace, INFO);
-	const zone = when.kind === "every" ? undefined : when.zone;
+	const zone = "zone" in when ? when.zone : undefined;
 	const elsewhere = zone !== undefined && zone !== Intl.DateTimeFormat().resolvedOptions().timeZone;
 	const failing = why !== "" || isFailing(automation);
 	const over = isDone(automation);
@@ -239,7 +241,9 @@ function Status({ automation, workspace }: { readonly automation: Automation; re
 					? t("paused")
 					: failing
 						? t(over ? "failedOnce" : "failing")
-						: t(over ? "completed" : "active");
+						: waits !== null
+							? t("waitsFor", waits.for)
+							: t(over ? "completed" : "active");
 	const parts: [string, ReactNode][] = [
 		["when", `${trigger(automation)}${elsewhere ? ` (${zone.replaceAll("_", " ")})` : ""}`],
 		...(next === null
@@ -252,6 +256,7 @@ function Status({ automation, workspace }: { readonly automation: Automation; re
 						</span>,
 					] as [string, ReactNode],
 				]),
+		...(waiting === 0 ? [] : [["calls", t("callsWait", waiting)] as [string, string]]),
 		...(expires === null || over ? [] : [["ends", t("endsAt", moment(expires))] as [string, string]]),
 		...(isOwn(action) || timeout === null || timeout === LIMIT
 			? []
@@ -272,7 +277,11 @@ function Status({ automation, workspace }: { readonly automation: Automation; re
 					) : failing ? (
 						<SessionMark status="failed" />
 					) : (
-						<span aria-hidden className={styles.dot} data-on={!paused && next !== null ? "" : undefined} />
+						<span
+							aria-hidden
+							className={styles.dot}
+							data-on={!paused && !over && waits === null ? "" : undefined}
+						/>
 					)}
 					{word}
 				</span>
@@ -342,4 +351,65 @@ function useFix(name: string, said: string, workspace: WorkspaceId) {
 			links.open({ kind: "workspace", workspace }, IN_CODING);
 		});
 	return { run: send === undefined ? undefined : fix, pending, error };
+}
+
+/** The tool its code lacks: nobody need do anything yet. */
+function Waits({ waits }: { readonly waits: NonNullable<Automation["waits"]> }) {
+	const { t, ago } = useWords();
+	const now = useNow();
+	return (
+		<Notice.Root live={false} semantic="warning" data-automation-waits="">
+			<Notice.Icon />
+			<Notice.Title>{t("waitsSince", waits.for, ago(waits.since, now))}</Notice.Title>
+		</Notice.Root>
+	);
+}
+
+/** Where it is called, as a line to paste. Asked for as it shows: it is a secret, and in no state. */
+function AddressPart({ edit }: { readonly edit: Editing }) {
+	const { t } = useWords();
+	const { run, pending, error } = useAction();
+	const [address, setAddress] = useState<Address>();
+	const [asking, setAsking] = useState(false);
+	useEffect(() => {
+		void run((ctx) => edit.address({}, ctx)).then((answer) => answer.kind === "done" && setAddress(answer.value));
+	}, [edit, run]);
+	return (
+		<section className={styles.part} data-automation-address="">
+			<h3 className={styles.label}>{t("address")}</h3>
+			{address === undefined ? null : (
+				<>
+					<Code code={address.here} language="shell" />
+					{address.outside === null ? null : (
+						<>
+							<p className={styles.quiet}>{t("addressOutside")}</p>
+							<Code code={address.outside} language="shell" />
+						</>
+					)}
+				</>
+			)}
+			<div className={styles.sayFoot}>
+				<span className={styles.quiet}>{t("addressText")}</span>
+				<Button
+					density="compact"
+					disabled={pending}
+					hierarchy="tertiary"
+					onClick={() => setAsking(true)}
+					data-automation-renew=""
+				>
+					{t("renew")}
+				</Button>
+			</div>
+			<ErrorLine text={error} />
+			{asking ? (
+				<ConfirmSheet
+					act={t("renewAct")}
+					onClose={() => setAsking(false)}
+					onConfirm={async (ctx) => setAddress(await edit.address({ renew: true }, ctx))}
+					text={t("renewText")}
+					title={t("renewTitle")}
+				/>
+			) : null}
+		</section>
+	);
 }
