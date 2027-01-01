@@ -60,6 +60,11 @@ export const MyDevices = reachPlugin.remote("my-devices", {
 /** Where the script that shows notifications is served, and all it controls: none of Roam's pages. */
 export const WORKER_SCOPE = "/x/ronsanzone.reach/";
 export const WORKER_PATH = `${WORKER_SCOPE}worker.js`;
+/**
+ * What Roam's app on an Android home screen has in front of every address. The app shows only what comes to a script under
+ * it, and a tap opens the app only there; anything else is Chrome's.
+ */
+export const APP = "/pwa";
 
 /** Hours in which only what can't wait is sent: `from` to `to`, wall-clock times in `zone`, over midnight too. */
 const Time = str({ pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" });

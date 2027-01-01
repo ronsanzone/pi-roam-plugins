@@ -12,12 +12,10 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useState } from "react";
 import { type Device, MyDevices } from "./contract.ts";
-import { blocker, endpointHere, labelOf, subscribe, unsubscribe } from "./device.ts";
+import { blocker, endpointHere, HERE, labelOf, subscribe, unsubscribe } from "./device.ts";
 import { messages } from "./messages.ts";
 
 const READ = ["publicKey", "devices"] as const;
-/** This browser's device, by its id: the list names no addresses. */
-const HERE = "ronsanzone.reach.device";
 
 export function NotificationsSection() {
 	const { t, locale } = useMessages(messages);
