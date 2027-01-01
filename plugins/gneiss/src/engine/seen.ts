@@ -22,6 +22,32 @@ interface Was {
 export async function newSince(
 	source: ReviewSource,
 	files: FileChange[],
+	asked: Asked,
+): Promise<Record<string, Since>> {
+	try {
+		return await newIn(source, files, asked);
+	} catch (error) {
+		// Trouble with one must not keep the rest from being read: on its own again, and shown whole where that fails too.
+		console.error("gneiss: what was read could not be compared", error);
+		const { ask, fresh, loose } = asked;
+		const out: Record<string, Since> = {};
+		const alone = [
+			...ask.map((a) => ({ ask: [a], fresh: [], loose: [] })),
+			...(fresh.length ? [{ ask: [], fresh, loose }] : []),
+		];
+		for (const one of alone)
+			try {
+				Object.assign(out, await newIn(source, files, one));
+			} catch {
+				for (const { path } of one.ask) out[path] = { state: "changed", add: 0, del: 0, why: "lost" };
+			}
+		return out;
+	}
+}
+
+async function newIn(
+	source: ReviewSource,
+	files: FileChange[],
 	{ ask, fresh, loose }: Asked,
 ): Promise<Record<string, Since>> {
 	const { repo, store } = source;
@@ -164,7 +190,8 @@ function ends(steps: Step[]): Was[] {
 	return [...new Set((first.length ? first : steps).map((s) => s.from))]
 		.map((base) => {
 			const reached = reach(base, steps);
-			const head = newest(reached, base)!;
+			// A file that was only renamed was read from a content to itself.
+			const head = newest(reached, base) ?? base;
 			return { base, head, at: reached.get(head)! };
 		})
 		.sort((a, b) => b.at - a.at)

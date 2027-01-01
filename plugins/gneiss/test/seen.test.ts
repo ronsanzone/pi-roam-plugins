@@ -316,6 +316,19 @@ const CASES: [
 		},
 		{ "a.ts": "+0 -40" },
 	],
+	[
+		"a file only renamed, then edited",
+		(d) => {
+			d.edit("z.ts", "c20 = 20", "c20 = 2");
+			return d.commit("edit");
+		},
+		{ "z.ts": "+1 -1", "a.ts": "read" },
+		(d) => {
+			d.git("mv", "c.ts", "z.ts");
+			d.commit("mv");
+			return d.read();
+		},
+	],
 	// Beyond the first 23: where a tick would be false.
 	[
 		"made executable",
@@ -387,6 +400,17 @@ for (const [name, then, want, first] of CASES)
 		const now = await d.look();
 		assert.deepEqual(Object.fromEntries(Object.keys(want).map((p) => [p, short(now[p])])), want);
 	});
+
+test("trouble with one file leaves the others as they are, and shows that one as changed", async () => {
+	const d = desktop();
+	await d.read();
+	more(d);
+	d.edit("b.ts", "b20 = 20", "b20 = 2");
+	// What no version writes, and git can do nothing with.
+	d.steps.find((s) => s.path === "b.ts")!.from = undefined as never;
+	const now = await d.look();
+	assert.deepEqual([short(now["a.ts"]), short(now["b.ts"])], ["+1 -1", "+0 -0 lost"]);
+});
 
 test("only the new edits are shown, and start from what was read with main's own in it", async () => {
 	const d = desktop();
