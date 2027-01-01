@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Find } from "./Find.tsx";
+import { FindingsPage } from "./Findings.tsx";
 import { Finish } from "./Finish.tsx";
 import { Foot } from "./Foot.tsx";
 import { Player } from "./film/Player.tsx";
@@ -30,6 +31,7 @@ function App() {
 		finishing,
 		setFinishing,
 		inDoc,
+		finds,
 	} = useDesk();
 	// A map drawn again may not have the part that was open.
 	const view = asked.part && !index.part.has(asked.part) ? { ...asked, part: undefined } : asked;
@@ -44,12 +46,15 @@ function App() {
 
 	// Keys count while something in here has the focus: beside a chat they are the chat's.
 	const key = (e: KeyboardEvent) => {
-		if ((e.target as Element).closest("input,textarea")) return;
+		if ((e.target as Element).closest("input,textarea,select")) return;
 		if (e.key === "/" || (e.key === "k" && e.metaKey)) {
 			e.preventDefault();
 			return setFinding(true);
 		}
 		if (e.metaKey || e.ctrlKey || e.altKey) return;
+		if (e.key === "Escape" && view.finds !== undefined)
+			return go({ finds: view.finds === "list" || !finds.passes.length ? undefined : "list" });
+		if (view.finds !== undefined) return;
 		if (e.key === "Escape")
 			return go(
 				view.part || round
@@ -137,6 +142,7 @@ function App() {
 					<Tray close={() => setTray(false)} />
 				</div>
 			)}
+			{view.finds !== undefined && <FindingsPage />}
 			{finishing && <Finish close={() => setFinishing(false)} />}
 			{watching && film && (
 				<Player

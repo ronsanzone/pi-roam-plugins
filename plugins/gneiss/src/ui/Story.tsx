@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { num } from "./bits.tsx";
+import { FindsButton } from "./Findings.tsx";
 import { useHost } from "./host.ts";
 import { ScopeButton } from "./Scope.tsx";
 import { Missing, useDesk } from "./state.tsx";
@@ -71,6 +72,9 @@ export function Story({ watch, point }: { watch(): void; point(parts: string[] |
 						</button>
 					</p>
 				)}
+				<p>
+					<FindsButton main={!tour} />
+				</p>
 				{drawing.state === "none" && (
 					<p>
 						This map shows folders and the calls between them.{" "}

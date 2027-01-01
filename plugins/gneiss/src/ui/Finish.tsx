@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { stateOf } from "../model/marks.ts";
+import { useFinds } from "./Findings.tsx";
 import { useDesk } from "./state.tsx";
 import { type, typed } from "./words.ts";
 
 /** The end of a round: what goes back, to whom, and as what. */
 export function Finish({ close }: { close(): void }) {
-	const { review, notes, drafts, states, newer, to, loop, finish } = useDesk();
+	const { review, notes, drafts, states, newer, to, loop, finish, go: lead } = useDesk();
+	const finds = useFinds();
+	const undecided = finds.open.length + finds.waiting.length;
 	const name = `word ${review.place}`;
 	const [word, setWord] = useState(() => typed(name));
 	// One name for this round from the first press on: a second press, or one after an error, sends the same.
@@ -89,6 +92,22 @@ export function Finish({ close }: { close(): void }) {
 					onKeyDown={(e) => e.stopPropagation()}
 				/>
 				{left.length > 0 && <p>{left.join(" ")}</p>}
+				{undecided > 0 && (
+					<p>
+						{count(undecided, "finding", "findings")} not decided, which {undecided === 1 ? "stays" : "stay"}{" "}
+						here.{" "}
+						<button
+							type="button"
+							className="redraw"
+							onClick={() => {
+								close();
+								lead({ finds: "list" });
+							}}
+						>
+							Look at {undecided === 1 ? "it" : "them"}
+						</button>
+					</p>
+				)}
 				{to.here !== undefined && !(foreign && verdict === "approved") && (
 					<div className="whom" role="radiogroup" aria-label="To">
 						{to.gone ? (

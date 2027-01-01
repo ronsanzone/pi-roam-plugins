@@ -6,6 +6,7 @@ import { about } from "./about.ts";
 import { ATLAS_SCHEMA, ATLAS_SYSTEM } from "./atlas-model.ts";
 import * as desk from "./desk.ts";
 import { filmBrief } from "./film.ts";
+import { briefOf, holdPass, planOf, toolsOf } from "./reading.ts";
 import { roundText } from "./round.ts";
 import { type Mended, TOUR_SCHEMA, TOUR_SYSTEM, tourBrief } from "./tour.ts";
 
@@ -25,6 +26,11 @@ const does: Record<string, (...args: never[]) => Promise<unknown>> = {
 	freeze: desk.freezeRound,
 	claims: desk.claimsOf,
 	roundText,
+	/** For readers of their own: what they would get, what they get, and what they ask for. */
+	planOf,
+	holdPass,
+	briefOf,
+	toolsOf,
 	translate: desk.translate,
 	filmBrief: async (id: string) => filmBrief((await desk.reviewOf(id)).review),
 	keepFilm: async (id: string, film: Film) => ({

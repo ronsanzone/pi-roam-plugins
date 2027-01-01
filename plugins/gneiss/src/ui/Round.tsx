@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import { type Note, stateOf } from "../model/marks.ts";
+import { FindsButton } from "./Findings.tsx";
 import { about, standing } from "./notes/Thread.tsx";
 import { Code } from "./reader/Code.tsx";
 import { useDesk } from "./state.tsx";
 
 /** A new round: what the agent says became of each note, and only the code that is new, what nobody asked for apart. */
 export function Round() {
-	const { loop, notes, atlas, index, states, read, markRead, go, open, setOpenNote } = useDesk();
+	const { loop, finds, notes, atlas, index, states, read, markRead, go, open, setOpenNote } = useDesk();
 	// What was said for a round that has gone back since is over.
 	const ready = loop?.state === "away" ? undefined : loop?.ready;
 	const claims = ready?.claims ?? [];
@@ -64,6 +65,11 @@ export function Round() {
 				</p>
 			)}
 			{files.length === 0 && <p>No code changed since you read it.</p>}
+			{finds.passes.length > 0 && (
+				<p>
+					<FindsButton main={false} />
+				</p>
+			)}
 		</div>
 	);
 	return (

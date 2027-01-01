@@ -13,6 +13,7 @@ export const messages = gneissPlugin.messages({
 		loading: "Opening the map…",
 		nowhere: "This session works in no folder.",
 		onlyPeople: "Only a person sends notes.",
+		onlyReaders: "Only a reader says what it found.",
 		mayNotSend: "You may not send to this session's agent.",
 		noMachine: "Needs Use on this machine.",
 		noReview: "This review is not there any more.",

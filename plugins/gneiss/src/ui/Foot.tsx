@@ -147,7 +147,12 @@ export function Foot({ only, tray, finish }: { only: boolean; tray(): void; fini
 					</>
 				)}
 			</p>
-			{next && (
+			{view.from !== undefined && (
+				<button type="button" className="redraw" onClick={() => go({ finds: view.from })}>
+					Back to the finding
+				</button>
+			)}
+			{next && view.from === undefined && (
 				<button
 					type="button"
 					className={calls || tour ? "redraw" : "main"}

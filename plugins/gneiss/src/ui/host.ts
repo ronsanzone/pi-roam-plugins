@@ -2,6 +2,7 @@ import type { WorkerInitializationRenderOptions } from "@pierre/diffs/react";
 import { type ComponentType, createContext, useContext } from "react";
 import type { Followed } from "../engine/follow.ts";
 import type { Film } from "../model/film.ts";
+import type { Findings, Offer, Pass } from "../model/findings.ts";
 import type { Loop } from "../model/loop.ts";
 import type { MarkOp, Note } from "../model/marks.ts";
 import type { Since, Step } from "../model/seen.ts";
@@ -21,6 +22,8 @@ export type Way = Pick<Step, "path" | "from" | "to">;
 /** What is left on a review, by people and agents. */
 export interface Left {
 	notes: Note[];
+	/** What readers of their own found, and how far they are. */
+	reading: Findings;
 	loop?: Loop;
 	/** Where a round goes. */
 	to: {
@@ -43,6 +46,15 @@ export interface Opened extends Left {
 	drawn: boolean;
 	film: Film | null;
 	tour: StandingTour | null;
+}
+
+/** Who is to read, and what. */
+export interface Asked {
+	kind: Pass["kind"];
+	first?: { provider: string; model: string };
+	second?: { provider: string; model: string };
+	/** One model is to do. */
+	one?: boolean;
 }
 
 /** What the page needs from where it runs: the standalone server, or Pi. It knows nothing else of either. */
@@ -80,6 +92,11 @@ export interface Host {
 		foreign: boolean;
 		here: boolean;
 	}): Promise<unknown>;
+	/** What having the change read by fresh eyes would take. No model is asked. */
+	offer(id: string, asked: Asked): Promise<Offer>;
+	readBy(id: string, asked: Asked, pass: string): Promise<unknown>;
+	stopReading(place: string, pass: Pass): Promise<unknown>;
+	decide(place: string, finding: string, does: "keep" | "drop" | "done" | "undo", note?: Note): Promise<unknown>;
 	again(place: string, key: string, back: boolean): Promise<unknown>;
 	nudge(place: string, times: number): Promise<unknown>;
 	looked(place: string, ready: number): void;

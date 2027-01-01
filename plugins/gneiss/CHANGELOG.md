@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.4.0]
+
+### Added
+
+- **Have it read by fresh eyes.** Agents that did not write the change look for what goes wrong in it. Two models read side by side, as each finds faults the other misses, and a third agent tries to refute what they found. Before you start, the map says what is sent, to which models, and about how long and how much it takes.
+- **Findings, one at a time.** Each has the lines, how it happens and the fix, the heaviest first. **Keep as note** puts it in your round, and you can edit it there. **Not a problem** sets it aside for good. Nothing you have not kept is ever sent.
+- They show as they come, marked "Not checked yet" until the check is through. Close the page or lose the connection: they read on, also when Pi restarts. **Stop** keeps what was found.
+- **Read what is new.** When the code goes on, a reader looks at the new edits alone and says of each finding whether it is fixed or still there.
+- **What was not read** is always said: files with no room, tests, what git ignores, and what the readers say they left out. A very large change is shared by several readers, and you can have the rest read after.
+
+### Changed
+
+- What a model drew a map for now counts in the session's cost.
+
+### Fixed
+
+- A file where your version was kept over main's unfolds with the right old side.
+- An answer to a note no longer ends "is writing it again" while a tour is still being written.
+
 ## [0.3.0]
 
 ### Added

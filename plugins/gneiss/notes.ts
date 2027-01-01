@@ -4,6 +4,7 @@
 import {
 	and,
 	arr,
+	bool,
 	eq,
 	type FacetHost,
 	inArray,
@@ -12,6 +13,7 @@ import {
 	json,
 	method,
 	obj,
+	oneOf,
 	opt,
 	type PiRoamPrincipal,
 	prefix,
@@ -20,6 +22,7 @@ import {
 	unknown,
 } from "@earendil-works/pi-roam/v1";
 import { gneissPlugin } from "./plugin.ts";
+import { type Check, type Finding, LIVE, type Pass, QUIET, type Reader } from "./src/model/findings.ts";
 import type { Loop, Round } from "./src/model/loop.ts";
 import { applyMark, type Kept, left, type MarkOp, type Note, stateOf, type Taken, takenOf } from "./src/model/marks.ts";
 import { CLEARED } from "./src/model/seen.ts";
@@ -88,6 +91,41 @@ export const MarksStore = gneissPlugin.local("marks", {
 		steps: method(obj({ ...At, repo: str(), paths: arr(str()) }), arr(obj({ ...Way, place: str(), at: int() }))),
 		/** `clear`: files that are unread again in this review, and in no other. */
 		read: method(obj({ ...At, repo: str(), add: arr(obj(Way)), clear: arr(str()), now: int() })),
+		/** What readers found on a place, and who read it: `Findings` of src/model/findings.ts. */
+		findings: method(obj(At), unknown()),
+		/** What was read last, and where: for the models that were chosen then. */
+		chosen: method(obj({}), obj({ pass: opt(unknown()), machine: opt(str()), place: opt(str()) })),
+		/** Begins a `Pass`; `refused` while another reads this place. The same one again is no second one. */
+		passBegins: method(obj({ ...At, pass: unknown(), now: int() }), obj({ refused: opt(str()) })),
+		/**
+		 * What one reader came to: its state, what it found, its verdicts. By the finding's own name, so that a step done
+		 * again after a restart writes nothing twice. `stop`: it is to end.
+		 */
+		passStep: method(
+			obj({
+				...At,
+				pass: str(),
+				to: opt(unknown()),
+				reader: opt(unknown()),
+				found: arr(unknown()),
+				verdicts: arr(obj({ finding: str(), check: opt(unknown()), again: opt(unknown()) })),
+				unseen: arr(str()),
+				now: int(),
+			}),
+			obj({ stop: bool() }),
+		),
+		/** Ends one that nobody is at any more, or asks those at it to stop. */
+		passStops: method(obj({ ...At, pass: str(), now: int() })),
+		/** A person's word on a finding. What is kept becomes a note in the same moment. */
+		decide: method(
+			obj({
+				...At,
+				finding: str(),
+				does: oneOf("keep", "drop", "done", "undo"),
+				note: opt(unknown()),
+				now: int(),
+			}),
+		),
 	},
 });
 
@@ -135,6 +173,19 @@ const Rounds = gneissPlugin.table("rounds", {
 	key: ["machine", "place", "key"],
 });
 
+/** Each press of the button, and what came of it: `Pass` and `Finding`. */
+const Passes = gneissPlugin.table("passes", {
+	version: 1,
+	columns: { ...At, pass: str(), at: int(), body: json(unknown(), { version: 1 }) },
+	key: ["machine", "place", "pass"],
+	indexes: { by_time: ["at", "machine", "place", "pass"] },
+});
+const Found = gneissPlugin.table("findings", {
+	version: 1,
+	columns: { ...At, finding: str(), at: int(), body: json(unknown(), { version: 1 }) },
+	key: ["machine", "place", "finding"],
+});
+
 export function serveMarksStore(host: FacetHost<PiRoamPrincipal>): void {
 	host.serve(MarksStore, (_params, self) => {
 		const former = self.table(Former);
@@ -143,7 +194,142 @@ export function serveMarksStore(host: FacetHost<PiRoamPrincipal>): void {
 		const steps = self.table(Steps);
 		const loops = self.table(Loops);
 		const rounds = self.table(Rounds);
+		const passes = self.table(Passes);
+		const found = self.table(Found);
+		const json = (value: unknown) => value as JsonValue;
 		return {
+			findings: ({ machine, place }, ctx) =>
+				self.tx(async (tx) => {
+					const all = { passes: [] as JsonValue[], findings: [] as JsonValue[] };
+					const ofPass = query(Passes).where((p) => and(eq(p.machine, machine), eq(p.place, place)));
+					const ofPlace = query(Found).where((f) => and(eq(f.machine, machine), eq(f.place, place)));
+					const byTime = (a: { at: number }, b: { at: number }) => a.at - b.at;
+					const rows = [];
+					for await (const row of tx.rows(passes, ofPass)) rows.push(row);
+					all.passes = rows.sort(byTime).map((row) => json(row.body));
+					const ones = [];
+					for await (const row of tx.rows(found, ofPlace)) ones.push(row);
+					all.findings = ones.sort(byTime).map((row) => json(row.body));
+					return json(all);
+				}, ctx),
+			chosen: (_, ctx) =>
+				self.tx(async (tx) => {
+					const newest = query(Passes).orderBy((p) => p.at, "desc");
+					for await (const row of tx.rows(passes, newest))
+						return { pass: row.body, machine: row.machine, place: row.place };
+					return {};
+				}, ctx),
+			passBegins: ({ machine, place, pass: given, now }, ctx) =>
+				self.tx(async (tx) => {
+					const pass = given as unknown as Pass;
+					const key = { machine, place, pass: pass.id };
+					if ((await tx.get(passes, key)) !== undefined) return {};
+					const others = query(Passes).where((p) => and(eq(p.machine, machine), eq(p.place, place)));
+					for await (const row of tx.rows(passes, others)) {
+						const other = row.body as unknown as Pass;
+						if (LIVE(other) && now - other.touched < QUIET)
+							return { refused: "this change is being read already" };
+						// One that went quiet is over.
+						if (LIVE(other))
+							tx.put(passes, { ...row, body: json({ ...over(other, now), why: "It broke off." }) });
+					}
+					tx.put(passes, { ...key, at: now, body: json(pass) });
+					return {};
+				}, ctx),
+			passStep: ({ machine, place, pass: id, to, reader: given, found: news, verdicts, unseen, now }, ctx) =>
+				self.tx(async (tx) => {
+					const row = await tx.get(passes, { machine, place, pass: id });
+					if (row === undefined) return { stop: true };
+					let pass = { ...(row.body as unknown as Pass), touched: now };
+					// What was found counts, also when it arrives after a stop.
+					for (const one of news as unknown as Finding[]) {
+						const key = { machine, place, finding: one.id };
+						if ((await tx.get(found, key)) === undefined) tx.put(found, { ...key, at: one.at, body: json(one) });
+					}
+					for (const { finding, check, again } of verdicts) {
+						const held = await tx.get(found, { machine, place, finding });
+						if (held === undefined) continue;
+						const one = held.body as unknown as Finding;
+						const same = (check as Check | undefined)?.same;
+						const first = same === undefined ? undefined : await tx.get(found, { machine, place, finding: same });
+						const next: Finding = {
+							...one,
+							...(check === undefined
+								? {}
+								: { check: checked(one, check as unknown as Check, json(first?.body)) }),
+							...(again === undefined ? {} : { again: again as unknown as Finding["again"] }),
+						};
+						tx.put(found, { ...held, body: json(next) });
+					}
+					if (!LIVE(pass)) return { stop: true };
+					const reader = given as unknown as Reader | undefined;
+					if (reader !== undefined) {
+						const there = pass.readers.some((r) => r.id === reader.id);
+						const readers = there
+							? pass.readers.map((r) => (r.id === reader.id ? { ...r, ...reader } : r))
+							: [...pass.readers, reader];
+						pass = { ...pass, readers };
+					}
+					if (unseen.length) pass = { ...pass, unseen: [...new Set([...pass.unseen, ...unseen])].slice(0, 30) };
+					if (to !== undefined) pass = { ...pass, ...(to as unknown as Partial<Pass>) };
+					tx.put(passes, { ...row, body: json(pass) });
+					return { stop: pass.stopping === true };
+				}, ctx),
+			passStops: ({ machine, place, pass: id, now }, ctx) =>
+				self.tx(async (tx) => {
+					const row = await tx.get(passes, { machine, place, pass: id });
+					const pass = row?.body as unknown as Pass | undefined;
+					if (row === undefined || !LIVE(pass)) return null;
+					// Asked again, or nobody there to hear it: it is over as far as anybody can tell.
+					const gone = pass!.stopping || now - pass!.touched > QUIET / 3;
+					tx.put(passes, { ...row, body: json(gone ? over(pass!, now) : { ...pass, stopping: true }) });
+					return null;
+				}, ctx),
+			decide: ({ machine, place, finding, does, note: given, now }, ctx) =>
+				self.tx(async (tx) => {
+					const row = await tx.get(found, { machine, place, finding });
+					if (row === undefined) return null;
+					const { decided: _, note: before, ...one } = row.body as unknown as Finding;
+					const held = before === undefined ? undefined : await tx.get(notes, { machine, note: before });
+					const drop = () => {
+						// Only while it is no more than what was kept: what went out, or was answered, stays.
+						const note = held?.body as unknown as Note | undefined;
+						if (note && note.messages.length === 1 && stateOf(note) === "draft" && !note.going)
+							tx.delete(notes, { machine, note: before! });
+					};
+					const put = (next: Partial<Finding>) => tx.put(found, { ...row, body: json({ ...one, ...next }) });
+					switch (does) {
+						case "keep": {
+							if (held !== undefined) return null;
+							const note = given as unknown as Note;
+							tx.put(notes, { machine, note: note.id, place, at: now, body: json(note) });
+							put({ decided: "kept", note: note.id });
+							return null;
+						}
+						case "drop":
+							drop();
+							put({ decided: "dropped" });
+							return null;
+						case "done": {
+							if (held !== undefined) {
+								const note = { ...(held.body as unknown as Note), settled: true };
+								tx.put(notes, { ...held, body: json(note) });
+							}
+							put({ decided: "done", ...(held ? { note: before } : {}) });
+							return null;
+						}
+						case "undo":
+							if (row && (row.body as unknown as Finding).decided === "done" && held !== undefined) {
+								const { settled: __, ...note } = held.body as unknown as Note;
+								tx.put(notes, { ...held, body: json(note) });
+								put({ decided: "kept", note: before });
+								return null;
+							}
+							drop();
+							put({});
+							return null;
+					}
+				}, ctx),
 			loop: ({ place, machine }, ctx) =>
 				self.tx(async (tx) => {
 					const named = query(Loops).where((l) => eq(l.place, place));
@@ -404,4 +590,18 @@ export function serveMarksStore(host: FacetHost<PiRoamPrincipal>): void {
 				}, ctx),
 		};
 	});
+}
+
+/** A pass that ended without its readers: what they found stands. */
+const over = (pass: Pass, now: number): Pass => ({
+	...pass,
+	state: "stopped",
+	ended: now,
+	readers: pass.readers.map((r) => (r.state === "reading" || r.state === "waiting" ? { ...r, state: "stopped" } : r)),
+});
+/** One can only be the same as another that is there, and that is not itself the same as a third. */
+function checked(one: Finding, check: Check, first: JsonValue | undefined): Check {
+	const { same: _, ...rest } = check;
+	const other = first as unknown as Finding | undefined;
+	return other && other.id !== one.id && !other.check?.same ? { ...rest, same: other.id } : rest;
 }

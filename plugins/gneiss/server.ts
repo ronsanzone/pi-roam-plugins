@@ -12,6 +12,8 @@ import {
 	invalid,
 	method,
 	obj,
+	oneOf,
+	opt,
 	type PiRoamPrincipal,
 	SessionId,
 	type Static,
@@ -44,6 +46,7 @@ import { messages } from "./messages.ts";
 import { MarksStore, serveMarksStore } from "./notes.ts";
 import { engineAt } from "./place-engine.ts";
 import { gneissPlugin } from "./plugin.ts";
+import type { Findings } from "./src/model/findings.ts";
 import { type Loop, type Ready, type Recipient, type Round, short } from "./src/model/loop.ts";
 import { type Anchor, type Kept, left, type MarkOp, type Note, type Spot, type Taken } from "./src/model/marks.ts";
 import type { Left, Opened } from "./src/ui/host.ts";
@@ -59,7 +62,10 @@ const Switches = gneissPlugin.thingValue(ToolsKind, "switches", {
 const Answered = gneissPlugin.local("answered", {
 	version: 1,
 	params: { session: SessionId },
-	members: { last: obj({ place: str(), count: int() }), tell: method(str()) },
+	members: {
+		last: obj({ place: str(), count: int(), tours: int(), films: int() }),
+		tell: method(obj({ place: str(), what: opt(oneOf("tour", "film")) })),
+	},
 });
 
 const engineFile = readFile(pluginFile("dist/engine.mjs"));
@@ -76,11 +82,15 @@ const unpack = <T>(packed: string): T => {
 
 export default defineFacet((host) => {
 	host.serve(Answered, (_params, self) => {
-		const last = self.writable({ place: "", count: 0 });
+		const last = self.writable({ place: "", count: 0, tours: 0, films: 0 });
 		return {
 			last: self.derive([last], ([now]) => now),
-			tell: async (place) => {
-				last.set({ place, count: last.value.count + 1 });
+			tell: async ({ place, what }) => {
+				const { count, tours, films } = last.value;
+				last.set({
+					...{ place, count: count + 1 },
+					...{ tours: tours + Number(what === "tour"), films: films + Number(what === "film") },
+				});
 				return null;
 			},
 		};
@@ -276,6 +286,7 @@ export default defineFacet((host) => {
 				const elsewhere = to.session !== here.session || to.conversation !== here.conversation;
 				return {
 					notes,
+					reading: (await store.findings(where, ctx)) as unknown as Findings,
 					...(loop ? { loop } : {}),
 					to: {
 						name: gone === undefined ? await nameOf(to, ctx) : "",
@@ -296,7 +307,7 @@ export default defineFacet((host) => {
 				// One without a word is the person's own: a colleague's change they are done with.
 				if (text) await toAgent({ to, text, data: data as unknown as Sent, requestId: key }, ctx);
 				await store.arrived({ ...where, key, now: Date.now() }, ctx);
-				await answered.tell(where.place, ctx);
+				await answered.tell({ place: where.place }, ctx);
 			};
 			/** A note by the short name an agent knows. */
 			const longName = async (at: Static<typeof LocationInput>, name: string, ctx: Ctx<PiRoamPrincipal>) =>
@@ -371,7 +382,7 @@ export default defineFacet((host) => {
 						ctx,
 					);
 					await store.asked({ ...held, key }, ctx);
-					await answered.tell(place, ctx);
+					await answered.tell({ place }, ctx);
 					return null;
 				},
 				finish: async (
@@ -461,7 +472,7 @@ export default defineFacet((host) => {
 					if (loop?.last?.key !== key || loop.last.arrived) return null;
 					if (back) await store.takeBack({ ...where, key }, ctx);
 					else await deliver(where, loop.last, ctx);
-					await answered.tell(place, ctx);
+					await answered.tell({ place }, ctx);
 					return null;
 				},
 				nudge: async ({ at, place, times }, ctx) => {
@@ -479,7 +490,7 @@ export default defineFacet((host) => {
 						ctx,
 					);
 					await store.touch({ ...where, nudge: times }, ctx);
-					await answered.tell(place, ctx);
+					await answered.tell({ place }, ctx);
 					return null;
 				},
 				looked: async ({ at, place, ready }, ctx) => {
@@ -520,7 +531,7 @@ export default defineFacet((host) => {
 						// One review for a branch: who asked first has it, and the others' word stands in it.
 						const from = await nameOf(own, ctx);
 						await store.touch({ ...where, also: { session, name: from, at: Date.now(), summary } as never }, ctx);
-						await answered.tell(place, ctx);
+						await answered.tell({ place }, ctx);
 						const others =
 							"This branch is in review already, asked for from another session. Your word stands there.";
 						return {
@@ -566,7 +577,7 @@ export default defineFacet((host) => {
 					};
 					const texts = said.map((s) => ({ note: all.find((n) => named(n.id, s.note))!.id, text: s.text }));
 					await store.ready({ ...where, loop: made as never, texts, now: Date.now() }, ctx);
-					await answered.tell(place, ctx);
+					await answered.tell({ place }, ctx);
 					const doubts = ready.claims.flatMap((c) =>
 						c.seen === "none"
 							? [
@@ -584,6 +595,43 @@ export default defineFacet((host) => {
 							: `${facts.files.length} files are ready to read. ${ending}`,
 					};
 				},
+				findings: async ({ at, place }, ctx) => {
+					await mayUse(at, ctx);
+					return store.findings({ machine: at.machine, place }, ctx);
+				},
+				chosen: async (_, ctx) => {
+					const { pass } = await store.chosen({}, ctx);
+					return pass === undefined ? {} : { pass };
+				},
+				passBegins: async ({ at, place, pass }, ctx) => {
+					await mayUse(at, ctx);
+					const begun = await store.passBegins({ machine: at.machine, place, pass, now: Date.now() }, ctx);
+					await answered.tell({ place }, ctx);
+					return begun;
+				},
+				passStep: async ({ at, quiet, ...step }, ctx) => {
+					if (principal.kind === "person")
+						throw forbidden("gneiss: only readers find", { message: messages.message("onlyReaders") });
+					await mayUse(at, ctx);
+					const done = await store.passStep({ machine: at.machine, ...step, now: Date.now() }, ctx);
+					if (!quiet) await answered.tell({ place: step.place }, ctx);
+					return done;
+				},
+				passStops: async ({ at, place, pass }, ctx) => {
+					await mayUse(at, ctx);
+					await store.passStops({ machine: at.machine, place, pass, now: Date.now() }, ctx);
+					await answered.tell({ place }, ctx);
+					return null;
+				},
+				decide: async ({ at, place, finding, does, note }, ctx) => {
+					if (principal.kind !== "person")
+						throw forbidden("gneiss: only a person decides", { message: messages.message("onlyPeople") });
+					await mayUse(at, ctx);
+					if (does === "keep" && note === undefined) throw invalid("args", "gneiss: kept as no note");
+					const given = { finding, does, ...(note === undefined ? {} : { note }) };
+					await store.decide({ machine: at.machine, place, ...given, now: Date.now() }, ctx);
+					return null;
+				},
 				askFilm: async ({ at, id, requestId }, ctx) => {
 					const brief = unpack<string>(await run(at, "filmBrief", JSON.stringify([id]), ctx));
 					await toAgent(
@@ -600,7 +648,7 @@ export default defineFacet((host) => {
 					const { wrong, place } = unpack<{ wrong: string[]; place: string }>(
 						await run(at, "keepFilm", JSON.stringify([id, film]), ctx),
 					);
-					if (wrong.length === 0) await answered.tell(place, ctx);
+					if (wrong.length === 0) await answered.tell({ place, what: "film" }, ctx);
 					return wrong;
 				},
 				askTour: async ({ at, id, requestId }, ctx) => {
@@ -619,7 +667,7 @@ export default defineFacet((host) => {
 					const { wrong, place } = unpack<{ wrong: string[]; place: string }>(
 						await run(at, "handInTour", JSON.stringify([id, given]), ctx),
 					);
-					if (wrong.length === 0) await answered.tell(place, ctx);
+					if (wrong.length === 0) await answered.tell({ place, what: "tour" }, ctx);
 					return wrong;
 				},
 				reply: async ({ at, note: name, text }, ctx) => {
@@ -632,7 +680,7 @@ export default defineFacet((host) => {
 						ctx,
 					);
 					if (place === undefined) throw invalid("args", "gneiss: that note was removed");
-					await answered.tell(place, ctx);
+					await answered.tell({ place }, ctx);
 					return null;
 				},
 			};

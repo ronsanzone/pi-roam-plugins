@@ -194,6 +194,12 @@ function Named({ session, conversation, route, spec, at: here }: At) {
 	return <Review {...found} conversation={conversation} name={spec} route={route} session={session} />;
 }
 
+const wanted = ({ kind, first, second, one }: Parameters<Host["offer"]>[1]) => ({
+	...{ kind, one: one === true },
+	...(first ? { first: { provider: first.provider, model: first.model } } : {}),
+	...(second ? { second: { provider: second.provider, model: second.model } } : {}),
+});
+
 function Review({
 	session,
 	conversation,
@@ -248,6 +254,24 @@ function Review({
 					now.current.held!.plain.engine({ at: now.current.at, name, args: JSON.stringify(args) }, ctx),
 				),
 			),
+		[act],
+	);
+
+	/** What only the session's worker can do, as its models are there. */
+	const ofModels = useCallback(
+		<T,>(
+			work: (
+				models: NonNullable<NonNullable<typeof now.current.drawer>["can"]["send"]>,
+				at: Location,
+				ctx: Parameters<Parameters<typeof act>[0]>[0],
+			) => Promise<unknown>,
+		): Promise<T> =>
+			act<T>(async (ctx) => {
+				const models = now.current.drawer?.can.send;
+				if (!models)
+					throw new Error("This session’s models are not up yet, or you may not use them. Try again in a moment.");
+				return work(models, now.current.at, ctx) as never;
+			}),
 		[act],
 	);
 
@@ -326,7 +350,10 @@ function Review({
 						: {};
 				const byPath = new Map(files.map((f) => [f.path, f]));
 				// Those on the very content that is there stand where they stand.
-				const moved = what.notes.flatMap(({ id, anchor }) => {
+				const found = what.reading.findings.flatMap(({ id, places: [lead] }) =>
+					lead ? [{ id, anchor: { kind: "lines" as const, part: "", ...lead, endLine: lead.line } }] : [],
+				);
+				const moved = [...what.notes, ...found].flatMap(({ id, anchor }) => {
 					if (anchor.kind !== "lines") return [];
 					const file = byPath.get(anchor.path);
 					const now = anchor.side === "old" ? file?.old : file?.now;
@@ -383,6 +410,22 @@ function Review({
 						ctx,
 					),
 				),
+			offer: (id, asked) => ofModels((models, at, ctx) => models.offer({ at, id, ...wanted(asked) }, ctx)),
+			readBy: (id, asked, pass) =>
+				ofModels((models, at, ctx) => models.readBy({ at, id, ...wanted(asked), pass }, ctx)),
+			async stopReading(place, { id: pass, session: whose }) {
+				await act((ctx) => now.current.held!.plain.passStops({ at: now.current.at, place, pass }, ctx));
+				// At once where it is this session's; another's hears of it at its next step.
+				if (whose === session)
+					await ofModels((models, _, ctx) => models.stopReading({ pass }, ctx)).catch(() => {});
+			},
+			decide: (place, finding, does, note) =>
+				act((ctx) =>
+					now.current.held!.plain.decide(
+						{ at: now.current.at, place, finding, does, ...(note ? { note: note as never } : {}) },
+						ctx,
+					),
+				),
 			again: (place, key, back) =>
 				act((ctx) => now.current.held!.plain.again({ at: now.current.at, place, key, back }, ctx)),
 			nudge: (place, times) =>
@@ -399,9 +442,9 @@ function Review({
 				let last: number | undefined;
 				return watchAnswered((answered) => {
 					if (!answered) return;
-					if (last !== undefined && answered.count !== last && answered.place === where)
+					if (last !== undefined && answered.films !== last && answered.place === where)
 						void engine<Film | null>("filmOf", id).then((film) => film && on(film));
-					last = answered.count;
+					last = answered.films;
 				});
 			},
 			askTour: (id) =>
@@ -410,9 +453,9 @@ function Review({
 				let last: number | undefined;
 				return watchAnswered((answered) => {
 					if (!answered) return;
-					if (last !== undefined && answered.count !== last && answered.place === where)
+					if (last !== undefined && answered.tours !== last && answered.place === where)
 						void engine<StandingTour | null>("tourOf", id).then((tour) => tour && on(tour));
-					last = answered.count;
+					last = answered.tours;
 				});
 			},
 			watchLeft(where, on) {
@@ -480,7 +523,21 @@ function Review({
 				if (readPlace(route.value).at !== to) route.go(placeOf(name, to));
 			},
 		}),
-		[id, spec, name, engine, left, act, conversation, watchDrawing, watchAnswered, watchBusy, watchWork],
+		[
+			id,
+			spec,
+			name,
+			engine,
+			left,
+			act,
+			ofModels,
+			session,
+			conversation,
+			watchDrawing,
+			watchAnswered,
+			watchBusy,
+			watchWork,
+		],
 	);
 	const host = useMemo<Host>(() => ({ ...fixed, dark, place: target }), [fixed, dark, target]);
 	const wait = (

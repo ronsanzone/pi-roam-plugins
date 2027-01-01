@@ -13,12 +13,13 @@ import { checkAtlas, type Drawn } from "../engine/atlas-model.ts";
 import type { Followed } from "../engine/follow.ts";
 import { isDocument } from "../model/blocks.ts";
 import type { Film } from "../model/film.ts";
+import { type Finding, type Findings, LIVE, noteText, type Offer, type Pass } from "../model/findings.ts";
 import type { Loop } from "../model/loop.ts";
 import { type Anchor, applyMark, type MarkOp, type Note, stateOf } from "../model/marks.ts";
 import { CLEARED, cleared, judge, type ReadState, type Since } from "../model/seen.ts";
 import type { StandingTour } from "../model/tour.ts";
 import type { Atlas, Facts, FileChange, Part, Review, Sym } from "../model/types.ts";
-import { type Drawing, type Left, type Opened, useHost, type Way } from "./host.ts";
+import { type Asked, type Drawing, type Left, type Opened, useHost, type Way } from "./host.ts";
 import { type, typed, typedName } from "./words.ts";
 
 export interface View {
@@ -36,6 +37,11 @@ export interface View {
 	layer?: string;
 	/** What the newest round says and changed, in place of a part. */
 	round?: boolean;
+	/** What fresh eyes found, over all of it: `list`, `ask` before they read, `left` what nobody read, or one finding's id. */
+	finds?: string;
+	/** The finding one came from to see its code, and where that is. */
+	from?: string;
+	at?: { line: number; side: "old" | "new" };
 	/** The page of the tour: 0 its opening, then a page per chapter, then what is left. */
 	tour?: number;
 	/** The last one been to, to go on from. */
@@ -133,6 +139,14 @@ interface Desk {
 	notes: Note[];
 	/** What became of a note's lines, for those whose code went on. */
 	followed: Record<string, Followed>;
+	/** What fresh eyes found, and who read what. */
+	finds: Findings;
+	/** What having it read would take. */
+	offer(asked: Asked): Promise<Offer>;
+	readBy(asked: Asked, pass: string): Promise<void>;
+	stopReading(pass: Pass): Promise<void>;
+	/** A word on a finding. What is kept is a note of this round from then on. */
+	decide(finding: Finding, does: "keep" | "drop" | "done" | "undo"): Promise<void>;
 	loop: Loop | undefined;
 	to: Left["to"];
 	/** Whether anything in this session is at work. */
@@ -320,6 +334,7 @@ export function Missing({ of }: { of: Review["source"]["missing"] }) {
 function Desk({
 	review,
 	notes: storedNotes,
+	reading: storedReading,
 	steps: storedSteps,
 	since: storedSince,
 	drawn,
@@ -339,6 +354,7 @@ function Desk({
 	const [older, setOlder] = useState(review.older === true);
 	const [view, setView] = useState<View>(again?.view ?? { jump: 0, tab: "contracts", step: 0, sequence: false });
 	const [kept, setKept] = useState(storedNotes);
+	const [finds, setFinds] = useState(storedReading);
 	const [loop, setLoop] = useState(storedLoop);
 	const [to, setTo] = useState(storedTo);
 	const [followed, setFollowed] = useState(storedFollowed);
@@ -355,7 +371,19 @@ function Desk({
 	// Written down at each change, as the next one may be up before this one is down.
 	const own = useRef<Held>(undefined);
 	useLayoutEffect(() => {
-		const loaded = { review, notes: kept, loop, to, followed, steps, since: storedSince, drawn, film, tour };
+		const loaded = {
+			review,
+			notes: kept,
+			reading: finds,
+			loop,
+			to,
+			followed,
+			steps,
+			since: storedSince,
+			drawn,
+			film,
+			tour,
+		};
 		own.current = { loaded, view, openNote, large, draft, finishing, left: Number.POSITIVE_INFINITY };
 		held.set(host.id, own.current);
 	});
@@ -372,6 +400,7 @@ function Desk({
 	}, [review]);
 	const taken = useCallback((left: Left) => {
 		setKept(left.notes);
+		setFinds(left.reading);
 		setLoop(left.loop);
 		setTo(left.to);
 	}, []);
@@ -519,7 +548,10 @@ function Desk({
 			const to = news ? { ...asked, tab: "since" as const } : asked;
 			setView((v) => ({
 				...v,
-				...(to.part ? { round: false } : {}),
+				...(to.part ? { round: false, finds: undefined } : {}),
+				at: undefined,
+				// From a finding to its code, and back.
+				from: to.part && v.finds && !/^(list|left|ask)/.test(v.finds) ? v.finds : undefined,
 				...to,
 				...(to.tour === undefined ? {} : { reached: to.tour }),
 				jump: v.jump + 1,
@@ -527,6 +559,13 @@ function Desk({
 		},
 		[index, states],
 	);
+	// Readers of another session tell this page nothing, and a link may miss a word: looked at while they are at it.
+	const live = finds.passes.some(LIVE);
+	useEffect(() => {
+		if (!live) return;
+		const timer = setInterval(() => !document.hidden && void look().catch(() => {}), 5_000);
+		return () => clearInterval(timer);
+	}, [live, look]);
 	// Newer code was asked for: in the part that is open, what is new of it comes up.
 	const seen = useRef(review.id);
 	// biome-ignore lint: when the review is another
@@ -669,6 +708,27 @@ function Desk({
 					...round,
 				}),
 			),
+		finds,
+		offer: (asked) => host.offer(review.id, asked),
+		readBy: (asked, pass) => settle(host.readBy(review.id, asked, pass)),
+		stopReading: (pass) => settle(host.stopReading(review.place, pass)),
+		decide(finding, does) {
+			const [lead] = finding.places;
+			const note: Note | undefined =
+				does === "keep" && lead
+					? {
+							id: crypto.randomUUID(),
+							anchor: {
+								...{ kind: "lines", part: index.partOf.get(lead.path) ?? "", path: lead.path, side: lead.side },
+								...{ line: lead.line, endLine: lead.line, quote: `${lead.quote}\n` },
+								...(lead.content ? { content: lead.content } : {}),
+							},
+							messages: [{ by: "me", text: noteText(finding), unsent: true }],
+						}
+					: undefined;
+			turn.current++;
+			return settle(host.decide(review.place, finding.id, does, note));
+		},
 		again: (back) => settle(host.again(review.place, loop!.last!.key, back)),
 		nudge: () => settle(host.nudge(review.place, loop?.nudged ?? 0)),
 		async showRound() {

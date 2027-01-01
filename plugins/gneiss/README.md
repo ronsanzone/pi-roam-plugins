@@ -20,6 +20,7 @@ Open **+ → Map** beside a session's chat. It shows all of the branch in the se
 - **Notes.** Point at a part, a link, a step, a function or lines; on a phone tap a line's number, and another to take all between. Notes wait until you press **Finish**, and follow their lines when the code changes. **Ask now** sends one as a question at once, and the agent changes nothing for it.
 - **Finish.** Choose **Changes requested** or **Approved**, and all your notes go as one message to the conversation the review belongs to: the one that asked for it, or else the one you opened it from. Approved ends the review and permits nothing: no merge, no push.
 - **The next round.** When the agent says it is ready, the map shows what became of each note and only the code that is new to you. What it says is checked against git: a note called fixed where nothing changed is marked, and edits no note asked for stand apart. Only you settle a note.
+- **Fresh eyes.** **Have it read by fresh eyes** sends the change to two models that did not write it, chosen from those of the session. They look for faults, and a third agent tries to refute each. You keep a finding, which makes it a note of your round, or say it is not a problem. When the code goes on, **Read what is new** says what is fixed and what is still there. They miss things, and the map says what they did not read: finding none is no proof. The check errs too, so what it refused stays in the list with its reason.
 - **Asking you for a review.** Tell an agent to ask for a review when it is done. A card in the chat then opens the map. Without being told, none asks.
 - **Tours and explainers.** The session's agent reads the repository and writes a tour for someone new to it, or a short animated explainer.
 
@@ -28,9 +29,10 @@ Functions and calls are read from TypeScript, JavaScript, Python, Go, Rust and J
 ## What goes where
 
 - Nothing calls a model until you press a button. Drawing a map sends up to 300,000 characters of the change to the session's model, new files that git does not ignore included. A question, a finished round, a tour or an explainer goes to the session's agent as your message, with what comes from the change marked as quoted.
+- Fresh eyes get the change and what they open of the repository, from git alone. They run nothing, change nothing and can open nothing outside the repository, whatever the code tells them. Files that git ignores, `.env` files and the usual key files are never sent; a secret in any other file goes along, as do new files that git does not ignore. The map says which models it goes to, how much and about what it costs before you press **Start**; the cost counts in the session's. A model that no conversation of the session uses gets an empty one of its own, in the archive, named "Reader".
 - Maps, tours and what was read from the code are in `~/.cache/gneiss` on the session's machine. What can be read again goes after a week unused; clones of pull requests' repositories stay.
 - The text of files you marked as read, and uncommitted work as it was looked at, is in `~/.local/share/gneiss` on that machine: it shows what changed since. 90 days after you last opened a review, its text goes the next time Gneiss tidies up: once a week, when you open any review. The marks stay. Your repository is only read.
-- Notes, rounds and read marks are in Pi's database, one set per branch. What you type and have not added is kept in your browser. A pull request from a branch of the same repository shares the branch's. Everyone who may use the machine shares them.
+- Notes, findings, rounds and read marks are in Pi's database, one set per branch. What you type and have not added is kept in your browser. A pull request from a branch of the same repository shares the branch's. Everyone who may use the machine shares them.
 
 ## Limits
 
@@ -38,6 +40,7 @@ Functions and calls are read from TypeScript, JavaScript, Python, Go, Rust and J
 - A branch in a shallow clone needs the commit it began at: fetch more when the page says so.
 - Pictures and drawn diagrams in a document are not drawn. One over 2 MB is shown as source only.
 - Another branch is another review, with its own notes.
+- Fresh eyes see the change and git's files, not installed packages, and run no test.
 - Only tried on a Mac so far.
 
 ## Work on it

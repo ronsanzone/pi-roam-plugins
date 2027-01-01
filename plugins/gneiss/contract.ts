@@ -19,12 +19,12 @@ import { gneissPlugin } from "./plugin.ts";
 const Ways = arr(obj({ path: str(), from: str(), to: str() }));
 
 export const Reviews = gneissPlugin.remote("reviews", {
-	version: 3,
+	version: 4,
 	params: { session: SessionId },
 	hostAddress: () => Server(),
 	admission: obj({}),
-	/** The place whose notes an answer last changed, and how many did. */
-	state: { answered: obj({ place: str(), count: int() }) },
+	/** The place something was left on last, and how many times that was; of these, how many tours and explainers. */
+	state: { answered: obj({ place: str(), count: int(), tours: int(), films: int() }) },
 	methods: {
 		/** One of the engine's functions (`src/engine/cli.ts`), its arguments as JSON. */
 		engine: method(
@@ -43,6 +43,10 @@ export const Reviews = gneissPlugin.remote("reviews", {
 					"filesOf",
 					"filmOf",
 					"tourOf",
+					"planOf",
+					"holdPass",
+					"briefOf",
+					"toolsOf",
 				),
 				args: str(),
 			}),
@@ -123,21 +127,64 @@ export const Reviews = gneissPlugin.remote("reviews", {
 		askTour: method(obj({ at: LocationInput, id: str(), requestId: str() })),
 		/** The agent's tour, or the places in it that were wrong; answers what is wrong with it, nothing when it is kept. */
 		handInTour: method(obj({ at: LocationInput, id: str(), given: unknown() }), arr(str())),
+		/** What readers found on a place, for the readers themselves: `Findings`. */
+		findings: method(obj({ at: LocationInput, place: str() }), unknown()),
+		/** The `Pass` that was begun last, for the models chosen then. */
+		chosen: method(obj({}), obj({ pass: opt(unknown()) })),
+		/** A reading begins, goes a step on, or is to stop: as `MarksStore` has them. The first two are the readers'. */
+		passBegins: method(obj({ at: LocationInput, place: str(), pass: unknown() }), obj({ refused: opt(str()) })),
+		passStep: method(
+			obj({
+				...{ at: LocationInput, place: str(), pass: str(), to: opt(unknown()), reader: opt(unknown()) },
+				found: arr(unknown()),
+				verdicts: arr(obj({ finding: str(), check: opt(unknown()), again: opt(unknown()) })),
+				unseen: arr(str()),
+				/** No more than a sign of life: nobody is told. */
+				quiet: bool(),
+			}),
+			obj({ stop: bool() }),
+		),
+		passStops: method(obj({ at: LocationInput, place: str(), pass: str() })),
+		/** A person's word on a finding; to keep it, with the `Note` it becomes. */
+		decide: method(
+			obj({
+				...{ at: LocationInput, place: str(), finding: str(), note: opt(unknown()) },
+				does: oneOf("keep", "drop", "done", "undo"),
+			}),
+		),
 		/** The agent's answer. */
 		reply: method(obj({ at: LocationInput, place: opt(str()), note: str(), text: str() })),
 	},
 });
 
-/** The map being drawn, on the session's worker: the only place a session's models are. */
+const Chosen = opt(obj({ provider: str(), model: str() }));
+const Asked = {
+	at: LocationInput,
+	id: str(),
+	/** As `Pass.kind`. */
+	kind: oneOf("first", "rest", "new", "check"),
+	first: Chosen,
+	second: Chosen,
+	/** One model is to do. */
+	one: bool(),
+};
+/** What the session's models are asked without its agent, on its worker: the only place they are. */
 export const Drawings = gneissPlugin.remote("drawings", {
-	version: 1,
+	version: 2,
 	params: { session: SessionId },
 	hostAddress: ({ session }) => Session({ session }),
 	admission: obj({}),
 	/** `Drawing` of src/ui/host.ts, or null. */
 	state: { now: unknown() },
-	methods: { draw: method(obj({ at: LocationInput, id: str() })) },
-	ticks: { read: { gives: ["now"] }, send: { gives: ["draw"] } },
+	methods: {
+		draw: method(obj({ at: LocationInput, id: str() })),
+		/** What having the change read would take: `Offer` of src/model/findings.ts. No model is asked. */
+		offer: method(obj(Asked), unknown()),
+		/** Has it read, as the offer said. Under the same name it is begun once. */
+		readBy: method(obj({ ...Asked, pass: str() })),
+		stopReading: method(obj({ pass: str() })),
+	},
+	ticks: { read: { gives: ["now"] }, send: { gives: ["draw", "offer", "readBy", "stopReading"] } },
 });
 
 /** What a person said on the map, as it stands in the transcript. */

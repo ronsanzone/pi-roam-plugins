@@ -16,20 +16,32 @@ import {
 	str,
 	unknown,
 	until,
+	withTicks,
 } from "@earendil-works/pi-roam/v1";
-import { conversationId, conversationKey, type LocationInput } from "@earendil-works/pi-roam/v1/harness";
+import {
+	type ConversationKey,
+	conversationId,
+	conversationKey,
+	type LocationInput,
+} from "@earendil-works/pi-roam/v1/harness";
+import { SessionModels } from "@earendil-works/pi-roam/v1/providers";
 import {
 	admitBySessionAccess,
+	type ConversationId,
 	chord,
+	defineDoc,
 	defineExtension,
 	defineTask,
 	parseStreamingJson,
+	recordUsage,
+	type TaskId,
 	WorkerRuntime,
 } from "@earendil-works/pi-roam/v1/worker";
 import {
 	answered,
 	defineTool,
 	HarnessPlugins,
+	type OpenHarness,
 	SessionHarness,
 	SessionSettings,
 	Shows,
@@ -39,7 +51,40 @@ import {
 import { Drawings, Reviews, SWITCHES, ToolsKind } from "./contract.ts";
 import { placeOf } from "./place.ts";
 import { gneissPlugin } from "./plugin.ts";
+import { type Ask, hold, type PassInput, PassTask, prepare, Read } from "./readers.ts";
+import type { Model, Pass } from "./src/model/findings.ts";
 import type { Drawing } from "./src/ui/host.ts";
+
+/** Which task each reading is, to stop it. */
+const Passes = defineDoc<{ tasks: Record<string, number> }>({
+	kind: gneissPlugin.id("passes"),
+	version: 1,
+	scope: "session",
+	initial: () => ({ tasks: {} }),
+	checkpointWhen: () => true,
+});
+/**
+ * A worker has only the models that a conversation of its session is set to. One that reads and is no conversation's own
+ * gets an empty one, put away: it says nothing there and nobody talks to it.
+ */
+const Seats = defineDoc<{ of: Record<string, number> }>({
+	kind: gneissPlugin.id("seats"),
+	version: 1,
+	scope: "session",
+	initial: () => ({ of: {} }),
+	checkpointWhen: () => true,
+});
+const Anchor = defineTask<null, { phase: "done" }, null>({
+	name: gneissPlugin.id("anchor"),
+	version: 1,
+	initial: () => ({ phase: "done" }),
+	phases: {
+		done: (_task, runtime, context) =>
+			runtime.commit(() => ({ status: "terminal", outcome: { status: "completed", result: null } }), context),
+	},
+	abort: (_task, runtime, context) =>
+		runtime.commit(() => ({ status: "terminal", outcome: { status: "aborted" } }), context),
+});
 
 /** The drawing this session has under way or did last. */
 const Now = gneissPlugin.local("now", {
@@ -93,6 +138,11 @@ const Draw = defineTask<Input, { phase: "ask" }, null>({
 					await put({ id, state: "drawing", drawn: parseStreamingJson(json) });
 				}
 				const answer = await stream.result();
+				// What it cost counts, whatever it drew.
+				await runtime.commit(async (tx) => {
+					await recordUsage(tx, runtime.conversationId, "models", `${provider}/${name}`, answer.usage);
+					return undefined;
+				}, context);
 				const call = answer.content.find((c) => c.type === "toolCall");
 				if (call === undefined) throw new Error(answer.errorMessage ?? "The model answered without a map.");
 				await engine("keepAtlas", [id, call.arguments]);
@@ -118,23 +168,125 @@ export default defineFacet((host, self) => {
 			},
 		};
 	});
-	self.contribute(HarnessPlugins, [defineExtension({ name: gneissPlugin.id("tasks"), tasks: [Draw] })]);
+	self.contribute(HarnessPlugins, [
+		defineExtension({ name: gneissPlugin.id("tasks"), tasks: [Draw, Read, PassTask, Anchor] }),
+	]);
 	host.serve(
 		Drawings,
 		({ session }, _principal, _admitted, self) => {
 			const harness = self.registry(SessionHarness);
 			const settings = self.registry(SessionSettings);
 			const now = self.get(Now, {});
+			type Scope = Parameters<Parameters<typeof chord>[0]>[0];
+			/** The session as it is set up: its harness, its main conversation and that one's model. */
+			const opened = async (ctx: Scope) => {
+				const open = (await until(harness, (h) => h !== undefined, ctx))!;
+				const set = await until(settings, (s) => s?.known === true, ctx);
+				if (set?.known !== true) throw invalid("args", "gneiss: no session settings");
+				const chosen = set.conversations.get(set.main)?.model ?? set.model;
+				if (chosen === null)
+					throw invalid("args", "gneiss: this session has no model yet. Choose one in the chat.");
+				await open.ready(ctx);
+				return { open, set, chosen };
+			};
+			const prepared = async (asked: Ask, ctx: Scope) => {
+				const { open, set, chosen } = await opened(ctx);
+				const info = await until(open.objects!.here.info, () => true, ctx);
+				const offered = await ctx.get(SessionModels, { workspace: info.workspace, agents: "own" });
+				const models = (await withTicks(offered, "worker")!.list({}, ctx)).flatMap(({ provider, models }) =>
+					models.map((m) => ({ provider, ...m })),
+				);
+				return { open, set, ...(await prepare(session, asked, chosen, models, ctx)) };
+			};
+			/** Has the worker hold a model that no conversation here is set to. */
+			const seat = async (
+				{ provider, model, name }: Model,
+				open: OpenHarness,
+				main: ConversationKey,
+				ctx: Scope,
+			) => {
+				const now = () => settings.value as Extract<NonNullable<typeof settings.value>, { known: true }>;
+				const is = (m: { provider: string; model: string } | null | undefined) =>
+					m?.provider === provider && m.model === model;
+				if (is(now().model) || [...now().conversations.values()].some((c) => is(c.model))) return;
+				const id = await open.durable.commit(async (tx) => {
+					const { of } = await tx.doc(Seats);
+					const key = `${provider}/${model}`;
+					if (of[key] !== undefined) return of[key] as ConversationId;
+					const at = { ownership: { kind: "conversation" }, conversationId: conversationId(main) } as const;
+					const anchor = await tx.createTask(Anchor, null, { ...at, background: true });
+					const made = (await tx.createConversation({ ownership: { kind: "task", taskId: anchor } })).id;
+					of[key] = made as number;
+					return made;
+				}, ctx);
+				const agent = open.objects?.agent;
+				const spawn = agent && withTicks(agent, "spawn");
+				if (!spawn) throw new Error(`This session's agents may not use a second model, so ${name} can't read.`);
+				const conversation = conversationKey(id);
+				const choice = { provider, model, thinking: "medium" } as never;
+				const add = (as: string) => spawn.addAgent({ conversation, name: as, model: choice, tools: [] }, ctx);
+				if (now().conversations.get(conversation)?.name === undefined)
+					await add(`Reader, ${name}`).catch((error) => {
+						if (!/name/i.test(String(error))) throw error;
+						return add(`Reader, ${name} ${conversation}`);
+					});
+				await until(settings, () => is(now().conversations.get(conversation)?.model), ctx);
+				await withTicks(agent, "archive")?.archiveAgent({ conversation, archived: true }, ctx);
+			};
 			return {
 				now: () => now.drawing,
+				offer: async (asked, ctx) => (await prepared(asked as Ask, ctx)).offer as never,
+				readBy: async ({ pass: id, ...asked }, ctx) => {
+					const { open, set, offer, place, scope, since, most } = await prepared(asked as Ask, ctx);
+					const { first, plan } = offer;
+					let { second, alone } = offer;
+					await seat(first!, open, set.main, ctx);
+					if (second)
+						await seat(second, open, set.main, ctx).catch((error: Error) => {
+							alone = error.message;
+							second = undefined;
+						});
+					const reviews = await ctx.get(Reviews, { session });
+					const { code } = await hold(session, asked.at, asked.id, id, ctx);
+					const at = Date.now();
+					const pass: Pass = {
+						...{ id, kind: asked.kind, at, session, code, scope, first: first!, readers: [], state: "reading" },
+						...(second ? { second } : {}),
+						...(alone ? { alone } : {}),
+						...{
+							touched: at,
+							read: asked.kind === "check" ? [] : plan.slices.flat(),
+							left: plan.left,
+							unseen: [],
+						},
+					};
+					const { refused } = await reviews.passBegins({ at: asked.at, place, pass: pass as never }, ctx);
+					if (refused !== undefined) throw invalid("args", `gneiss: ${refused}`);
+					await open.durable.commit(async (tx) => {
+						const { tasks } = await tx.doc(Passes);
+						if (tasks[id] !== undefined) return;
+						const input: PassInput = {
+							...{ session, at: asked.at, id: asked.id, place, pass: id, kind: asked.kind, first: first!, most },
+							...(second ? { second } : {}),
+							...(since ? { since } : {}),
+							slices: plan.slices,
+						};
+						tasks[id] = (await tx.createTask(PassTask, input, {
+							ownership: { kind: "conversation" },
+							conversationId: conversationId(set.main),
+							background: true,
+						})) as number;
+					}, ctx);
+					return null;
+				},
+				stopReading: async ({ pass }, ctx) => {
+					const { open } = await opened(ctx);
+					const task = (await open.durable.snapshot(Passes, ctx))?.tasks[pass];
+					if (task !== undefined) await open.durable.abortTask(task as TaskId, ctx);
+					return null;
+				},
 				draw: async ({ at, id }, ctx) => {
-					const open = (await until(harness, (h) => h !== undefined, ctx))!;
-					const set = await until(settings, (s) => s?.known === true, ctx);
-					if (set?.known !== true) throw invalid("args", "gneiss: no session settings");
-					const chosen = set.conversations.get(set.main)?.model ?? set.model;
-					if (chosen === null)
-						throw invalid("args", "gneiss: this session has no model yet. Choose one in the chat.");
-					await open.ready(ctx);
+					const { open, set, chosen } = await opened(ctx);
 					await now.put({ id, state: "drawing" }, ctx);
 					await open.durable.commit(
 						(tx) =>

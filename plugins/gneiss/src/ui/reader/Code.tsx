@@ -163,7 +163,10 @@ export function Code({
 		const lines = note?.kind === "lines" && note.path === view.path ? note : undefined;
 		const line = symbol
 			? firstLine(symbol, index.file.get(symbol.path)!.hunks)
-			: lines && lineNow(patches.get(key(lines.path))!, lines, newIn(lines.path) !== undefined);
+			: lines
+				? lineNow(patches.get(key(lines.path))!, lines, newIn(lines.path) !== undefined)
+				: view.at &&
+					lineNow(patches.get(key(view.path))!, { side: view.at.side, endLine: view.at.line } as Lines, false);
 		const timer = setTimeout(
 			() =>
 				viewer.current?.scrollTo(
@@ -172,10 +175,13 @@ export function Code({
 								type: "line",
 								id: view.path!,
 								lineNumber: line,
-								side: symbol?.change === "removed" || lines?.side === "old" ? "deletions" : "additions",
+								side:
+									symbol?.change === "removed" || (lines ?? view.at)?.side === "old"
+										? "deletions"
+										: "additions",
 								align: "start",
 								// Above a note, the code it is about.
-								offset: lines ? 150 : 64,
+								offset: lines || view.at ? 150 : 64,
 								behavior: "smooth-auto",
 							}
 						: { type: "item", id: view.path!, align: "start", behavior: "smooth-auto" },
@@ -241,7 +247,13 @@ export function Code({
 					onLineSelectionEnd: (range: SelectedLineRange | null, context: { item: { id: string } }) =>
 						pick(context.item.id, range),
 					loadDiffFiles: async (diff) => {
-						const both = await host.files(review.id, diff.name, newIn(diff.name)?.from);
+						const news = newIn(diff.name);
+						// Where nothing of it is new, the whole change is shown, from where that began.
+						const both = await host.files(
+							review.id,
+							diff.name,
+							news?.patch === undefined ? undefined : news.from,
+						);
 						return {
 							oldFile: { name: diff.prevName ?? diff.name, contents: both.old },
 							newFile: { name: diff.name, contents: both.new },

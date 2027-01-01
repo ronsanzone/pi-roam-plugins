@@ -124,7 +124,7 @@
       "pluginName": "ronsanzone.gneiss",
       "packageName": "@ronsanzone/pi-roam-plugin-gneiss",
       "title": "Gneiss",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "description": "Shows a large code change as a map of its architecture, with its flows, contracts and code, and lets the session's agent answer notes on it.",
       "icon": "layers",
       "iconSvg": "plugins/gneiss/icon.svg",
