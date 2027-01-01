@@ -7,11 +7,11 @@ import {
 } from "@pierre/diffs";
 import { CodeView, type CodeViewHandle, useWorkerPool, WorkerPoolContextProvider } from "@pierre/diffs/react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Anchor } from "../../model/marks.ts";
+import type { Anchor, Note } from "../../model/marks.ts";
 import type { Since } from "../../model/seen.ts";
 import type { Sym } from "../../model/types.ts";
 import { useHost } from "../host.ts";
-import { floats } from "../notes/Panel.tsx";
+import { floats, TOUCH } from "../notes/Panel.tsx";
 import { Thread } from "../notes/Thread.tsx";
 import { useDesk } from "../state.tsx";
 
@@ -66,10 +66,24 @@ export const OPTIONS = {
  * them since they were read.
  */
 const patches = new Map<string, FileDiffMetadata>();
-export function Code({ paths, split, since: only = false }: { paths: string[]; split: boolean; since?: boolean }) {
+export function Code({
+	paths,
+	split,
+	since: only = false,
+	head,
+	apart,
+}: {
+	paths: string[];
+	split: boolean;
+	since?: boolean;
+	/** What stands above all of it, and goes with it. */
+	head?: ReactNode;
+	/** A word at the files of these paths. */
+	apart?: { paths: string[]; says: string };
+}) {
 	const { review, index, view, go, read, since, markRead, notes, openNote, annotate } = useDesk();
 	const shown = notes.find((n) => n.id === openNote);
-	const floating = shown !== undefined && floats(shown, index.file);
+	const floating = shown !== undefined && floats(shown, index.file, view.round && !view.part);
 	// Held once shown: read by now, a file's new edits stay what they were.
 	const news = useRef(new Map<string, Since>());
 	if (only) for (const path of paths) if (since.has(path)) news.current.set(path, since.get(path)!);
@@ -115,11 +129,12 @@ export function Code({ paths, split, since: only = false }: { paths: string[]; s
 			const file = index.file.get(path)!;
 			const all = notes.filter((n) => n.anchor.kind === "lines" && n.anchor.path === path);
 			// Among the new edits only the notes on them; the others are in the whole change.
-			const mine = newIn(path) ? all.filter((n) => lineNow(patches.get(key(path))!, n.anchor as Lines) > 0) : all;
+			const spot = (n: Note) => lineNow(patches.get(key(path))!, n.anchor as Lines, newIn(path) !== undefined);
+			const mine = all.filter((n) => !newIn(path) || spot(n) > 0);
 			const collapsed = opened.has(path)
 				? false
 				: read.has(path) || (!newIn(path) && (file.noise !== undefined || file.add + file.del > 4000));
-			const state = `${collapsed} ${key(path)} ${mine.map((n) => n.id).join()}`;
+			const state = `${collapsed} ${key(path)} ${mine.map((n) => `${n.id}:${spot(n)}`).join()}`;
 			const last = versions.current.get(path);
 			const version = last?.key === state ? last.version : (last?.version ?? 0) + 1;
 			versions.current.set(path, { key: state, version });
@@ -131,7 +146,7 @@ export function Code({ paths, split, since: only = false }: { paths: string[]; s
 				version,
 				annotations: mine.map((n) => ({
 					side: (n.anchor as Lines).side === "old" ? "deletions" : "additions",
-					lineNumber: lineNow(patches.get(key(path))!, n.anchor as Lines),
+					lineNumber: spot(n),
 					metadata: { note: n.id },
 				})),
 			};
@@ -147,7 +162,7 @@ export function Code({ paths, split, since: only = false }: { paths: string[]; s
 		const lines = note?.kind === "lines" && note.path === view.path ? note : undefined;
 		const line = symbol
 			? firstLine(symbol, index.file.get(symbol.path)!.hunks)
-			: lines && lineNow(patches.get(key(lines.path))!, lines);
+			: lines && lineNow(patches.get(key(lines.path))!, lines, newIn(lines.path) !== undefined);
 		const timer = setTimeout(
 			() =>
 				viewer.current?.scrollTo(
@@ -169,6 +184,26 @@ export function Code({ paths, split, since: only = false }: { paths: string[]; s
 		return () => clearTimeout(timer);
 	}, [view.jump, all, ready, paths]);
 
+	// Chosen by touch: what is chosen is said, and another tap makes it longer, before one writes.
+	const [picked, setPicked] = useState<{ id: string; range: SelectedLineRange } | null>(null);
+	const pick = (id: string, range: SelectedLineRange | null) => {
+		if (!range) return setPicked(null);
+		if (!TOUCH()) return note(id, range);
+		const side = range.endSide ?? range.side;
+		const one = range.start === range.end;
+		if (one && picked?.id === id && (picked.range.endSide ?? picked.range.side) === side) {
+			const ends = [picked.range.start, picked.range.end, range.start];
+			const longer = { start: Math.min(...ends), end: Math.max(...ends), side, endSide: side } as SelectedLineRange;
+			setPicked({ id, range: longer });
+			viewer.current?.setSelectedLines({ id, range: longer });
+			return;
+		}
+		setPicked({ id, range });
+	};
+	const unpick = () => {
+		setPicked(null);
+		viewer.current?.clearSelectedLines();
+	};
 	const note = (path: string, range: SelectedLineRange) => {
 		const diff = patches.get(key(path))!;
 		const old = (range.endSide ?? range.side) === "deletions";
@@ -181,62 +216,86 @@ export function Code({ paths, split, since: only = false }: { paths: string[]; s
 			line,
 			endLine,
 			quote: quote(diff, old, line, endLine),
+			// Among the new edits the old side is what was read, not what the change began with.
+			...(old && newIn(path)?.from ? { content: newIn(path)!.from! } : {}),
 		});
+		unpick();
 	};
 
-	if (!ready || !all) return <div className="code" />;
+	if (!ready || !all) return <div className="code">{head}</div>;
 	return (
-		<CodeView<Meta>
-			ref={viewer}
-			className="code"
-			items={items}
-			options={{
-				...OPTIONS,
-				...colors,
-				diffStyle: split ? "split" : "unified",
-				enableGutterUtility: true,
-				enableLineSelection: true,
-				onGutterUtilityClick: (range: SelectedLineRange, context: { item: { id: string } }) =>
-					note(context.item.id, range),
-				loadDiffFiles: async (diff) => {
-					const both = await host.files(review.id, diff.name, newIn(diff.name)?.from);
-					return {
-						oldFile: { name: diff.prevName ?? diff.name, contents: both.old },
-						newFile: { name: diff.name, contents: both.new },
-					};
-				},
-			}}
-			renderHeaderMetadata={(item) => (
-				<>
-					{newIn(item.id) && <New of={newIn(item.id)!} />}
-					<label className="readbox">
-						<input
-							type="checkbox"
-							checked={read.has(item.id)}
-							onChange={(e) => {
-								setOpened((s) => new Set([...s].filter((p) => p !== item.id)));
-								markRead([item.id], e.target.checked);
-							}}
-						/>
-						Read
-					</label>
-				</>
+		<div className="pick">
+			<CodeView<Meta>
+				ref={viewer}
+				className="code"
+				items={items}
+				options={{
+					...OPTIONS,
+					...colors,
+					diffStyle: split ? "split" : "unified",
+					enableGutterUtility: true,
+					enableLineSelection: true,
+					onGutterUtilityClick: (range: SelectedLineRange, context: { item: { id: string } }) =>
+						TOUCH() ? pick(context.item.id, range) : note(context.item.id, range),
+					onLineSelectionEnd: (range: SelectedLineRange | null, context: { item: { id: string } }) =>
+						pick(context.item.id, range),
+					loadDiffFiles: async (diff) => {
+						const both = await host.files(review.id, diff.name, newIn(diff.name)?.from);
+						return {
+							oldFile: { name: diff.prevName ?? diff.name, contents: both.old },
+							newFile: { name: diff.name, contents: both.new },
+						};
+					},
+				}}
+				{...(head ? { renderCodeViewHeader: () => head } : {})}
+				renderHeaderMetadata={(item) => (
+					<>
+						{apart?.paths.includes(item.id) && <span className="newin">{apart.says}</span>}
+						{newIn(item.id) && <New of={newIn(item.id)!} />}
+						<label className="readbox">
+							<input
+								type="checkbox"
+								checked={read.has(item.id)}
+								onChange={(e) => {
+									setOpened((s) => new Set([...s].filter((p) => p !== item.id)));
+									markRead([item.id], e.target.checked);
+								}}
+							/>
+							Read
+						</label>
+					</>
+				)}
+				renderHeaderPrefix={(item) => (
+					<button
+						type="button"
+						className="fold"
+						aria-label="Fold"
+						data-shut={items.find((i) => i.id === item.id)?.collapsed || undefined}
+						onClick={() =>
+							setOpened((s) => toggled(s, item.id, items.find((i) => i.id === item.id)?.collapsed ?? false))
+						}
+					/>
+				)}
+				renderAnnotation={(...args) => (
+					<Thread id={args[0].metadata.note} open={openNote === args[0].metadata.note && !floating} inline />
+				)}
+			/>
+			{picked && (
+				<div className="picked">
+					<span>
+						{picked.range.start === picked.range.end
+							? `Line ${picked.range.start}`
+							: `Lines ${Math.min(picked.range.start, picked.range.end)}–${Math.max(picked.range.start, picked.range.end)}`}
+					</span>
+					<button type="button" onClick={unpick}>
+						Cancel
+					</button>
+					<button type="button" className="main" onClick={() => note(picked.id, picked.range)}>
+						Add note
+					</button>
+				</div>
 			)}
-			renderHeaderPrefix={(item) => (
-				<button
-					type="button"
-					className="fold"
-					aria-label="Fold"
-					data-shut={items.find((i) => i.id === item.id)?.collapsed || undefined}
-					onClick={() =>
-						setOpened((s) => toggled(s, item.id, items.find((i) => i.id === item.id)?.collapsed ?? false))
-					}
-				/>
-			)}
-			renderAnnotation={(...args) => (
-				<Thread id={args[0].metadata.note} open={openNote === args[0].metadata.note && !floating} inline />
-			)}
-		/>
+		</div>
 	);
 	function toggled(s: Set<string>, id: string, shut: boolean): Set<string> {
 		const next = new Set(s);
@@ -295,17 +354,13 @@ export function quote(diff: FileDiffMetadata, old: boolean, from: number, to: nu
 	const lines = numbered(diff, old);
 	return Array.from({ length: to - from + 1 }, (_, i) => lines.get(from + i) ?? "").join("");
 }
-/** Where a note's lines are by now: the nearest place that reads the same. Over the file when they are gone. */
-function lineNow(diff: FileDiffMetadata, { side, line, endLine, quote }: Lines): number {
+/** The line of a diff a note stands under. Not shown, it is the nearest that is, or with `only` none. */
+function lineNow(diff: FileDiffMetadata, { side, endLine }: Lines, only: boolean): number {
 	const lines = numbered(diff, side === "old");
-	const long = endLine - line;
+	if (lines.has(endLine)) return endLine;
+	if (only) return 0;
 	let best = 0;
-	for (const start of lines.keys()) {
-		if (best && Math.abs(start + long - endLine) >= Math.abs(best - endLine)) continue;
-		let text = "";
-		for (let i = 0; i <= long; i++) text += lines.get(start + i) ?? "";
-		if (text === quote) best = start + long;
-	}
+	for (const line of lines.keys()) if (!best || Math.abs(line - endLine) < Math.abs(best - endLine)) best = line;
 	return best;
 }
 
@@ -361,7 +416,7 @@ export function Contracts({ symbols }: { symbols: Sym[] }) {
 							className="quiet"
 							onClick={() => annotate({ kind: "symbol", part: index.partOf.get(s.path)!, symbol: s.id })}
 						>
-							Ask
+							Note
 						</button>
 					</div>
 				);

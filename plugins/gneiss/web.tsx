@@ -23,11 +23,11 @@ import viewUrl from "./dist/view.JS?url";
 import workerUrl from "./dist/worker.JS?url";
 import { messages } from "./messages.ts";
 import { placeOf, readPlace } from "./place.ts";
+import { readyCard } from "./ready-card.tsx";
 import type { Film } from "./src/model/film.ts";
-import type { Note } from "./src/model/marks.ts";
 import { judge, type Since, type Step } from "./src/model/seen.ts";
 import type { StandingTour } from "./src/model/tour.ts";
-import type { Drawing, Host, Opened } from "./src/ui/host.ts";
+import type { Drawing, Host, Left, Opened } from "./src/ui/host.ts";
 import { MapPane } from "./web-token.ts";
 
 const { useCallback, useEffect, useMemo, useRef, useState } = React;
@@ -124,6 +124,9 @@ function useTold<T>(value: T): (on: (value: T) => void) => () => void {
 	}, []);
 }
 
+/** How many maps are up: one that is being read is never led elsewhere by what an agent does. */
+const open = { count: 0 };
+
 function MapPaneView({ session, conversation, route }: SidePartProps<string | undefined>) {
 	const { t } = useMessages(messages);
 	// Pi leaves the place of the pane that has the focus alone, so ours goes where the agent shows it by itself.
@@ -140,16 +143,55 @@ function MapPaneView({ session, conversation, route }: SidePartProps<string | un
 			</div>
 		);
 	const { review } = readPlace(route.value);
+	const at = where.chosen;
+	if (review.startsWith(NAMED))
+		return <Named at={at} conversation={conversation} key={review} route={route} session={session} spec={review} />;
 	return (
 		<Review
-			at={where.chosen}
+			at={at}
 			conversation={conversation}
-			key={`${where.chosen.machine} ${where.chosen.folder} ${review}`}
+			key={`${at.machine} ${at.folder} ${review}`}
+			name={review}
 			route={route}
 			session={session}
 			spec={review}
 		/>
 	);
+}
+
+/** A review by its id: it may be of another folder than the one this conversation works in, such as a thread's. */
+const NAMED = "review:";
+type At = { at: Location; spec: string } & Pick<
+	SidePartProps<string | undefined>,
+	"session" | "conversation" | "route"
+>;
+function Named({ session, conversation, route, spec, at: here }: At) {
+	const { t } = useMessages(messages);
+	const reviews = useHeld(Reviews, { session }, ["answered"] as const);
+	const held = reviews.kind === "ready" ? reviews.held : undefined;
+	const { overlap } = useAction();
+	const [found, setFound] = useState<{ at: Location; spec: string } | string>();
+	useEffect(() => {
+		if (!held) return;
+		let over = false;
+		void overlap((ctx) => held.plain.whereIs({ review: spec.slice(NAMED.length) }, ctx)).then((done) => {
+			if (over) return;
+			if (done.kind === "failed") return setFound(done.error);
+			const { at, spec: change } = done.value as { at?: Location; spec?: string };
+			setFound(at && change !== undefined ? { at, spec: change } : t("noReview"));
+		});
+		return () => {
+			over = true;
+		};
+	}, [held, overlap, spec, t]);
+	if (found === undefined || typeof found === "string")
+		return (
+			<div className="gneiss">
+				<div className="wait">{found ?? t("loading")}</div>
+			</div>
+		);
+	void here;
+	return <Review {...found} conversation={conversation} name={spec} route={route} session={session} />;
 }
 
 function Review({
@@ -158,12 +200,15 @@ function Review({
 	at,
 	route,
 	spec,
+	name,
 }: {
 	session: SidePartProps<string>["session"];
 	conversation: SidePartProps<string>["conversation"];
 	at: Location;
 	route: SidePartProps<string | undefined>["route"];
 	spec: string;
+	/** As the address has it: `spec`, or the review's id. */
+	name: string;
 }) {
 	const { t } = useMessages(messages);
 	const reviews = useHeld(Reviews, { session }, ["answered"] as const);
@@ -185,7 +230,17 @@ function Review({
 	);
 	const engine = useCallback(
 		async <T,>(
-			name: "open" | "peek" | "since" | "hold" | "patchesOf" | "filesOf" | "filmOf" | "tourOf",
+			name:
+				| "open"
+				| "peek"
+				| "since"
+				| "hold"
+				| "holdContents"
+				| "follow"
+				| "patchesOf"
+				| "filesOf"
+				| "filmOf"
+				| "tourOf",
 			...args: unknown[]
 		): Promise<T> =>
 			unpack<T>(
@@ -196,9 +251,10 @@ function Review({
 		[act],
 	);
 
-	const notes = useCallback(
-		(place: string) => act<Note[]>((ctx) => now.current.held!.plain.notes({ at: now.current.at, place }, ctx)),
-		[act],
+	const left = useCallback(
+		(place: string) =>
+			act<Left>((ctx) => now.current.held!.plain.left({ at: now.current.at, place, conversation }, ctx)),
+		[act, conversation],
 	);
 
 	const watchDrawing = useTold((drawer?.data.now ?? null) as Drawing | null);
@@ -208,12 +264,15 @@ function Review({
 		agent.kind === "ready" &&
 		agent.held.data.conversations.rows.find((row) => row.conversation === conversation)?.run.kind === "busy";
 	const watchBusy = useTold(busy);
+	// One that gave the work away is at rest itself while another is at it.
+	const atWork = agent.kind === "ready" && agent.held.data.conversations.rows.some((row) => row.run.kind === "busy");
+	const watchWork = useTold(atWork);
 
 	const { at: place } = readPlace(route.value);
 	// An address as an older version wrote it can't be reloaded: write it anew.
 	useEffect(() => {
-		if (route.value !== undefined && route.value !== placeOf(spec, place)) route.go(placeOf(spec, place));
-	}, [route, place, spec]);
+		if (route.value !== undefined && route.value !== placeOf(name, place)) route.go(placeOf(name, place));
+	}, [route, place, name]);
 	// Where the page itself just went is no order to go there.
 	const own = useRef<string | undefined>(undefined);
 	const [target, setTarget] = useState<{ at: string } | undefined>(place ? { at: place } : undefined);
@@ -223,21 +282,29 @@ function Review({
 
 	const dark = useDark();
 	const root = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		open.count++;
+		return () => void open.count--;
+	}, []);
 	const id = `${session} ${conversation} ${at.machine} ${at.folder} ${spec}`;
 	const fixed = useMemo<Omit<Host, "dark" | "place">>(
 		() => ({
 			id,
 			spec,
 			review: async () => {
-				const opened = await engine<Omit<Opened, "notes" | "steps" | "since">>("open", spec);
+				const opened = await engine<Omit<Opened, "notes" | "steps" | "since" | "followed" | "loop" | "to">>(
+					"open",
+					spec,
+				);
 				const { id, place, source, facts } = opened.review;
 				const { files } = facts;
-				const { notes, steps } = await unpack<{ notes: Note[]; steps: Step[] }>(
+				const { steps, ...what } = await unpack<Left & { steps: Step[] }>(
 					await act<string>((ctx) =>
 						now.current.held!.plain.kept(
 							{
 								...{ at: now.current.at, id, place, repo: source.repoKey, was: source.was },
 								paths: files.flatMap((f) => (f.oldPath ? [f.path, f.oldPath] : [f.path])),
+								conversation,
 							},
 							ctx,
 						),
@@ -246,9 +313,32 @@ function Review({
 				const { ask, fresh, loose } = judge(files, steps, place);
 				const since =
 					ask.length || loose.length
-						? await engine<Record<string, Since>>("since", id, { ask, fresh, loose })
+						? await engine<Record<string, Since>>("since", id, { ask, fresh, loose }).catch((error) => {
+								// The review opens all the same, and nothing counts as read for it.
+								console.error("gneiss: what was read could not be compared", error);
+								return Object.fromEntries(
+									ask.map(({ path }): [string, Since] => [
+										path,
+										{ state: "changed", add: 0, del: 0, why: "lost" },
+									]),
+								);
+							})
 						: {};
-				return { ...opened, notes, steps, since };
+				const byPath = new Map(files.map((f) => [f.path, f]));
+				// Those on the very content that is there stand where they stand.
+				const moved = what.notes.flatMap(({ id, anchor }) => {
+					if (anchor.kind !== "lines") return [];
+					const file = byPath.get(anchor.path);
+					const now = anchor.side === "old" ? file?.old : file?.now;
+					return now !== undefined && anchor.content === now ? [] : [{ id, anchor }];
+				});
+				const followed = moved.length
+					? await engine<Opened["followed"]>("follow", id, moved).catch((error) => {
+							console.error("gneiss: notes could not be followed", error);
+							return {};
+						})
+					: {};
+				return { ...opened, ...what, steps, since, followed };
 			},
 			goTo: (to) => now.current.route.go(placeOf(to, undefined)),
 			patches: (id, paths) => engine("patchesOf", id, paths),
@@ -280,11 +370,29 @@ function Review({
 			watchDrawing: (id, on) => watchDrawing((drawing) => drawing?.id === id && on(drawing)),
 			ask: (id, where, note) =>
 				act((ctx) =>
-					now.current.held!.plain.send(
-						{ at: now.current.at, id, place: where, note: note.id, requestId: uuidv7() },
+					now.current.held!.plain.ask({ at: now.current.at, id, place: where, note, conversation }, ctx),
+				),
+			holdContent: (id, content) =>
+				void engine("holdContents", id, [content]).catch((error) =>
+					console.error("gneiss: what a note is on could not be kept", error),
+				),
+			finish: ({ review: { id, place, atlas }, ...round }) =>
+				act((ctx) =>
+					now.current.held!.plain.finish(
+						{ at: now.current.at, id, place, spec, title: atlas.title, conversation, ...round },
 						ctx,
 					),
 				),
+			again: (place, key, back) =>
+				act((ctx) => now.current.held!.plain.again({ at: now.current.at, place, key, back }, ctx)),
+			nudge: (place, times) =>
+				act((ctx) => now.current.held!.plain.nudge({ at: now.current.at, place, times }, ctx)),
+			looked: (place, ready) =>
+				void act((ctx) => now.current.held!.plain.looked({ at: now.current.at, place, ready }, ctx)).catch(
+					() => {},
+				),
+			watchWork,
+			left,
 			askFilm: (id) =>
 				act((ctx) => now.current.held!.plain.askFilm({ at: now.current.at, id, requestId: uuidv7() }, ctx)),
 			watchFilm(id, where, on) {
@@ -307,12 +415,11 @@ function Review({
 					last = answered.count;
 				});
 			},
-			watchMarks(where, on) {
+			watchLeft(where, on) {
 				let last: number | undefined;
 				return watchAnswered((answered) => {
 					if (!answered) return;
-					if (last !== undefined && answered.count !== last && answered.place === where)
-						void notes(where).then(on);
+					if (last !== undefined && answered.count !== last && answered.place === where) on();
 					last = answered.count;
 				});
 			},
@@ -370,10 +477,10 @@ function Review({
 				if (to === own.current) return;
 				own.current = to;
 				const { route } = now.current;
-				if (readPlace(route.value).at !== to) route.go(placeOf(spec, to));
+				if (readPlace(route.value).at !== to) route.go(placeOf(name, to));
 			},
 		}),
-		[id, spec, engine, notes, act, watchDrawing, watchAnswered, watchBusy],
+		[id, spec, name, engine, left, act, conversation, watchDrawing, watchAnswered, watchBusy, watchWork],
 	);
 	const host = useMemo<Host>(() => ({ ...fixed, dark, place: target }), [fixed, dark, target]);
 	const wait = (
@@ -408,6 +515,7 @@ export default defineFacet((_host, self) => {
 			},
 		}),
 	]);
+	readyCard(self, () => open.count === 0);
 	entryRenderer(self, SentNote, ({ entry }) => (
 		<div data-gneiss-sent="">
 			<div style={{ color: "var(--semantic-color-text-secondary)" }}>{entry.data.about}</div>
@@ -416,7 +524,7 @@ export default defineFacet((_host, self) => {
 					{entry.data.quote}
 				</pre>
 			) : null}
-			<div>{entry.data.text}</div>
+			<div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{entry.data.text}</div>
 		</div>
 	));
 	switchesPage(self, ToolsKind, {

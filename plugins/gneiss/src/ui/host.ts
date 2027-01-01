@@ -1,6 +1,8 @@
 import type { WorkerInitializationRenderOptions } from "@pierre/diffs/react";
 import { type ComponentType, createContext, useContext } from "react";
+import type { Followed } from "../engine/follow.ts";
 import type { Film } from "../model/film.ts";
+import type { Loop } from "../model/loop.ts";
 import type { MarkOp, Note } from "../model/marks.ts";
 import type { Since, Step } from "../model/seen.ts";
 import type { StandingTour } from "../model/tour.ts";
@@ -16,9 +18,25 @@ export interface Drawing {
 }
 
 export type Way = Pick<Step, "path" | "from" | "to">;
-export interface Opened {
-	review: Review;
+/** What is left on a review, by people and agents. */
+export interface Left {
 	notes: Note[];
+	loop?: Loop;
+	/** Where a round goes. */
+	to: {
+		name: string;
+		/** Why it can't go there. */
+		gone?: string;
+		/** The conversation this page is in, when that is another. */
+		here?: string;
+		/** It is of this session, so the page knows whether it works. */
+		ours: boolean;
+	};
+}
+export interface Opened extends Left {
+	review: Review;
+	/** Where notes on lines are by now, for those whose code went on. */
+	followed: Record<string, Followed>;
 	steps: Step[];
 	/** What of it is new since it was read, for files read once and not as they are now. */
 	since: Record<string, Since>;
@@ -47,16 +65,35 @@ export interface Host {
 	drawsAlone: boolean;
 	/** The drawing under way, told at once and at each step. */
 	watchDrawing(id: string, on: (drawing: Drawing) => void): () => void;
-	/** Puts the last thing said to a model. The answer comes through `watchMarks`; `onText` is it being written, where that shows. */
-	ask(id: string, place: string, note: Note, onText: (text: string) => void): Promise<unknown>;
+	/** Sends what is written in a note by itself, as a question. */
+	ask(id: string, place: string, note: string): Promise<unknown>;
+	/** Keeps what a note is written on, so that it can be found when the code went on. */
+	holdContent(id: string, content: string): void;
+	finish(round: {
+		review: Review;
+		key: string;
+		expect: number;
+		verdict: "changes" | "approved";
+		word: string;
+		notes: string[];
+		newer: boolean;
+		foreign: boolean;
+		here: boolean;
+	}): Promise<unknown>;
+	again(place: string, key: string, back: boolean): Promise<unknown>;
+	nudge(place: string, times: number): Promise<unknown>;
+	looked(place: string, ready: number): void;
+	/** Whether anything in this session is at work: its agent, or one it gave the work to. */
+	watchWork(on: (busy: boolean) => void): () => void;
 	/** Has the explainer written. It comes through `watchFilm`. */
 	askFilm(id: string, place: string): Promise<unknown>;
 	watchFilm(id: string, place: string, on: (film: Film) => void): () => void;
 	/** Has the tour written. It comes through `watchTour`. */
 	askTour(id: string, place: string): Promise<unknown>;
 	watchTour(id: string, place: string, on: (tour: StandingTour) => void): () => void;
-	/** Notes changed by another than this page: an answer. */
-	watchMarks(place: string, on: (notes: Note[]) => void): () => void;
+	left(place: string): Promise<Left>;
+	/** Something was left by another than this page: an answer, a claim, a round that arrived. */
+	watchLeft(place: string, on: () => void): () => void;
 	/** Told when the code of `review` is no longer what it was; again at the next look when `on` fails. */
 	watchCode(review: Review, on: () => Promise<void>): () => void;
 	/** A button with no more than a picture, as the host has them. */

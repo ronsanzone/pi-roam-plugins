@@ -10,12 +10,15 @@ import {
 	useState,
 } from "react";
 import { checkAtlas, type Drawn } from "../engine/atlas-model.ts";
+import type { Followed } from "../engine/follow.ts";
 import type { Film } from "../model/film.ts";
-import { type Anchor, applyMark, type MarkOp, type Message, type Note } from "../model/marks.ts";
+import type { Loop } from "../model/loop.ts";
+import { type Anchor, applyMark, type MarkOp, type Note, stateOf } from "../model/marks.ts";
 import { CLEARED, cleared, judge, type ReadState, type Since } from "../model/seen.ts";
 import type { StandingTour } from "../model/tour.ts";
 import type { Atlas, Facts, FileChange, Part, Review, Sym } from "../model/types.ts";
-import { type Drawing, type Opened, useHost, type Way } from "./host.ts";
+import { type Drawing, type Left, type Opened, useHost, type Way } from "./host.ts";
+import { type, typed, typedName } from "./words.ts";
 
 export interface View {
 	part?: string;
@@ -29,6 +32,8 @@ export interface View {
 	step: number;
 	sequence: boolean;
 	layer?: string;
+	/** What the newest round says and changed, in place of a part. */
+	round?: boolean;
 	/** The page of the tour: 0 its opening, then a page per chapter, then what is left. */
 	tour?: number;
 	/** The last one been to, to go on from. */
@@ -80,7 +85,15 @@ function indexOf(facts: Facts, atlas: Atlas): Index {
 export function homeOf(anchor: Anchor, index: Index): string | undefined {
 	if (anchor.kind === "lines") return index.partOf.get(anchor.path);
 	if (anchor.kind === "symbol") return index.partOf.get(anchor.symbol.split("#")[0]!);
-	return index.part.has(anchor.part) ? anchor.part : undefined;
+	if (index.part.has(anchor.part) || anchor.kind !== "part")
+		return index.part.has(anchor.part) ? anchor.part : undefined;
+	// The part that has most of its files by now.
+	const count = new Map<string, number>();
+	for (const file of anchor.files ?? []) {
+		const part = index.partOf.get(file);
+		if (part) count.set(part, (count.get(part) ?? 0) + 1);
+	}
+	return [...count].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
 interface Desk {
@@ -114,8 +127,22 @@ interface Desk {
 	/** What is new in files that changed since they were read. */
 	since: Map<string, Since>;
 	markRead(paths: string[], read: boolean): void;
-	/** Those said, and the one being started. */
+	/** Those said, and the one being started; those on lines where their lines are by now. */
 	notes: Note[];
+	/** What became of a note's lines, for those whose code went on. */
+	followed: Record<string, Followed>;
+	loop: Loop | undefined;
+	to: Left["to"];
+	/** Whether anything in this session is at work. */
+	working: boolean;
+	/** Notes written for the next round. */
+	drafts: Note[];
+	finish(round: { key: string; verdict: "changes" | "approved"; word: string; here: boolean }): Promise<void>;
+	/** Looks again at what is left. */
+	again(back: boolean): Promise<void>;
+	nudge(): Promise<void>;
+	/** Shows the newest code with what the agent says of it. */
+	showRound(): Promise<void>;
 	/** Starts a note, or opens the one that is there. */
 	annotate(anchor: Anchor, question?: string): void;
 	openNote: string | undefined;
@@ -123,11 +150,25 @@ interface Desk {
 	/** The size asked for the open note; until then it is as suits the screen. */
 	large: boolean | undefined;
 	setLarge(large: boolean): void;
-	say(id: string, text: string, asked?: Message["asked"]): void;
-	dropNote(id: string): void;
-	/** Answers being written, by note. */
-	writing: Map<string, string>;
+	/** Whether the end of the round is open. */
+	finishing: boolean;
+	setFinishing(finishing: boolean): void;
+	/** Writes in a note, for the next round. */
+	write(id: string, text: string): void;
+	/** What could not be kept, and the note whose words are still there. */
+	trouble: { says: string; note?: Note } | undefined;
+	forget(): void;
+	/** Sends what is written in a note now, or `text`, as a question. Fails when it did not arrive. */
+	ask(id: string, text?: string): Promise<void>;
+	change(op: MarkOp): void;
+	/** What is typed into a note and not added goes by this name, whatever becomes of its lines. */
+	nameOf(id: string): string;
 }
+
+const contentOf = (file: FileChange | undefined, side: "old" | "new") => {
+	const content = side === "old" ? file?.old : file?.now;
+	return content === undefined ? {} : { content };
+};
 
 const DeskContext = createContext<Desk | null>(null);
 export const useDesk = () => useContext(DeskContext)!;
@@ -150,6 +191,7 @@ interface Held {
 	openNote: string | undefined;
 	large: boolean | undefined;
 	draft: Note | undefined;
+	finishing: boolean;
 	/** When it went; of one still there, never. */
 	left: number;
 }
@@ -164,6 +206,8 @@ export function DeskProvider({ children }: { children: ReactNode }) {
 	});
 	const [loaded, setLoaded] = useState<Opened | string | null>(again?.loaded ?? null);
 	const [newer, setNewer] = useState<number>();
+	const up = useRef(false);
+	up.current = loaded !== null && typeof loaded !== "string";
 	const refresh = useCallback(
 		() =>
 			host.review().then(
@@ -171,7 +215,11 @@ export function DeskProvider({ children }: { children: ReactNode }) {
 					setNewer(undefined);
 					setLoaded(now);
 				},
-				(error: Error) => setLoaded(error.message),
+				(error: Error) => {
+					// What is there stays, with what is half written on it.
+					if (up.current) throw error;
+					setLoaded(error.message);
+				},
 			),
 		[host.review],
 	);
@@ -184,8 +232,9 @@ export function DeskProvider({ children }: { children: ReactNode }) {
 		if (!shown) return;
 		let over = false;
 		const stop = host.watchCode(shown.review, async () => {
-			const { review } = await host.review();
-			if (over) return;
+			const found = await host.review().catch(() => undefined);
+			if (over || !found) return;
+			const { review } = found;
 			// Put back as it was, there is nothing to say.
 			const same = review.id === shown.review.id;
 			setNewer(same ? undefined : Math.max(1, differing(shown.review.facts, review.facts)));
@@ -221,7 +270,7 @@ export function DeskProvider({ children }: { children: ReactNode }) {
 								Show everything
 							</button>
 						)}
-						<button type="button" className="quiet" onClick={refresh}>
+						<button type="button" className="quiet" onClick={() => void refresh().catch(() => {})}>
 							Look again
 						</button>
 					</div>
@@ -275,6 +324,9 @@ function Desk({
 	newer,
 	show,
 	again,
+	followed: storedFollowed,
+	loop: storedLoop,
+	to: storedTo,
 	children,
 }: Opened & { again: Held | undefined; newer: number | undefined; show(): Promise<void>; children: ReactNode }) {
 	const host = useHost();
@@ -283,6 +335,9 @@ function Desk({
 	const [older, setOlder] = useState(review.older === true);
 	const [view, setView] = useState<View>(again?.view ?? { jump: 0, tab: "contracts", step: 0, sequence: false });
 	const [kept, setKept] = useState(storedNotes);
+	const [loop, setLoop] = useState(storedLoop);
+	const [to, setTo] = useState(storedTo);
+	const [followed, setFollowed] = useState(storedFollowed);
 	const [steps, setSteps] = useState(storedSteps);
 	const [film, setFilm] = useState(storedFilm);
 	const [filmState, setFilmState] = useState<Desk["filmState"]>(storedFilm ? "there" : "none");
@@ -291,11 +346,13 @@ function Desk({
 	const [draft, setDraft] = useState(again?.draft);
 	const [openNote, setOpenNote] = useState(again?.openNote);
 	const [large, setLarge] = useState(again?.large);
+	const [trouble, setTrouble] = useState<Desk["trouble"]>();
+	const [finishing, setFinishing] = useState(again?.finishing ?? false);
 	// Written down at each change, as the next one may be up before this one is down.
 	const own = useRef<Held>(undefined);
 	useLayoutEffect(() => {
-		const loaded = { review, notes: kept, steps, since: storedSince, drawn, film, tour };
-		own.current = { loaded, view, openNote, large, draft, left: Number.POSITIVE_INFINITY };
+		const loaded = { review, notes: kept, loop, to, followed, steps, since: storedSince, drawn, film, tour };
+		own.current = { loaded, view, openNote, large, draft, finishing, left: Number.POSITIVE_INFINITY };
 		held.set(host.id, own.current);
 	});
 	useEffect(
@@ -304,13 +361,30 @@ function Desk({
 		},
 		[host.id],
 	);
-	const [writing, setWriting] = useState<Map<string, string>>(new Map());
 
 	useEffect(() => {
 		setAtlas(review.atlas);
 		setOlder(review.older === true);
 	}, [review]);
-	useEffect(() => setKept(storedNotes), [storedNotes]);
+	const taken = useCallback((left: Left) => {
+		setKept(left.notes);
+		setLoop(left.loop);
+		setTo(left.to);
+	}, []);
+	// Answers cross: only the last one asked for counts, and none asked for before something was written here.
+	const turn = useRef(0);
+	const look = useCallback(async () => {
+		const mine = ++turn.current;
+		const left = await host.left(review.place);
+		if (mine === turn.current) taken(left);
+	}, [host.left, review.place, taken]);
+	// Code takes a while to read, so what is left on it may have moved on since: asked again, not taken from there.
+	useEffect(() => {
+		setFollowed(storedFollowed);
+		look().catch(() => {});
+	}, [storedFollowed, look]);
+	const [working, setWorking] = useState(false);
+	useEffect(() => host.watchWork(setWorking), [host.watchWork]);
 	useEffect(() => setSteps(storedSteps), [storedSteps]);
 	// Newer code may have moved away from a tour that stood, or from an explainer.
 	useEffect(() => {
@@ -337,7 +411,10 @@ function Desk({
 		setTourState("writing");
 		host.askTour(review.id, review.place).catch((error: Error) => setTourState({ failed: error.message }));
 	}, [host.askTour, review.id, review.place]);
-	useEffect(() => host.watchMarks(review.place, setKept), [host.watchMarks, review.place]);
+	useEffect(
+		() => host.watchLeft(review.place, () => void look().catch(() => {})),
+		[host.watchLeft, review.place, look],
+	);
 
 	const draw = useCallback(() => {
 		setOlder(false);
@@ -407,11 +484,25 @@ function Desk({
 		[host.read, review, steps, storedSince],
 	);
 	const mark = useCallback(
-		(op: MarkOp) => {
-			setKept((now) => applyMark(now, op));
-			return host.mark(review.place, op);
+		async (op: MarkOp) => {
+			turn.current++;
+			let was: Note | undefined;
+			setKept((now) => {
+				was = now.find((n) => n.id === op.note);
+				return applyMark(now, op);
+			});
+			try {
+				await host.mark(review.place, op);
+			} catch (error) {
+				// Not as if it were kept: as it was before.
+				const before = was;
+				setKept((now) => [...now.filter((n) => n.id !== op.note), ...(before ? [before] : [])]);
+				throw error;
+			} finally {
+				void look().catch(() => {});
+			}
 		},
-		[host.mark, review.place],
+		[host.mark, review.place, look],
 	);
 
 	const go = useCallback(
@@ -422,7 +513,13 @@ function Desk({
 				asked.tab === "contracts" &&
 				index.part.get(asked.part)?.files.some((f) => states.get(f) === "changed");
 			const to = news ? { ...asked, tab: "since" as const } : asked;
-			setView((v) => ({ ...v, ...to, ...(to.tour === undefined ? {} : { reached: to.tour }), jump: v.jump + 1 }));
+			setView((v) => ({
+				...v,
+				...(to.part ? { round: false } : {}),
+				...to,
+				...(to.tour === undefined ? {} : { reached: to.tour }),
+				jump: v.jump + 1,
+			}));
 		},
 		[index, states],
 	);
@@ -463,29 +560,57 @@ function Desk({
 	useEffect(() => host.onPlace(at), [at]);
 
 	// A note goes with the part it was opened on.
-	const reading = view.part !== undefined;
+	const reading = view.part !== undefined || view.round === true;
 	useEffect(() => {
 		if (!reading) setOpenNote(undefined);
 	}, [reading]);
 
-	const notes = draft ? [...kept, draft] : kept;
-	const say = (note: Note, text: string, asked?: Message["asked"]) => {
-		const message: Message = { by: "me", text, ...(asked ? { asked } : {}) };
-		setDraft(undefined);
-		const said = mark({ do: "say", note: note.id, anchor: note.anchor, message });
-		if (!asked) return;
-		const show = (words: string | undefined) =>
-			setWriting((all) => {
-				const next = new Map(all);
-				words === undefined ? next.delete(note.id) : next.set(note.id, words);
-				return next;
-			});
-		said
-			.then(() => host.ask(review.id, review.place, { ...note, messages: [...note.messages, message] }, show))
-			.catch((error: Error) =>
-				mark({ do: "say", note: note.id, message: { by: "model", text: `Not sent: ${error.message}` } }),
-			)
-			.finally(() => show(undefined));
+	const notes = useMemo(
+		() =>
+			(draft ? [...kept, draft] : kept).map((note) => {
+				const at = followed[note.id];
+				if (!at || note.anchor.kind !== "lines") return note;
+				const { path, side, line, endLine } = at;
+				// Kept as it was written: followed from there each time, an edit taken back brings it back.
+				return { ...note, anchor: { ...note.anchor, path, side, line, endLine } };
+			}),
+		[kept, draft, followed],
+	);
+	/** As it is kept, not where it is by now. */
+	const noteOf = (id: string) => [...kept, ...(draft ? [draft] : [])].find((n) => n.id === id)!;
+	const write = (note: Note, text: string) => {
+		if (draft?.id === note.id) setDraft(undefined);
+		if (note.anchor.kind === "lines" && note.anchor.content) host.holdContent(review.id, note.anchor.content);
+		return mark({ do: "write", note: note.id, anchor: note.anchor, text });
+	};
+	/** What was typed stays on this device until Pi has it. */
+	const done = (note: Note, text: string) => {
+		const name = typedName(review.place, note.anchor);
+		if (typed(name).trim() === text) type(name, "");
+	};
+	const ask = async (note: Note, text?: string) => {
+		if (text !== undefined)
+			try {
+				await write(note, text);
+				done(note, text);
+			} catch (error) {
+				if (!note.messages.length) setDraft(note);
+				throw error;
+			}
+		try {
+			await host.ask(review.id, review.place, note.id);
+		} finally {
+			// Sent or not, as Pi has it.
+			await look().catch(() => {});
+		}
+	};
+	const drafts = kept.filter((n) => stateOf(n) === "draft" && !n.going);
+	const settle = async (work: Promise<unknown>) => {
+		try {
+			await work;
+		} finally {
+			await look().catch(() => {});
+		}
 	};
 
 	const desk: Desk = {
@@ -521,25 +646,74 @@ function Desk({
 		since,
 		markRead,
 		notes,
-		annotate(anchor, question) {
-			const there = notes.find((n) => JSON.stringify(n.anchor) === JSON.stringify(anchor));
+		followed,
+		loop,
+		to,
+		working,
+		drafts,
+		finish: ({ key, ...round }) =>
+			settle(
+				host.finish({
+					...{ review, key, expect: loop?.round ?? 0, notes: drafts.map((n) => n.id), newer: newer !== undefined },
+					// A pull request no agent here asked about is a colleague's.
+					foreign: review.source.kind === "pr" && loop?.asked !== true,
+					...round,
+				}),
+			),
+		again: (back) => settle(host.again(review.place, loop!.last!.key, back)),
+		nudge: () => settle(host.nudge(review.place, loop?.nudged ?? 0)),
+		async showRound() {
+			const at = loop?.ready?.at;
+			await show();
+			go({ round: true, part: undefined, symbol: undefined, path: undefined, tour: undefined, flow: undefined });
+			if (at !== undefined) host.looked(review.place, at);
+		},
+		annotate(given, question) {
+			const file = given.kind === "lines" ? index.file.get(given.path) : undefined;
+			const anchor: Anchor =
+				given.kind === "lines"
+					? { ...given, ...(given.content ? {} : contentOf(file, given.side)) }
+					: given.kind === "part"
+						? { ...given, files: index.part.get(given.part)?.files.slice(0, 50) ?? [] }
+						: given;
+			const name = typedName(review.place, anchor);
+			const there = notes.find((n) => typedName(review.place, n.anchor) === name && stateOf(n) !== "settled");
 			const note = there ?? { id: crypto.randomUUID(), anchor, messages: [] };
 			setOpenNote(note.id);
 			setLarge(undefined);
-			if (question && !note.messages.length) say(note, question, "ask");
+			if (question && !note.messages.length) void ask(note, question).catch(() => {});
 			else if (!there) setDraft(note);
 		},
 		openNote,
 		large,
+		finishing,
+		setFinishing,
 		setLarge,
 		setOpenNote(id) {
 			setOpenNote(id);
 			setLarge(undefined);
 			if (id !== draft?.id) setDraft(undefined);
 		},
-		say: (id, text, asked) => say(notes.find((n) => n.id === id)!, text, asked),
-		dropNote: (id) => void mark({ do: "drop", note: id }),
-		writing,
+		write(id, text) {
+			const note = noteOf(id);
+			write(note, text).then(
+				() => done(note, text),
+				() => {
+					type(typedName(review.place, note.anchor), text, note.anchor);
+					setOpenNote((now) => (now === id ? undefined : now));
+					setTrouble({
+						says: "Your note could not be saved. The words are still here",
+						note,
+					});
+				},
+			);
+		},
+		ask: (id, text) => ask(noteOf(id), text),
+		change: (op) =>
+			void mark(op).catch(() => setTrouble({ says: "That could not be saved, so the note is as it was" })),
+		trouble,
+		forget: () => setTrouble(undefined),
+		nameOf: (id) => typedName(review.place, noteOf(id)?.anchor),
 	};
 	return <DeskContext value={desk}>{children}</DeskContext>;
 }

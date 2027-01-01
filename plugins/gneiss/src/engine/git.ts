@@ -50,7 +50,7 @@ export function piped(
 	});
 }
 
-const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+export const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
 type Found = Omit<ReviewSource, "store" | "repoKey" | "missing"> & Pick<ReviewSource, "missing">;
 
@@ -117,7 +117,7 @@ export async function resolveSource(repo: string, spec: string): Promise<ReviewS
 	const now = await snapshot(repo, store);
 	const clean = head ? (await git(repo, "rev-parse", `${head}^{tree}`)).trim() : EMPTY_TREE;
 	// Left out of the snapshot is uncommitted too: better said with nothing to show than not said.
-	const dirty = now.tree !== clean;
+	const dirty = now.tree !== clean || (!head && now.missing.length > 0);
 	if (!head && !dirty) throw new Error("There is nothing in this repository yet.");
 	const missing = now.missing.length ? { missing: now.missing } : {};
 	const start = head ? await startOf(repo, head, on) : EMPTY_TREE;

@@ -1,11 +1,13 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Find } from "./Find.tsx";
+import { Finish } from "./Finish.tsx";
 import { Foot } from "./Foot.tsx";
 import { Player } from "./film/Player.tsx";
 import { type Host, HostContext } from "./host.ts";
 import { type Hover, Map_ } from "./map/Map.tsx";
 import { floats, Panel } from "./notes/Panel.tsx";
 import { Tray } from "./notes/Thread.tsx";
+import { Round } from "./Round.tsx";
 import { CodeWorkers } from "./reader/Code.tsx";
 import { Reader } from "./reader/Reader.tsx";
 import { Story } from "./Story.tsx";
@@ -14,7 +16,20 @@ import { Beside, Onward, Words } from "./tour/Tour.tsx";
 import { Caption, Sequence } from "./Walk.tsx";
 
 function App() {
-	const { atlas, index, view: asked, go, walk, film, tour, notes, openNote } = useDesk();
+	const {
+		review,
+		atlas,
+		index,
+		view: asked,
+		go,
+		walk,
+		film,
+		tour,
+		notes,
+		openNote,
+		finishing,
+		setFinishing,
+	} = useDesk();
 	// A map drawn again may not have the part that was open.
 	const view = asked.part && !index.part.has(asked.part) ? { ...asked, part: undefined } : asked;
 	const [hover, setHover] = useState<Hover>({});
@@ -23,7 +38,8 @@ function App() {
 	const [tall, setTall] = useState(false);
 	const [watching, setWatching] = useState(false);
 	const flow = atlas.flows.find((f) => f.id === view.flow);
-	const touring = tour !== null && view.tour !== undefined && !view.part;
+	const round = view.round === true && !view.part;
+	const touring = tour !== null && view.tour !== undefined && !view.part && !round;
 
 	// Keys count while something in here has the focus: beside a chat they are the chat's.
 	const key = (e: KeyboardEvent) => {
@@ -35,8 +51,8 @@ function App() {
 		if (e.metaKey || e.ctrlKey || e.altKey) return;
 		if (e.key === "Escape")
 			return go(
-				view.part
-					? { part: undefined, symbol: undefined, path: undefined }
+				view.part || round
+					? { part: undefined, symbol: undefined, path: undefined, round: false }
 					: view.tour !== undefined
 						? { tour: undefined }
 						: view.flow
@@ -83,7 +99,7 @@ function App() {
 			ref={root}
 			tabIndex={-1}
 			data-tall={tall || undefined}
-			data-reading={view.part ? true : undefined}
+			data-reading={view.part || round ? true : undefined}
 			data-touring={touring ? (view.tour === 0 ? "opening" : "chapter") : undefined}
 			onKeyDown={key}
 			onClick={(e) => {
@@ -105,23 +121,22 @@ function App() {
 						<button type="button" onClick={() => setFinding(true)}>
 							Find <kbd>/</kbd>
 						</button>
-						<button type="button" onClick={() => setTray(!tray)}>
-							Notes {notes.filter((n) => n.messages.length).length || ""}
-						</button>
 					</div>
 					<Caption hover={hover} />
 				</div>
-				{note && floats(note, index.file) && <Panel key={note.id} note={note} onTall={setTall} />}
-				{tray && (
-					<div className="float">
-						<Tray close={() => setTray(false)} />
-					</div>
-				)}
+				{note && floats(note, index.file, round) && <Panel key={note.id} note={note} onTall={setTall} />}
 			</div>
 			{touring && <Beside />}
 			{touring && <Onward />}
 			{view.part && <Reader />}
-			{!touring && <Foot />}
+			{round && <Round key={review.id} />}
+			<Foot only={touring} tray={() => setTray(!tray)} finish={() => setFinishing(!finishing)} />
+			{tray && (
+				<div className="over-all">
+					<Tray close={() => setTray(false)} />
+				</div>
+			)}
+			{finishing && <Finish close={() => setFinishing(false)} />}
 			{watching && film && (
 				<Player
 					close={() => {

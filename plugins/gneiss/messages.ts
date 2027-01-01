@@ -15,5 +15,12 @@ export const messages = gneissPlugin.messages({
 		onlyPeople: "Only a person sends notes.",
 		mayNotSend: "You may not send to this session's agent.",
 		noMachine: "Needs Use on this machine.",
+		noReview: "This review is not there any more.",
+		cardReady: "Said a change is ready for review",
+		cardReadying: "Checking the change for review",
+		cardReadyMany: (count: number) => (count === 1 ? "Said a change is ready" : `Said ${count} changes are ready`),
+		cardFirst: "Review",
+		cardAgain: (round: number) => `Round ${round}`,
+		cardOpen: "Open review",
 	},
 });

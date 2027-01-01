@@ -67,6 +67,7 @@ export function Words() {
 	const parts = partsOf(chapter.code, index);
 	const sym = first && symbolOf(first, index);
 	const { concern } = chapter;
+	const moved = tour!.moved.includes(page - 1);
 	return (
 		<div className="words-of">
 			<small>
@@ -80,6 +81,7 @@ export function Words() {
 			{concern && (
 				<div className="concern">
 					<small>For you to judge</small>
+					{moved && <p className="movedon">The code here changed since. This may be settled already.</p>}
 					<h3>
 						{concern.ask.split("`").map((piece, i) =>
 							// biome-ignore lint: pieces of one sentence
@@ -96,7 +98,7 @@ export function Words() {
 								sym
 									? { kind: "symbol", part: parts[0]!.id, symbol: sym.id }
 									: { kind: "part", part: parts[0]!.id },
-								`${concern.ask}\n\n${concern.why}\n\nIs this right? Check it against the code.`,
+								`${concern.ask}\n\n${concern.why}\n\n${moved ? "The code changed after this was written. Is it still so, or settled by now? If it is, say by which commit." : "Is this right? Check it against the code."}`,
 							)
 						}
 					>
@@ -158,7 +160,7 @@ export function Beside() {
 function Sights({ code, next }: { code: Place[]; next: Place[] }) {
 	const { review, index, open, notes, openNote, annotate } = useDesk();
 	const shown = notes.find((n) => n.id === openNote);
-	const floating = shown !== undefined && floats(shown, index.file);
+	const floating = shown !== undefined && floats(shown, index.file, false);
 	const host = useHost();
 	const colors = useColors();
 	const ready = usePoolReady();

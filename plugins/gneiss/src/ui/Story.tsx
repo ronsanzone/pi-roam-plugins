@@ -117,7 +117,15 @@ export function Story({ watch, point }: { watch(): void; point(parts: string[] |
 								Make an explainer
 							</button>
 						)}
-						{film?.older && <span> It is of earlier code.</span>}
+						{film?.older && filmState !== "writing" && (
+							<span>
+								{" "}
+								It is of earlier code.{" "}
+								<button type="button" className="redraw" onClick={askFilm}>
+									Make it again
+								</button>
+							</span>
+						)}
 						{typeof filmState === "object" && (
 							<span className="failed"> It did not work: {filmState.failed}</span>
 						)}

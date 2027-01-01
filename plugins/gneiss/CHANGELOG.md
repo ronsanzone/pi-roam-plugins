@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.3.0]
+
+### Added
+
+- **Finish.** Notes now wait until you are done. Then all go as one message to the agent that made the change: changes requested, or approved. Approved only ends the review; it lets no agent merge or push. Notes from before this version stay, and go along only if you add them.
+- **The next round.** The agent says what became of each note, and git is asked whether that is so. "Fixed" where nothing changed is marked, edits no note asked for stand apart, and the map opens on only the new edits. You settle the notes.
+- **An agent can ask for your review** when you tell it to. A card in the chat opens the map.
+- **Ask now** sends one note as a question, and nothing is changed for it.
+- Notes follow their lines as the code changes. One whose lines are gone shows what they were.
+- On a phone, tap a line's number and then another to write about all between.
+- If the agent stops without a word, or a review may not have arrived, the map says so and has the button for it.
+- **Make it again** for an explainer of earlier code.
+
+### Changed
+
+- **Notes** and **Finish** are at the bottom, in reach of a thumb.
+- What you type is kept when you reload or leave, until it is added.
+- During a tour the map also says when the code changed. A concern whose code changed since says that it may be settled.
+
+### Fixed
+
+- Trouble with one file no longer keeps a review from opening.
+- Commits read newest first count as read in full.
+- A new repository with only a file too large to show names it.
+- **Show** without a connection leaves the review and your words as they are.
+
 ## [0.2.0]
 
 ### Added

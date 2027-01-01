@@ -16,17 +16,20 @@ Open **+ → Map** beside a session's chat. It shows all of the branch in the se
 - **The code.** A part opens its contracts, before and after, and its diffs. A function on a card opens at its lines.
 - **What is read.** Tick a file when you are done with it. When it changes later, it says so and opens as only the new edits. A rebase that brings nothing but the main branch's edits changes no mark. When the code changes while you read, the page waits until you press **Show**.
 - **Flows.** Walk one step by step with the arrow keys.
-- **Notes.** Point at a part, a link, a step, a function or lines. Keep a note, ask the session's agent about it, or have it change the code. It answers in the note.
+- **Notes.** Point at a part, a link, a step, a function or lines; on a phone tap a line's number, and another to take all between. Notes wait until you press **Finish**, and follow their lines when the code changes. **Ask now** sends one as a question at once, and the agent changes nothing for it.
+- **Finish.** Choose **Changes requested** or **Approved**, and all your notes go as one message to the conversation the review belongs to: the one that asked for it, or else the one you opened it from. Approved ends the review and permits nothing: no merge, no push.
+- **The next round.** When the agent says it is ready, the map shows what became of each note and only the code that is new to you. What it says is checked against git: a note called fixed where nothing changed is marked, and edits no note asked for stand apart. Only you settle a note.
+- **Asking you for a review.** Tell an agent to ask for a review when it is done. A card in the chat then opens the map. Without being told, none asks.
 - **Tours and explainers.** The session's agent reads the repository and writes a tour for someone new to it, or a short animated explainer.
 
 Functions and calls are read from TypeScript, JavaScript, Python, Go, Rust and Java. Files in other languages are on the map without them. Calls are found by name, not by running the code.
 
 ## What goes where
 
-- Nothing calls a model until you press a button. Drawing a map sends up to 300,000 characters of the change to the session's model, new files that git does not ignore included. A question, a tour or an explainer goes to the session's agent as your message, with what comes from the change marked as quoted.
+- Nothing calls a model until you press a button. Drawing a map sends up to 300,000 characters of the change to the session's model, new files that git does not ignore included. A question, a finished round, a tour or an explainer goes to the session's agent as your message, with what comes from the change marked as quoted.
 - Maps, tours and what was read from the code are in `~/.cache/gneiss` on the session's machine. What can be read again goes after a week unused; clones of pull requests' repositories stay.
 - The text of files you marked as read, and uncommitted work as it was looked at, is in `~/.local/share/gneiss` on that machine: it shows what changed since. 90 days after you last opened a review, its text goes the next time Gneiss tidies up: once a week, when you open any review. The marks stay. Your repository is only read.
-- Notes and read marks are in Pi's database, one set per branch. A pull request from a branch of the same repository shares the branch's. Everyone who may use the machine shares them.
+- Notes, rounds and read marks are in Pi's database, one set per branch. What you type and have not added is kept in your browser. A pull request from a branch of the same repository shares the branch's. Everyone who may use the machine shares them.
 
 ## Limits
 

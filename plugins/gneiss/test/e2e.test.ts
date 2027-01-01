@@ -299,7 +299,7 @@ it(
 	async () => {
 		await when(
 			"the old note",
-			`[...document.querySelectorAll(".gneiss .tools button")].some((b) => b.textContent.trim() === "Notes 1")`,
+			`[...document.querySelectorAll(".gneiss .along button")].some((b) => b.textContent.trim() === "Notes 1")`,
 		);
 		const found = await page.server.host.root(async (ctx) => {
 			const store = await ctx.get(MarksStore, {});
@@ -401,7 +401,7 @@ it("colors Go too, under Pi's own rules for styles", { timeout: 30_000 }, async 
 
 it("opens a note from the list at its line", { timeout: 30_000 }, async () => {
 	await press("Close", ".gneiss .reader .title");
-	await press("Notes 1", ".gneiss .tools");
+	await press("Notes 1", ".gneiss .along");
 	await press("Written before notes moved", ".gneiss .tray");
 	await when(
 		"the note in sight",
@@ -458,7 +458,7 @@ it("comes back to the same place after a reload", { timeout: 60_000 }, async () 
 	await when("the function", `document.querySelector(".gneiss .inside [data-on]")?.textContent === "greet"`);
 	await when(
 		"both notes",
-		`[...document.querySelectorAll(".gneiss .tools button")].some((b) => b.textContent.trim() === "Notes 2")`,
+		`[...document.querySelectorAll(".gneiss .along button")].some((b) => b.textContent.trim() === "Notes 2")`,
 	);
 });
 
@@ -559,9 +559,20 @@ it("shows what changed since it was read, once asked to, and a commit alone", { 
 	clearInterval(look);
 	assert.equal(await see(ringOf("greet.ts")), "read");
 	await shot("9-newer");
+	// The tour, which has a bar of its own, says so too.
+	await press("Close", ".gneiss .reader .title");
+	await see(`document.querySelector(".gneiss .stops li button").click()`);
+	await when("the tour's bar", `document.querySelector(".gneiss .onward")`);
+	await when("word of it there", has("Code changed since you opened this: 1 file"));
+	await shot("9-tour-newer");
 	await press("Show", ".gneiss .news");
+	await when("it shown", `!document.querySelector(".gneiss .news")`);
+	await press("To the map", ".gneiss .onward");
+	await see(
+		`[...document.querySelectorAll(".gneiss .card")].find((c) => c.innerText.includes("greet")).querySelector("button, .face").click()`,
+	);
 	await when("the file changed since", `${ringOf("greet.ts")} === "changed"`);
-	await when("how many", has("1 file changed since you read it"));
+	await when("how many", has("1 file changed"));
 	await press("Since you read it", ".gneiss .reader nav");
 	const added = `[...document.querySelectorAll(".gneiss diffs-container")].flatMap((e) => [...e.shadowRoot.querySelectorAll('[data-line-type="change-addition"][data-line]')]).map((e) => e.textContent.trim()).filter(Boolean).join()`;
 	await when("only the new line", `${added} === "export const later = 1;"`);
@@ -579,6 +590,13 @@ it("shows what changed since it was read, once asked to, and a commit alone", { 
 		`/w/${pi}/${home}/${session}/-/~side/ronsanzone.gneiss.map/${placeOf("", "greet.ts")}?app=pi.coding.app`,
 	);
 	await when("still read after a reload", `${ringOf("greet.ts")} === "read"`);
+	// What the explainer shows is no more.
+	await writeFile(join(folder, "person.ts"), "export interface Person {\n\tfirst: string;\n}\n");
+	await page.open(`/w/${pi}/${home}/${session}/-/~side/ronsanzone.gneiss.map/-/-?app=pi.coding.app`);
+	await when(
+		"that the explainer is of earlier code, and a way to a new one",
+		has("It is of earlier code. Make it again"),
+	);
 	assert.deepEqual(await see(`window.__csp`), []);
 });
 
@@ -587,11 +605,10 @@ it(
 	{ timeout: 60_000 },
 	async () => {
 		const size = (width: number, height: number, phone = true) => page.browser.size({ width, height, phone });
-		await press("Close", ".gneiss .reader .title");
 		assert.equal(await see(`getComputedStyle(document.querySelector(".gneiss .story")).flexDirection`), "column");
 		await size(390, 844);
 		await when("the map", `document.querySelector(".gneiss .tools")`);
-		await press("Notes", ".gneiss .tools");
+		await press("Notes", ".gneiss .along");
 		await press("What if the last name is empty?", ".gneiss .tray");
 		await when("a large note", `document.querySelector(".gneiss .float[data-tall]")`);
 		const fills = `(() => { const [f, p] = [".gneiss .float", ".gneiss"].map((s) => document.querySelector(s).getBoundingClientRect()); return Math.abs(f.height - p.height) < 2 && Math.abs(f.width - p.width) < 2; })()`;
@@ -613,7 +630,7 @@ it(
 		await press("Close", ".gneiss .float");
 		await when("it gone", `!document.querySelector(".gneiss .float")`);
 		await press("Close", ".gneiss .reader .title");
-		await press("Notes", ".gneiss .tools");
+		await press("Notes", ".gneiss .along");
 		await press("What if the last name is empty?", ".gneiss .tray");
 		await when("the words back", kept);
 		assert.deepEqual(await see(`window.__csp`), []);

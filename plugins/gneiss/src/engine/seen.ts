@@ -65,7 +65,7 @@ async function newIn(
 			out[path] = { state: "read", add: 0, del: 0 };
 			continue;
 		}
-		const last = newest(reach(file.old, steps), file.old);
+		const last = newest(reach(file.old, steps), file.old, steps);
 		starts.set(path, last === undefined ? { was: ends(steps) } : { from: last });
 	}
 
@@ -178,9 +178,12 @@ async function newIn(
 	return name();
 }
 
-/** The newest content among those reached, the start left out. */
-function newest(reached: Map<string, number>, start: string): string | undefined {
-	return [...reached].filter(([c]) => c !== start).sort((a, b) => b[1] - a[1])[0]?.[0];
+/** The content where those reached end, the newest of several, the start left out. */
+function newest(reached: Map<string, number>, start: string, steps: Step[]): string | undefined {
+	const on = [...reached].filter(([c]) => c !== start);
+	// Read in whatever order, a chain ends where nothing leads on; one that leads back, where one was last.
+	const last = on.filter(([c]) => !steps.some((s) => s.from === c && s.to !== c));
+	return (last.length ? last : on).sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
 /** Each run of steps as one, the newest three: a file read commit by commit was read whole. */
@@ -191,8 +194,8 @@ function ends(steps: Step[]): Was[] {
 		.map((base) => {
 			const reached = reach(base, steps);
 			// A file that was only renamed was read from a content to itself.
-			const head = newest(reached, base) ?? base;
-			return { base, head, at: reached.get(head)! };
+			const head = newest(reached, base, steps) ?? base;
+			return { base, head, at: reached.get(head) ?? steps.findLast((s) => s.from === base)!.at };
 		})
 		.sort((a, b) => b.at - a.at)
 		.slice(0, 3);

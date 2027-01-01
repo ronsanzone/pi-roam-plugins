@@ -220,9 +220,14 @@
 		font-weight: 600;
 	}
 	.along > button {
+		flex: none;
+		white-space: nowrap;
+	}
+	.along > :is(.redraw, .main):not(:last-child) {
+		flex: 0 1 auto;
+		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 	.bar {
 		width: 130px;
@@ -258,6 +263,13 @@
 		padding: 5px 11px;
 		border-radius: 6px;
 		background: color-mix(in oklab, var(--sheet) 18%, transparent);
+	}
+
+	.news-at {
+		grid-area: 2 / 1 / 3 / -1;
+		position: relative;
+		height: 0;
+		z-index: 5;
 	}
 
 	/* How far a file or a part is read: hollow, dashed, a tick, half full. */
@@ -1821,14 +1833,294 @@
 		background: color-mix(in oklab, var(--ink) 7%, transparent);
 	}
 	.tray .row {
-		display: block;
+		display: grid;
+		grid-template-columns: 1fr auto;
+		gap: 0 10px;
 		width: 100%;
 		padding: 8px 0;
 		border-top: 1px solid var(--rule);
 	}
 	.tray .row span {
-		display: block;
+		grid-column: 1 / -1;
 		color: var(--soft);
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		overflow: hidden;
+	}
+	.tray .row b {
+		overflow-wrap: anywhere;
+	}
+	.tray .row[data-settled] {
+		opacity: 0.6;
+	}
+	:is(.head, .tray, .thread.shut) em {
+		font-style: normal;
+		font-size: 13px;
+		color: var(--soft);
+		white-space: nowrap;
+	}
+	:is(.head, .tray, .thread.shut) em[data-look] {
+		color: var(--way);
+		font-weight: 600;
+	}
+	:is(.head, .tray, .thread.shut) em[data-warn],
+	.told-of b[data-warn],
+	.seen[data-warn] {
+		color: var(--del);
+		font-weight: 640;
+	}
+	.thread.shut[data-settled] {
+		opacity: 0.65;
+	}
+
+	/* What a note is about, and what can be done with it */
+	.lines {
+		margin-bottom: 10px;
+		font-size: 13px;
+		color: var(--soft);
+	}
+	.lines pre {
+		margin: 4px 0 0;
+		font: 12px / 1.5 var(--mono);
+		color: var(--ink);
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		tab-size: 2;
+		border-left: 2px solid var(--edge);
+		padding-left: 10px;
+	}
+	.seen {
+		margin-top: 6px !important;
+		font-size: 13px;
+		color: var(--soft);
+	}
+	.seen .redraw {
+		margin-left: 6px;
+		font-size: inherit;
+	}
+	.said [data-unsent] {
+		background: none;
+		border: 1px dashed var(--way);
+	}
+	.thread .choices {
+		margin: 4px 0 0;
+		justify-content: flex-end;
+		flex: none;
+		flex-wrap: wrap;
+	}
+	.thread .choices button:not(.main) {
+		padding: 6px 10px;
+		border-radius: 7px;
+		color: var(--soft);
+	}
+	.thread .choices button:not(.main):hover {
+		background: color-mix(in oklab, var(--ink) 7%, transparent);
+	}
+	.line {
+		border: 1px solid var(--rule);
+		padding: 5px 11px;
+		border-radius: 7px;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+	.line:hover:enabled {
+		border-color: var(--edge);
+	}
+	.quiet[data-look] {
+		color: var(--way);
+		font-weight: 600;
+	}
+
+	/* Lines chosen by touch */
+	.pick {
+		position: relative;
+		height: 100%;
+		min-height: 0;
+		min-width: 0;
+	}
+	.picked {
+		position: absolute;
+		left: 50%;
+		bottom: 12px;
+		transform: translateX(-50%);
+		z-index: 3;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		width: max-content;
+		max-width: calc(100% - 16px);
+		padding: 6px 6px 6px 14px;
+		background: var(--card);
+		border: 1px solid var(--edge);
+		border-radius: 10px;
+		box-shadow: 0 10px 34px -14px color-mix(in oklab, var(--ink) 45%, transparent);
+	}
+	.picked button {
+		min-height: 40px;
+		padding-inline: 12px;
+	}
+
+	/* The round: what is said of it above the code, all in one scroller */
+	.rounds {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	.rounds > .pick {
+		flex: 1;
+	}
+	.round .title h2 {
+		margin-right: auto;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.round > header {
+		padding-bottom: 10px;
+	}
+	.told-of {
+		padding: 12px 18px;
+		font: 14px / 1.45 var(--sans);
+		white-space: normal;
+		border-bottom: 1px solid var(--rule);
+		background: var(--sheet);
+	}
+	.told-of p {
+		color: var(--soft);
+		max-width: 78ch;
+		margin-bottom: 8px;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+	.told-of > button {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 9px;
+		width: calc(100% + 16px);
+		margin: 0 -8px;
+		padding: 6px 8px;
+		border-radius: 7px;
+	}
+	.told-of > button:hover {
+		background: color-mix(in oklab, var(--way) 12%, transparent);
+	}
+	.told-of b {
+		font-weight: 620;
+	}
+	.told-of > button span {
+		color: var(--soft);
+		flex: 1 1 130px;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.told-of p button {
+		margin-right: 8px;
+	}
+
+	/* The end of a round, and the list of notes: over the map, above the bar they come from */
+	.finish,
+	.over-all {
+		position: absolute;
+		z-index: 7;
+		right: 14px;
+		bottom: 60px;
+		width: min(400px, calc(100% - 28px));
+		max-height: calc(100% - 84px);
+		display: flex;
+		flex-direction: column;
+	}
+	.over-all > .tray {
+		min-height: 0;
+		overflow: auto;
+		overscroll-behavior: contain;
+	}
+	.finish {
+		background: var(--card);
+		border: 1px solid var(--edge);
+		border-radius: 10px;
+		box-shadow: 0 10px 34px -14px color-mix(in oklab, var(--ink) 45%, transparent);
+		padding: 11px 13px 13px;
+	}
+	.finish .sheet {
+		min-height: 0;
+		overflow: auto;
+		overscroll-behavior: contain;
+	}
+	.finish .sheet p {
+		color: var(--soft);
+		font-size: 13px;
+		margin-top: 9px;
+	}
+	.choice {
+		display: flex;
+		align-items: baseline;
+		gap: 10px;
+		width: 100%;
+		padding: 8px 9px;
+		border-radius: 8px;
+		cursor: pointer;
+	}
+	.choice:hover {
+		background: color-mix(in oklab, var(--way) 9%, transparent);
+	}
+	.finish input {
+		flex: none;
+		margin: 0;
+		width: 15px;
+		height: 15px;
+		position: relative;
+		top: 2px;
+		accent-color: var(--way);
+	}
+	.choice b {
+		display: block;
+		font-weight: 620;
+	}
+	.choice span span {
+		color: var(--soft);
+		font-size: 13px;
+	}
+	.finish textarea {
+		display: block;
+		width: 100%;
+		margin-top: 8px;
+		resize: none;
+		font: inherit;
+		color: inherit;
+		background: var(--sheet);
+		border: 1px solid var(--rule);
+		border-radius: 7px;
+		padding: 7px 10px;
+	}
+	.whom {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 2px 14px;
+		margin-top: 8px;
+	}
+	.whom label {
+		display: flex;
+		cursor: pointer;
+		gap: 8px;
+		padding: 6px 0;
+	}
+	.send {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 12px;
+		margin-top: 11px;
+		flex: none;
+	}
+	.send span {
+		margin-right: auto;
+		color: var(--soft);
+		font-size: 13px;
 	}
 	.tray .main {
 		width: 100%;
@@ -2056,6 +2348,14 @@
 		}
 		.along .bar {
 			display: none;
+		}
+		.finish,
+		.over-all {
+			left: 8px;
+			right: 8px;
+			bottom: 8px;
+			width: auto;
+			max-height: calc(100% - 16px);
 		}
 		/* The map gives way; the walk and the notes stay, over the code. */
 		main[data-reading] :is(.field, .reader) {
@@ -2306,6 +2606,17 @@
 		}
 		.along {
 			padding: 8px 12px;
+			gap: 8px;
+		}
+		/* Lines read say less than what comes next; what changed, and who has it, say more. */
+		.along p:not(:has(b)) {
+			display: none;
+		}
+		.along[data-told] p {
+			display: block;
+		}
+		.along > :is(.redraw, .main):not(:last-child) {
+			margin-right: auto;
 		}
 		.reader nav {
 			overflow-x: auto;
@@ -2340,7 +2651,13 @@
 		:is(textarea, input) {
 			font-size: 16px !important;
 		}
-		.thread :is(.head, form) button {
+		.along > button,
+		.news button,
+		.finish button,
+		.told-of button {
+			min-height: 40px;
+		}
+		.thread :is(.head, form, .choices) button {
 			min-width: 44px;
 			min-height: 44px;
 			text-align: center;
@@ -2353,6 +2670,39 @@
 		.code,
 		.outline {
 			overscroll-behavior: contain;
+		}
+	}
+
+	/* Beside a chat on a phone held sideways there is hardly more than the buttons. */
+	@container (max-width: 330px) {
+		.along,
+		.along[data-told] {
+			padding-inline: 8px;
+			gap: 4px;
+		}
+		.along > p,
+		.along[data-told] p,
+		.along > button > span {
+			display: none;
+		}
+		.along > .quiet {
+			margin-left: auto;
+		}
+		.round .title {
+			gap: 0;
+		}
+		.round .title h2 {
+			font-size: 16px;
+		}
+		.round .title .quiet {
+			padding-inline: 5px;
+		}
+		.round > header {
+			padding-inline: 12px;
+		}
+		.finish .sheet,
+		.finish textarea {
+			min-height: 44px;
 		}
 	}
 }

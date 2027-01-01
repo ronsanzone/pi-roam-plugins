@@ -18,7 +18,8 @@ import {
 } from "node:fs/promises";
 import { homedir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
-import type { ReviewSource } from "../model/types.ts";
+import { NOTHING } from "../model/seen.ts";
+import type { FileChange, ReviewSource } from "../model/types.ts";
 import { git, piped } from "./git.ts";
 
 /** Not a cache: what was read can't be had again once the repository let go of it. */
@@ -172,10 +173,19 @@ export async function write(repo: string, store: string, files: string[]): Promi
 	return out.toString().trim().split("\n");
 }
 
-/** A tree of just these, each a path and a content. */
-export async function treeOf(repo: string, store: string, files: [path: string, content: string][]): Promise<string> {
+/**
+ * A tree of just these, each a path and a content. `kept`: wholly in the store; else git leaves out what the repository
+ * has already, which may go from there.
+ */
+export async function treeOf(
+	repo: string,
+	store: string,
+	files: [path: string, content: string][],
+	kept = false,
+): Promise<string> {
 	const index = join(store, `index.${process.pid}.${Math.random().toString(36).slice(2)}`);
-	const env = { ...(await writing(repo, store)), GIT_INDEX_FILE: index };
+	const to = kept ? { GIT_OBJECT_DIRECTORY: objects(store) } : await writing(repo, store);
+	const env = { ...to, GIT_INDEX_FILE: index };
 	try {
 		await piped("git", ["-c", "core.splitIndex=false", "update-index", "-z", "--index-info"], {
 			cwd: repo,
@@ -186,6 +196,65 @@ export async function treeOf(repo: string, store: string, files: [path: string, 
 	} finally {
 		await rm(index, { force: true });
 	}
+}
+
+/**
+ * Keeps a change as it is, under `key`: its files before and after, and no more, so that nothing in it can go missing.
+ * What a round sent back is measured against this.
+ */
+export async function freeze(
+	{ repo, store }: Pick<ReviewSource, "repo" | "store">,
+	place: string,
+	key: string,
+	files: FileChange[],
+): Promise<void> {
+	const known = files.flatMap(({ path, old, now }) => (old && now ? [{ path, old, now }] : []));
+	const real = (c: string) => c !== NOTHING && modeOf(c) !== "160000";
+	await hold(
+		repo,
+		store,
+		place,
+		known.flatMap((f) => [f.old, f.now].filter(real).map(blobOf)),
+	);
+	for (const side of ["old", "now"] as const) {
+		const tree = await treeOf(
+			repo,
+			store,
+			known.flatMap((f): [string, string][] => (real(f[side]) ? [[f.path, f[side]]] : [])),
+			true,
+		);
+		await git(store, "update-ref", `refs/rounds/${place}/${key}/${side}`, tree);
+	}
+}
+/** What was frozen, by path; nothing when it is gone, or not whole. */
+export async function frozen(
+	store: string,
+	place: string,
+	key: string,
+): Promise<Map<string, { old: string; now: string }> | undefined> {
+	const side = async (name: string) => {
+		const ref = `refs/rounds/${place}/${key}/${name}`;
+		const text = await git(store, "ls-tree", "-r", "-z", ref).catch(() => undefined);
+		if (text === undefined) return undefined;
+		return new Map(
+			text
+				.split("\0")
+				.filter(Boolean)
+				.map((line) => {
+					const [what, path] = line.split("\t") as [string, string];
+					const [mode, , id] = what.split(" ") as [string, string, string];
+					return [path, mode === "100644" ? id : `${id}:${mode}`];
+				}),
+		);
+	};
+	const [old, now] = await Promise.all([side("old"), side("now")]);
+	if (!old || !now) return undefined;
+	return new Map(
+		[...new Set([...old.keys(), ...now.keys()])].map((path) => [
+			path,
+			{ old: old.get(path) ?? NOTHING, now: now.get(path) ?? NOTHING },
+		]),
+	);
 }
 
 /** Keeps contents for `place`, also once the repository has let go of them. Those gone already are left out. */
@@ -269,6 +338,8 @@ async function forget(store: string): Promise<void> {
 		if (Date.now() - at.mtimeMs < KEPT) continue;
 		// Only as it was when its age was looked at: what is kept meanwhile stays.
 		if (held) await git(store, "update-ref", "-d", ref, held);
+		const rounds = await git(store, "for-each-ref", "--format=%(refname)", `refs/rounds/${place}/`);
+		for (const round of rounds.split("\n").filter(Boolean)) await git(store, "update-ref", "-d", round);
 		await rm(join(opened, place), { force: true });
 	}
 }

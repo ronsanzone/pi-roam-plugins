@@ -1,19 +1,31 @@
 import { mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Film } from "../model/film.ts";
-import type { Kept as KeptMarks } from "../model/marks.ts";
+import type { Kept as KeptMarks, Note } from "../model/marks.ts";
 import { NOTHING, type Since, type Step, UNKNOWN } from "../model/seen.ts";
 import type { StandingTour, Tour } from "../model/tour.ts";
 import type { Atlas, Facts, FileChange, Review, ReviewSource } from "../model/types.ts";
 import { atlasFromCode } from "./atlas-code.ts";
 import { ATLAS_SCHEMA, checkAtlas, type Drawn, digest } from "./atlas-model.ts";
+import { checkClaims, type Said } from "./claims.ts";
 import { readFacts } from "./facts.ts";
 import { checkFilm, FILM_SCHEMA } from "./film.ts";
-import { CACHE, git, patchBetween, type RawChange, readFiles, readPatch, readRaw, resolveSource } from "./git.ts";
+import { type Followed, follow, type Lines } from "./follow.ts";
+import {
+	CACHE,
+	EMPTY_TREE,
+	git,
+	patchBetween,
+	type RawChange,
+	readFiles,
+	readPatch,
+	readRaw,
+	resolveSource,
+} from "./git.ts";
 import { type FilePatch, splitPatch } from "./patch.ts";
 import { type Asked, newSince } from "./seen.ts";
 import { misshapen } from "./shape.ts";
-import { blobOf, contents, hold, keyOf as key, modeOf, tend } from "./store.ts";
+import { blobOf, contents, freeze, hold, keyOf as key, modeOf, tend } from "./store.ts";
 import { type Astray, checkTour, type Mended, mend, TOUR_SCHEMA, without } from "./tour.ts";
 
 /**
@@ -260,6 +272,33 @@ export async function holdFiles(id: string, paths: string[]): Promise<void> {
 const held = ({ old, now }: FileChange) =>
 	[old, now].flatMap((c) => (c && c !== NOTHING && modeOf(c) !== "160000" ? [blobOf(c)] : []));
 
+/** Keeps contents a note was written on. */
+export async function holdContents(id: string, contents: string[]): Promise<void> {
+	const { review } = await find(id);
+	const { repo, store } = review.source;
+	await hold(repo, store, review.place, contents.filter((c) => c !== NOTHING && modeOf(c) !== "160000").map(plain));
+}
+export async function followed(id: string, notes: { id: string; anchor: Lines }[]): Promise<Record<string, Followed>> {
+	const { review } = await find(id);
+	return follow(review.source, review.facts.files, notes);
+}
+/** What a round sends back, kept to hold the answer against. */
+export async function freezeRound(id: string, key: string): Promise<string> {
+	const { review } = await find(id);
+	if (!/^[0-9a-f-]{8,40}$/.test(key)) throw new Error("No such round.");
+	await freeze(review.source, review.place, key, review.facts.files);
+	return stateOf(review.source);
+}
+export async function claimsOf(
+	id: string,
+	key: string,
+	notes: Note[],
+	said: Said[],
+): Promise<Awaited<ReturnType<typeof checkClaims>> & { code: string }> {
+	const { review, patches } = await find(id);
+	return { ...(await checkClaims(review, patches, key, notes, said)), code: stateOf(review.source) };
+}
+
 /**
  * What read marks of version 0.1 (`path@hash of its patch`) say today: the contents they were of, where the change still
  * has them or a state of it in the cache does. Any other says that the file was read once, and nothing more.
@@ -382,13 +421,37 @@ export async function tourOf(id: string): Promise<StandingTour | null> {
 	if (!tour) return null;
 	const astray = checkTour(tour, review, patches);
 	const now = new Map(review.facts.files.map((f) => [f.path, f.now]));
+	const later = tour.of ? new Set<string>() : await changedAfter(review.source, tour);
 	const moved = tour.chapters.flatMap((c, chapter) =>
 		astray.some((a) => a.chapter === chapter) ||
-		c.code.some((p) => tour.of?.[p.file] !== undefined && tour.of[p.file] !== now.get(p.file))
+		c.code.some((p) => later.has(p.file) || (tour.of?.[p.file] !== undefined && tour.of[p.file] !== now.get(p.file)))
 			? [chapter]
 			: [],
 	);
 	return { ...tour, moved, gone: [...new Set(astray.map((a) => `${a.chapter} ${a.place}`))] };
+}
+
+/** A tour of 0.1 does not say what code it was written on, only when: files of it that were committed or written later. */
+async function changedAfter(source: ReviewSource, tour: Tour): Promise<Set<string>> {
+	const files = new Set(tour.chapters.flatMap((c) => c.code.map((p) => p.file)));
+	const at = await Promise.all(shelves(source).map((s) => stat(file(s, "tour")).catch(() => null)));
+	const written = at.find((s) => s !== null)?.mtimeMs;
+	if (written === undefined) return new Set();
+	const since = `--since=${new Date(written).toISOString()}`;
+	const range = source.base === EMPTY_TREE ? (source.head ?? "HEAD") : `${source.base}..${source.head ?? "HEAD"}`;
+	const log = await git(source.repo, "log", since, "--format=", "--name-only", "-z", range).catch(() => "");
+	const out = new Set(
+		log
+			.split("\0")
+			.map((p) => p.trim())
+			.filter((p) => files.has(p)),
+	);
+	if (source.head === null)
+		for (const path of files) {
+			const info = await stat(join(source.repo, path)).catch(() => null);
+			if (info && info.mtimeMs > written) out.add(path);
+		}
+	return out;
 }
 
 /** For notes kept here before Pi kept them. */

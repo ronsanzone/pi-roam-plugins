@@ -5,14 +5,14 @@ import { useDesk } from "../state.tsx";
 import { Thread } from "./Thread.tsx";
 
 /** Fingers: a small window to scroll in is no place to read, and a keyboard takes half of the screen. */
-const TOUCH = () => matchMedia("(pointer: coarse)").matches;
+export const TOUCH = () => matchMedia("(pointer: coarse)").matches;
 
 /**
  * Whether a note opens over the map. One on lines stands in the code, under them; to read it on a touch screen it comes
- * out of there, and can be as large as the pane.
+ * out of there, and can be as large as the pane. In a round the code shown is the new edits, and a note may be on none.
  */
-export const floats = (note: Note, files: { has(path: string): boolean }) =>
-	note.anchor.kind !== "lines" || !files.has(note.anchor.path) || (TOUCH() && note.messages.length > 0);
+export const floats = (note: Note, files: { has(path: string): boolean }, round: boolean | undefined) =>
+	round === true || note.anchor.kind !== "lines" || !files.has(note.anchor.path) || TOUCH();
 
 /** The open note over the map, small or as large as the pane. `onTall`: the map makes way for it. */
 export function Panel({ note, onTall }: { note: Note; onTall(tall: boolean): void }) {

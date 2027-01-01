@@ -1,6 +1,6 @@
 {
 	"name": "@ronsanzone/pi-roam-plugin-gneiss",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"description": "Shows a large code change as a map of its architecture, with its flows, contracts and code, and lets the session's agent answer notes on it.",
 	"keywords": [
 		"pi-roam-plugin"

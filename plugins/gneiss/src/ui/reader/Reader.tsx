@@ -53,7 +53,7 @@ export function Reader() {
 					<h2>{part.name}</h2>
 					<Mark change={part.change} />
 					<button type="button" className="quiet" onClick={() => annotate({ kind: "part", part: part.id })}>
-						Ask
+						Note
 					</button>
 					<button type="button" className="quiet" onClick={() => markRead(part.files, !allRead)}>
 						{allRead ? "Not read" : "All read"}

@@ -4,10 +4,13 @@ import {
 	arr,
 	contribute,
 	defineFacet,
+	int,
 	invalid,
+	type JsonObject,
 	type JsonValue,
 	method,
 	obj,
+	oneOf,
 	opt,
 	type Static,
 	str,
@@ -154,7 +157,7 @@ export default defineFacet((host, self) => {
 	);
 	switchesTools(self, ToolsKind, {
 		description:
-			"The map of a change that people review beside the chat: answer their notes in place, show them a part or a function.",
+			"The map of a change that people review beside the chat: answer their notes in place, show them a part or a function, and say when a change they want to review is ready.",
 		names: SWITCHES,
 		seed: "Map tools",
 	});
@@ -165,14 +168,56 @@ export default defineFacet((host, self) => {
 			defineTool({
 				name: agentTool(ToolsKind.name, "reply"),
 				description:
-					"Answers note `note` of the map at `place`, both from the <map-note> you were sent. `text` is Markdown the person reads in the note.",
-				parameters: obj({ place: str(), note: str(), text: str() }),
+					"Answers note `note` of a <map-note> you were sent, or of a <map-review> of somebody else's pull request. `text` is Markdown the person reads in the note.",
+				parameters: obj({ place: opt(str()), note: str(), text: str() }),
 				structuredOutputSchema: obj({}),
 				execute: async (args, api, context) => {
 					const at = await harness.value?.location(conversationKey(api.conversationId), context);
 					if (at === undefined) throw invalid("args", "gneiss: this conversation works in no folder");
 					await chord(async (ctx) => (await ctx.get(Reviews, { session })).reply({ at, ...args }, ctx), context);
 					return answered({});
+				},
+			}),
+			defineTool({
+				name: agentTool(ToolsKind.name, "ready"),
+				description:
+					"Says that a change can be reviewed. The first time only when the person told you to ask for a review, in the chat or in instructions; `change` is what to read: nothing for this folder's branch, a commit or `a..b`; `summary` what it does and where to look, `title` a few words. After a <map-review> that asks for changes: `review` from it, and in `notes` every note of it with what became of it: `did`, `text` (Markdown, short, the person reads it in the note) and `at`, where you edited (`path:12-20`). Any agent of the session may call it, also one that works in a worktree, once the work is where the review looks. It answers what git does not bear out and which notes you left out. Then end your turn: feedback comes as a message, and nothing waits for it.",
+				parameters: obj({
+					review: opt(str({ max: 40 })),
+					change: opt(str({ max: 120 })),
+					title: opt(str({ max: 100 })),
+					summary: str({ min: 1, max: 4000 }),
+					notes: opt(
+						arr(
+							obj({
+								note: str({ max: 60 }),
+								did: oneOf("fixed", "answered", "not_done"),
+								text: str({ min: 1, max: 8000 }),
+								at: opt(arr(str({ max: 400 }))),
+							}),
+						),
+					),
+				}),
+				structuredOutputSchema: obj({
+					review: str(),
+					round: int(),
+					sees: str(),
+					missing: arr(str()),
+					doubts: arr(str()),
+					next: str(),
+				}),
+				// Its card in the chat leads to the review, also from inside a script.
+				subject: (_args, outcome) => (outcome?.details ?? {}) as JsonObject,
+				execute: async ({ notes = [], ...args }, api, context) => {
+					const conversation = conversationKey(api.conversationId);
+					const at = await harness.value?.location(conversation, context);
+					if (at === undefined) throw invalid("args", "gneiss: this conversation works in no folder");
+					const given = { ...args, notes: notes.map((n) => ({ ...n, at: n.at ?? [] })) };
+					const said = await chord(
+						async (ctx) => (await ctx.get(Reviews, { session })).ready({ at, conversation, ...given }, ctx),
+						context,
+					);
+					return { ...answered(said as never), details: { review: said.review, round: said.round } };
 				},
 			}),
 			defineTool({
