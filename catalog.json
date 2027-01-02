@@ -45,7 +45,7 @@
       "pluginName": "ronsanzone.bots",
       "packageName": "@ronsanzone/pi-roam-plugin-bots",
       "title": "Bots",
-      "version": "0.6.4",
+      "version": "0.6.5",
       "description": "Shows a project in the sidebar as a figure with its status and the latest line it wrote.",
       "icon": "smart_toy",
       "iconSvg": "plugins/bots/icon.svg",
@@ -73,7 +73,7 @@
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
         "enable": "pi-roam plugin on ronsanzone.bots"
       },
-      "updatedAt": "2026-12-30",
+      "updatedAt": "2027-01-01",
       "owner": {
         "login": "ronsanzone",
         "url": "https://github.com/ronsanzone"
@@ -358,7 +358,7 @@
       "pluginName": "ronsanzone.themes",
       "packageName": "@ronsanzone/pi-roam-plugin-themes",
       "title": "Roam Themes",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "description": "Color themes, layout styles and a theme editor.",
       "icon": "visibility",
       "iconSvg": "plugins/themes/icon.svg",

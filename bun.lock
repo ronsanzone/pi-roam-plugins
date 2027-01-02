@@ -30,7 +30,7 @@
     },
     "plugins/bots": {
       "name": "@ronsanzone/pi-roam-plugin-bots",
-      "version": "0.6.4",
+      "version": "0.6.5",
       "devDependencies": {
         "@earendil-works/pi-roam": "1.12.0",
       },
@@ -115,7 +115,7 @@
     },
     "plugins/themes": {
       "name": "@ronsanzone/pi-roam-plugin-themes",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "devDependencies": {
         "@earendil-works/pi-roam": "1.12.0",
       },

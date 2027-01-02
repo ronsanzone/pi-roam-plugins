@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.1]
+
+### Changed
+
+- In the Yohaku look, sidebar session timestamps stay faded until you hover or focus a row, while active, waiting, and unread indicators stay visible.
+
 ## [0.9.0]
 
 ### Added

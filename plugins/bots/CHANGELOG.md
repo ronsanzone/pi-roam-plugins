@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.5]
+
+### Changed
+
+- When you have no bots, the plugin stays out of the sidebar instead of adding extra Projects and Chats headings.
+
 ## [0.6.4]
 
 ### Changed
