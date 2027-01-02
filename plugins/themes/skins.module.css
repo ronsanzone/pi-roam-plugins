@@ -408,3 +408,30 @@
 		}
 	}
 }
+
+/* Sidebar session times stay quiet at rest on hover-capable screens, revealing on hover, focus, or the active row.
+ * Waiting sessions keep their ring (drawn on `[data-coding-session-time]::before`), and unread/working/failed marks
+ * live in `[data-coding-status]`, unaffected here. */
+
+@media (hover: hover) {
+	:root[data-ronsanzone-themes-skin="yohaku"] [data-coding-rail] {
+		& [data-coding-session-time] {
+			opacity: 0;
+			transition: opacity 120ms ease-out;
+
+			@media (prefers-reduced-motion: reduce) {
+				transition: none;
+			}
+		}
+
+		&
+			:is(
+				div:has(> [data-coding-row]):is(:hover, :focus-within),
+				div:has(> [data-coding-row][data-active]),
+				[data-themes-waits]
+			)
+			[data-coding-session-time] {
+			opacity: 1;
+		}
+	}
+}

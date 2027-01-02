@@ -180,6 +180,77 @@ it("marks a pause in the look Yohaku, also as messages come, and takes every mar
 	await waitFor(() => assert.deepEqual(marked(), ["b"]));
 });
 
+it("quiets sidebar session timestamps at rest in Yohaku while keeping active, waiting, focused, hovered and status marks visible", async () => {
+	await opened();
+	page.render(
+		<nav data-coding-rail="root">
+			<ul>
+				<li data-coding-item="idle">
+					<div>
+						<a data-coding-row="idle" href="#idle">
+							<span data-coding-row-name="">Idle chat</span>
+						</a>
+						<span data-coding-status="" />
+						<time data-coding-session-time="">8d</time>
+					</div>
+				</li>
+				<li data-coding-item="active">
+					<div>
+						<a data-active="" data-coding-row="active" href="#active">
+							<span data-coding-row-name="">Active chat</span>
+						</a>
+						<span data-coding-status="" />
+						<time data-coding-session-time="">1m</time>
+					</div>
+				</li>
+				<li data-coding-item="waits" data-themes-waits="">
+					<div>
+						<a data-coding-row="waits" href="#waits">
+							<span data-coding-row-name="">Waiting chat</span>
+						</a>
+						<span data-coding-status="" />
+						<time data-coding-session-time="">3m</time>
+					</div>
+				</li>
+				<li data-coding-item="unread">
+					<div>
+						<a data-coding-row="unread" href="#unread">
+							<span data-coding-row-name="">Unread chat</span>
+						</a>
+						<span data-coding-status="">●</span>
+						<time data-coding-session-time="">11h</time>
+					</div>
+				</li>
+			</ul>
+		</nav>,
+	);
+	const opacity = (selector: string) => getComputedStyle(document.querySelector(selector)!).opacity;
+
+	// Original look leaves sidebar times visible.
+	await waitFor(() =>
+		assert.ok(document.querySelector('[data-coding-item="idle"] [data-coding-session-time]') !== null),
+	);
+	assert.equal(opacity('[data-coding-item="idle"] [data-coding-session-time]'), "1");
+
+	await setPreference(page, Look, "yohaku");
+	await waitFor(() => assert.equal(opacity('[data-coding-item="idle"] [data-coding-session-time]'), "0"));
+	assert.equal(opacity('[data-coding-item="active"] [data-coding-session-time]'), "1");
+	// Mark waiting after Yohaku's inbox observer settles (no live inbox request in this fixture).
+	document.querySelector('[data-coding-item="waits"]')!.setAttribute("data-themes-waits", "");
+	await waitFor(() => assert.equal(opacity('[data-coding-item="waits"] [data-coding-session-time]'), "1"));
+	assert.equal(opacity('[data-coding-item="unread"] [data-coding-status]'), "1");
+
+	// Focus reveals the idle row's timestamp.
+	document.querySelector<HTMLElement>('[data-coding-row="idle"]')!.focus();
+	await waitFor(() => assert.equal(opacity('[data-coding-item="idle"] [data-coding-session-time]'), "1"));
+	document.querySelector<HTMLElement>('[data-coding-row="idle"]')!.blur();
+	await waitFor(() => assert.equal(opacity('[data-coding-item="idle"] [data-coding-session-time]'), "0"));
+
+	// Hover reveals the idle row's timestamp.
+	await page.user.hover(document.querySelector('[data-coding-row="idle"]')!);
+	await waitFor(() => assert.equal(opacity('[data-coding-item="idle"] [data-coding-session-time]'), "1"));
+});
+
 it("offers the looks in the settings, and goes through them with Switch Look", async () => {
 	await opened();
 	page.render(<ThemesSection />);

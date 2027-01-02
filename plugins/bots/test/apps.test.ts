@@ -263,4 +263,64 @@ describe("a bot's apps", () => {
 		await shot("desktop-3-sidebar-collapsed");
 		assert.deepEqual(b.errors, []);
 	});
+
+	it(
+		"leaves Pi's sidebar tree alone when there are no bots, and groups Bots, Projects and Chats once there is one",
+		BROWSER,
+		async () => {
+			const b = page.browser;
+			const by = { kind: "person", person: page.as.person } as const;
+			const pi = await server(async (ctx) => (await ctx.get(Things, {})).pi({}, ctx));
+			const garden = await server(
+				async (ctx) =>
+					(
+						await makeWorkspace(
+							await ctx.get(Things, {}),
+							Project as never,
+							{ workspace: pi, name: "Garden", input: { folder: ids.folder(folder) } as never, by },
+							ctx,
+						)
+					).workspace,
+			);
+			const placesRow = (id: WorkspaceId) => `[data-coding-section="pi.coding.places"] [data-coding-item="${id}"]`;
+
+			await b.size(DESKTOP);
+			await page.open(`/at/w/${main}`);
+			// Expand the rail after the collapsed-sidebar test above.
+			await b.wait(has("[data-coding-rail-collapse]"));
+			if (
+				await b.evaluate<boolean>(
+					`document.querySelector("[data-coding-rail-collapse]")?.getAttribute("aria-expanded") === "false"`,
+				)
+			) {
+				await b.click("[data-coding-rail-collapse]");
+			}
+
+			// With one bot: Bots, Projects (Garden), and Chats render, and Pi's own tree hides root places.
+			await b.wait(has("[data-bots]"));
+			await b.wait(has(`[data-bots-projects] [data-coding-item="${garden}"]`));
+			await b.wait(has("[data-bots-chats]"));
+			assert.equal(await b.evaluate<boolean>(has(placesRow(garden))), false);
+
+			// With zero bots: none of the plugin's sections render, and Pi's own tree shows all root places.
+			await asOwner(async (ctx) => {
+				await (await ctx.get(MyMarks, {})).set({ workspace: bot, row: bot, mark: BotMark.name, value: false }, ctx);
+			});
+			await b.wait(`document.querySelector("[data-bots]") === null`);
+			await b.wait(`document.querySelector("[data-bots-projects]") === null`);
+			await b.wait(`document.querySelector("[data-bots-chats]") === null`);
+			await b.wait(has(placesRow(garden)));
+			await b.wait(has(placesRow(bot)));
+
+			// Restore the bot mark and confirm Bots / Projects / Chats grouping returns.
+			await asOwner(async (ctx) => {
+				await (await ctx.get(MyMarks, {})).set({ workspace: bot, row: bot, mark: BotMark.name, value: true }, ctx);
+			});
+			await b.wait(has("[data-bots]"));
+			await b.wait(has(`[data-bots-projects] [data-coding-item="${garden}"]`));
+			await b.wait(has("[data-bots-chats]"));
+			assert.equal(await b.evaluate<boolean>(has(placesRow(garden))), false);
+			assert.deepEqual(b.errors, []);
+		},
+	);
 });

@@ -236,7 +236,7 @@ const NO_THINGS = { kind: "ready", content: [], here: [], above: [], aboveCount:
 
 function ProjectsSection({ root, model }: SectionProps) {
 	const { t } = useMessages(messages);
-	const { others } = usePlaces({ root, model });
+	const { bots, others } = usePlaces({ root, model });
 	const projects = useMemo(
 		(): RailModel => ({
 			...model,
@@ -249,7 +249,7 @@ function ProjectsSection({ root, model }: SectionProps) {
 		}),
 		[model, root],
 	);
-	if (others.length === 0) return null;
+	if (bots.length === 0 || others.length === 0) return null;
 	return (
 		<div data-bots-projects="">
 			<div className={styles.label}>{t("projects")}</div>
@@ -259,8 +259,10 @@ function ProjectsSection({ root, model }: SectionProps) {
 }
 
 /** The label of the rail's own tree; the stylesheet leaves the tree's places out below it. */
-function ChatsLabel() {
+function ChatsLabel({ root, model }: SectionProps) {
 	const { t } = useMessages(messages);
+	const { bots } = usePlaces({ root, model });
+	if (bots.length === 0) return null;
 	return (
 		<div className={styles.label} data-bots-chats="">
 			{t("chats")}

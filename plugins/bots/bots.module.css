@@ -17,7 +17,9 @@
 }
 
 /* The rail's own tree right after the Chats label keeps its chats alone: its places show as Bots and Projects. */
-section[data-coding-section="ronsanzone.bots.chats"] ~ section[data-coding-section="pi.coding.places"]
+section[data-coding-section="ronsanzone.bots.chats"]:has(
+		[data-bots-chats]
+	) ~ section[data-coding-section="pi.coding.places"]
 	> [data-coding-places]
 	> [data-coding-level]
 	> ul
