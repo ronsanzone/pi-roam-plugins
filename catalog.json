@@ -148,7 +148,7 @@
         "source": "git:github.com/ronsanzone/pi-roam-plugins",
         "enable": "pi-roam plugin on ronsanzone.gneiss"
       },
-      "updatedAt": "2027-01-01",
+      "updatedAt": "2026-12-29",
       "owner": {
         "login": "ronsanzone",
         "url": "https://github.com/ronsanzone"
@@ -183,47 +183,6 @@
         "enable": "pi-roam plugin on ronsanzone.homescreen"
       },
       "updatedAt": "2026-12-27",
-      "owner": {
-        "login": "ronsanzone",
-        "url": "https://github.com/ronsanzone"
-      },
-      "contributors": []
-    },
-    {
-      "slug": "outlet",
-      "pluginName": "ronsanzone.outlet",
-      "packageName": "@ronsanzone/pi-roam-plugin-outlet",
-      "title": "Outlet",
-      "version": "0.1.0",
-      "description": "Lets programs on this machine pair with this Pi and use its models and agents.",
-      "icon": "plug_connect",
-      "iconSvg": "plugins/outlet/icon.svg",
-      "default": "off",
-      "path": "plugins/outlet",
-      "facets": [
-        "server",
-        "worker",
-        "web"
-      ],
-      "requires": [
-        "pi.harness",
-        "pi.providers",
-        "pi.sessions",
-        "pi.sign-in"
-      ],
-      "tags": [
-        "agents",
-        "apps",
-        "models",
-        "socket"
-      ],
-      "compatibleVersions": "^1.12.0",
-      "homepage": "https://ronsanzone.github.io/pi-roam-plugins/plugins/outlet/",
-      "install": {
-        "source": "git:github.com/ronsanzone/pi-roam-plugins",
-        "enable": "pi-roam plugin on ronsanzone.outlet"
-      },
-      "updatedAt": "2026-12-29",
       "owner": {
         "login": "ronsanzone",
         "url": "https://github.com/ronsanzone"

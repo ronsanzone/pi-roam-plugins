@@ -44,11 +44,6 @@ export const GROUPS: readonly PluginGroup[] = [
 				alt: "The Automations page: six automations, and one that backs up a folder every night, with its last runs",
 			},
 			{
-				slug: "outlet",
-				line: "Lets programs on this machine pair with this Pi and use its models and agents.",
-				shots: [],
-			},
-			{
 				slug: "reach",
 				line: "Sends messages from agents to your phone by notification, iMessage or Hark.",
 				needs: "A device that allows notifications. iMessage needs a Mac and a separate Apple Account.",
