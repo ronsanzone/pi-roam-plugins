@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.9.0]
+
+### Added
+
+- Text width: choose how wide a conversation runs on a desktop screen (Narrow, Default, Wide or Full), in your settings under **Themes** and with **Switch Text Width** in the command menu.
+
+### Changed
+
+- The Yohaku look uses a wider text column by default.
+
 ## [0.8.2]
 
 ### Fixed
