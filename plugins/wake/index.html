@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Automations · Pi Roam plugin</title>
+  <meta name="description" content="Runs prompts, shell commands or code on a schedule and lists past runs."/>
+  <link rel="canonical" href="https://ronsanzone.github.io/pi-roam-plugins/plugins/wake/"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:site_name" content="pi-roam-plugins"/>
+  <meta property="og:url" content="https://ronsanzone.github.io/pi-roam-plugins/plugins/wake/"/>
+  <meta property="og:title" content="Automations · Pi Roam plugin"/>
+  <meta property="og:description" content="Runs prompts, shell commands or code on a schedule and lists past runs."/>
+  <meta property="og:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/wake.png"/>
+  <meta property="og:image:type" content="image/png"/>
+  <meta property="og:image:width" content="1280"/>
+  <meta property="og:image:height" content="640"/>
+  <meta property="og:image:alt" content="Automations: Runs prompts, shell commands or code on a schedule and lists past runs."/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <meta name="twitter:title" content="Automations · Pi Roam plugin"/>
+  <meta name="twitter:description" content="Runs prompts, shell commands or code on a schedule and lists past runs."/>
+  <meta name="twitter:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/wake.png"/>
+  <meta name="twitter:image:alt" content="Automations: Runs prompts, shell commands or code on a schedule and lists past runs."/>
+  <link rel="icon" type="image/svg+xml" href="../../assets/icons/brand.svg"/>
+  <link rel="stylesheet" href="../../assets/style.css?v=d90d3fdac6"/>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="../../"><svg viewBox="0 0 64 64" width="32" height="32" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="14" y="14" width="36" height="36" rx="6"/>
+    <path d="M26 14V10M38 14V10M50 26H54M50 38H54"/>
+  </g>
+  <rect x="20" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="26" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="32" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="20" y="26" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="32" y="26" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="20" y="32" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="26" y="32" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="38" y="32" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="20" y="38" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="38" y="38" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+</svg>pi-roam-plugins</a>
+    <nav aria-label="Site">
+      <a href="../../#install">Install</a>
+      <a class="extra" href="../../design/">Design</a>
+      <a href="https://github.com/ronsanzone/pi-roam-plugins">GitHub</a>
+    </nav>
+  </header>
+  <main id="main">
+    <div class="wide">
+      <p class="back"><a href="../../">All plugins</a></p>
+      <div class="head"><svg viewBox="0 0 64 64" width="84" height="84" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <circle cx="32" cy="34" r="17"/>
+    <path d="M32 23V34L39 38M17 16L12 21M47 16L52 21"/>
+  </g>
+  <rect x="21.5" y="36" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="27.5" y="36" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="27.5" y="42" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="34.5" y="24" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="33.5" y="41" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+</svg><h1>Automations</h1><p class="line">Runs prompts, shell commands or code on a schedule and lists past runs.</p></div>
+      <figure class="shot">
+      <picture>
+        <source media="(max-width: 44rem) and (prefers-color-scheme: dark)" srcset="../../assets/screenshots/wake-phone-dark.webp" width="702" height="1368"/>
+        <source media="(max-width: 44rem)" srcset="../../assets/screenshots/wake-phone-light.webp" width="702" height="1368"/>
+        <source media="(prefers-color-scheme: dark)" srcset="../../assets/screenshots/wake-wide-dark.webp" width="1984" height="1024"/>
+        <img src="../../assets/screenshots/wake-wide-light.webp" width="1984" height="1024" alt="The Automations page: six automations, and one that backs up a folder every night, with its last runs"/>
+      </picture>
+    </figure>
+      <dl class="facts"><div><dt>Version</dt><dd>0.6.0</dd></div><div><dt>Pi Roam</dt><dd>1.12.0 or newer</dd></div><div><dt>Source</dt><dd><a href="https://github.com/ronsanzone/pi-roam-plugins/tree/main/plugins/wake">GitHub</a></dd></div></dl>
+      <div class="get"><div class="cmd"><pre><code>pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes
+pi-roam plugin on ronsanzone.wake</code></pre><button type="button" data-copy="pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes &amp;&amp; pi-roam plugin on ronsanzone.wake">Copy</button></div></div>
+    </div>
+    <article class="prose">
+<p>Commands and code run without asking first, with the permissions of the session&#39;s agent.</p>
+<h2>Use</h2>
+<p>Ask an agent, for example &quot;every night at 2:30, run the backup script and tell me if it fails&quot;. Or press <strong>+</strong> in the Automations app: say it there, or fill in a form. What you make there goes into one session named Automations, or another you choose.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Uses a model</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Prompt to this session&#39;s agent</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Prompt to a new agent each time</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Shell command</td>
+<td>No</td>
+</tr>
+<tr>
+<td>JavaScript with the agent&#39;s tools; can keep state and start an agent</td>
+<td>No</td>
+</tr>
+</tbody></table></div>
+<p>Schedules: once, at an interval, on weekdays, or by cron expression, with an optional end and time limit.</p>
+<p>Or when it is called: the automation gets a secret address, and a git hook, a build or a Shortcut starts it with <code>curl -d &quot;main&quot; &lt;address&gt;</code>. What is sent goes to the automation: code reads <code>event.data</code>, a command <code>$AUTOMATION_EVENT</code>, and an agent gets it below its prompt, marked as data from outside.</p>
+<p><strong>Automations</strong> is an app of its own: a tile on Home, a button below Search in the sidebar, and <strong>Open Automations</strong> in the command menu. It shows each one&#39;s next run and last 20 runs. You can run, stop, pause, edit and delete them there. After a failure, <strong>Fix in session</strong> asks the agent to look into it. While something fails, the tile says so and the button has a red mark. Only admins of Pi see the app.</p>
+<p>A session that has automations shows how many under its message box. That opens them beside the chat.</p>
+<p>The agent of any chat can manage the automations of every session, for example &quot;pause the morning brief&quot;. Subagents and automations can&#39;t. To keep a session out of it, hide <strong>Automations</strong> in that session&#39;s Settings: its agent then reaches no others, and no others reach its automations.</p>
+<h2>Missed and failed runs</h2>
+<ul>
+<li>If Pi was off, a run starts up to four hours late; later than that, it counts as missed. Reminders are always delivered.</li>
+<li>A prompt or code cut off by a restart continues; a step that was cut off isn&#39;t repeated. A command is stopped, counts as failed and isn&#39;t run again.</li>
+<li>A due time that comes while the last run is still going is skipped and counted.</li>
+<li>A run is stopped after an hour, or the time limit you set. A prompt to the session&#39;s agent isn&#39;t. What a command printed by then is kept; what code printed isn&#39;t.</li>
+<li>Each call of an address is one run. At most 20 wait; more are refused. They start 15 seconds apart, a minute where an agent is started. While the automation is paused, calls are refused.</li>
+<li>If a tool that code needs isn&#39;t there, such as an MCP server that is away, the run doesn&#39;t count as failed for a day. It tries again at each due time.</li>
+<li>Five failures in a row pause the automation. The session says so, and your phone too if you use Reach. The same goes for a one-time run that fails.</li>
+</ul>
+<h2>Limits</h2>
+<ul>
+<li>At most every 15 seconds for code and commands, every minute for prompts. 50 per session.</li>
+<li>It has no triggers of its own for mail or other events: what happens elsewhere has to call the address, with at most 16 KB.</li>
+<li>Whoever knows an address can start that automation. <strong>New address</strong> makes the old one useless.</li>
+<li>Each code run stores about 4 KB for good: about 3 MB a day at one every 2 minutes.</li>
+<li>A session with frequent runs stays in memory, about 100 MB.</li>
+<li>All runs of an automation share one conversation, and <strong>Open run</strong> goes to an agent&#39;s run in it, and to the whole conversation for commands and code.</li>
+<li>An automation in an archived session waits until you restore the session.</li>
+<li>Moving an automation to another session stops it.</li>
+</ul>
+<h2>Credits</h2>
+<p>Modeled on <a href="https://github.com/anomalyco/opencode">opencode</a>&#39;s Automations (MIT), rewritten.</p>
+
+      <details><summary>Changelog</summary>
+<h2>[0.6.0]</h2>
+<h3>Added</h3>
+<ul>
+<li>An automation can start when its address is called, by a git hook, a build or a Shortcut, and gets what was sent. Choose <strong>When called</strong> in the form, or ask an agent.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>A tool that code needs and that isn&#39;t there, such as an MCP server that is away, no longer counts as a failure at once. The automation says what it waits for, and tries again at each due time for a day.</li>
+<li>Automations are stored in a new way. An earlier version can&#39;t read them afterwards, so to go back you need a backup from before the update.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>What code printed before it failed no longer stands between marks.</li>
+</ul>
+<h2>[0.5.0]</h2>
+<h3>Added</h3>
+<ul>
+<li>The agent of any chat can list, change, run, stop, pause and delete the automations of every session: &quot;pause the morning brief&quot; works wherever you say it. Hide Automations in a session to keep it out of this.</li>
+<li>A session&#39;s automations stand beside its chat: the number under the message box opens them, and so does <strong>+</strong>.</li>
+</ul>
+<h2>[0.4.2]</h2>
+<h3>Fixed</h3>
+<ul>
+<li><strong>Stop</strong> pressed while a run is still starting keeps it from running. It said &quot;Stopped&quot;, and the run went on.</li>
+<li>An agent asked to delete an automation can delete nothing but an automation of its session. Given the id of something else, such as a document, it deleted that.</li>
+<li>Unsaved changes in one automation&#39;s Settings no longer show up in another&#39;s, where Save would have put them.</li>
+<li>An automation that pauses itself, or a one-time run that fails, also says so when its session had stopped answering.</li>
+<li>An agent can delete an automation while it answers it, and finishes that answer.</li>
+<li>An automation due at the moment Pi looks for what is due could start up to 30 seconds late.</li>
+<li>A change that is refused leaves the name as it was.</li>
+<li>After a while away, the page says how many due times were missed. It always said one.</li>
+<li>A run that ended in time no longer counts as failed when Pi hears of it only after its time limit.</li>
+<li>Code that hands on a prompt that is too long, or names a thinking level there isn&#39;t, fails at once and says why. It used to hang until its time limit.</li>
+</ul>
+<h2>[0.4.1]</h2>
+<h3>Fixed</h3>
+<ul>
+<li>A prompt no longer fails because Pi restarted just as its agent asked for the model&#39;s key. The agent goes on where it was, and repeats nothing.</li>
+</ul>
+<h2>[0.4.0]</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Stop</strong> ends a run under way.</li>
+<li><strong>Edit</strong> changes everything: the name, who answers and on which model, the end and the time limit. It shows the next runs as you type, says what is wrong before you save, and keeps what you haven&#39;t saved while you look at something else.</li>
+<li><strong>New automation</strong> has a form beside the sentence. What you make there shares one session, Automations, instead of a new session each.</li>
+<li>An automation whose session is archived says so, and restores the session.</li>
+<li>When an automation pauses itself, or a one-time run fails, its session says so. With Reach, so does your phone.</li>
+<li>An agent can rename, stop and delete its automations, look at one whole, and choose a model by its name.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>A failure comes first, with the end of what it said. Answers read as in a chat, code has colors and line numbers, and what is cut says so.</li>
+<li>One line tells how an automation stands. Runs are one line each, with how long they took, and open in place.</li>
+<li>A run can be opened while it is under way.</li>
+<li>The list says when each one runs next and shows failures first. Completed ones are folded.</li>
+<li>A run is stopped after an hour unless you set another limit. It used to go on unseen after six.</li>
+<li>All runs of an automation share one conversation, so Pi starts faster and stores less.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>Code with a time limit that asked an agent counted as failed when the answer took longer than the limit.</li>
+<li>Skipped runs pushed real ones out of the history. They are counted now.</li>
+<li>A long run beside many short ones couldn&#39;t be stopped, and could start again after a restart.</li>
+<li><code>*/30 * * * *</code> paused for an hour and a half when the clocks went back.</li>
+</ul>
+<h2>[0.3.0]</h2>
+<h3>Changed</h3>
+<ul>
+<li>Automations is an app of its own: open it from its tile on Home, the button below Search in the sidebar, or the command menu (Open Automations). It no longer sits among your chats.</li>
+<li>What an automation does and its runs stand side by side where there is room.</li>
+<li>Long commands and code wrap.</li>
+</ul>
+<h2>[0.2.2]</h2>
+<h3>Changed</h3>
+<ul>
+<li>An automation that runs has Pi&#39;s own mark for work, so it differs from a failed one by more than color.</li>
+</ul>
+<h2>[0.2.1]</h2>
+<h3>Changed</h3>
+<ul>
+<li>The icon takes the colors of your theme, light and dark.</li>
+<li>The README is shorter.</li>
+<li>Needs Pi Roam 1.12 or newer.</li>
+</ul>
+<h2>[0.2.0]</h2>
+<h3>Added</h3>
+<ul>
+<li>An Automations page in the sidebar: everything that runs by itself, its next run, what each run did, and Run now, Pause, Edit, Delete and Fix in session.</li>
+<li>Automations can run a command or code without a model. Code has the agent&#39;s tools, remembers things from run to run, and asks an agent only when there is something to do.</li>
+<li>A prompt can go to a new agent each time, on a model you choose, so it no longer makes your conversation longer.</li>
+<li>Cron expressions, intervals from 15 seconds, an end, and a time limit.</li>
+<li>An automation that fails five times in a row pauses itself.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>Wake is called Automations now. Your routines and their history come along.</li>
+<li>A run cut off by a restart goes on where it was, and its answer is always its own, also when the session was busy with something else.</li>
+</ul>
+<h2>[0.1.0]</h2>
+<h3>Added</h3>
+<ul>
+<li>Routines for a session: reminders, days of the week and intervals, set up by asking its agent, with their past runs and a switch in Settings.</li>
+</ul>
+
+      </details>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div>
+      <p><a href="https://github.com/ronsanzone">Ron Sanzone</a>. <a href="https://github.com/ronsanzone/pi-roam-plugins/blob/main/LICENSE">MIT License</a>. Not affiliated with Earendil.</p>
+      <p>Icon style and first version of this site: <a href="https://github.com/rcarmo/pi-roam-plugins">Rui Carmo</a>. Screenshots use sample data.</p>
+    </div>
+    <nav aria-label="More"><a href="../../design/">Design</a><a href="../../catalog.json">Catalog as JSON</a></nav>
+  </footer>
+  <script>
+    for (const button of document.querySelectorAll("[data-copy]")) button.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(button.dataset.copy); button.textContent = "Copied"; } catch { button.textContent = "Select it"; }
+      setTimeout(() => { button.textContent = "Copy"; }, 1600);
+    });
+  </script>
+</body>
+</html>

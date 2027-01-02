@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Reach · Pi Roam plugin</title>
+  <meta name="description" content="Sends messages from agents to your phone by notification, iMessage or Hark."/>
+  <link rel="canonical" href="https://ronsanzone.github.io/pi-roam-plugins/plugins/reach/"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:site_name" content="pi-roam-plugins"/>
+  <meta property="og:url" content="https://ronsanzone.github.io/pi-roam-plugins/plugins/reach/"/>
+  <meta property="og:title" content="Reach · Pi Roam plugin"/>
+  <meta property="og:description" content="Sends messages from agents to your phone by notification, iMessage or Hark."/>
+  <meta property="og:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/reach.png"/>
+  <meta property="og:image:type" content="image/png"/>
+  <meta property="og:image:width" content="1280"/>
+  <meta property="og:image:height" content="640"/>
+  <meta property="og:image:alt" content="Reach: Sends messages from agents to your phone by notification, iMessage or Hark."/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <meta name="twitter:title" content="Reach · Pi Roam plugin"/>
+  <meta name="twitter:description" content="Sends messages from agents to your phone by notification, iMessage or Hark."/>
+  <meta name="twitter:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/reach.png"/>
+  <meta name="twitter:image:alt" content="Reach: Sends messages from agents to your phone by notification, iMessage or Hark."/>
+  <link rel="icon" type="image/svg+xml" href="../../assets/icons/brand.svg"/>
+  <link rel="stylesheet" href="../../assets/style.css?v=d90d3fdac6"/>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="../../"><svg viewBox="0 0 64 64" width="32" height="32" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="14" y="14" width="36" height="36" rx="6"/>
+    <path d="M26 14V10M38 14V10M50 26H54M50 38H54"/>
+  </g>
+  <rect x="20" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="26" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="32" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="20" y="26" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="32" y="26" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="20" y="32" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="26" y="32" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="38" y="32" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="20" y="38" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="38" y="38" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+</svg>pi-roam-plugins</a>
+    <nav aria-label="Site">
+      <a href="../../#install">Install</a>
+      <a class="extra" href="../../design/">Design</a>
+      <a href="https://github.com/ronsanzone/pi-roam-plugins">GitHub</a>
+    </nav>
+  </header>
+  <main id="main">
+    <div class="wide">
+      <p class="back"><a href="../../">All plugins</a></p>
+      <div class="head"><svg viewBox="0 0 64 64" width="84" height="84" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="17" y="13" width="22" height="38" rx="5"/>
+    <path d="M25 46H31M44 24Q49 32 44 40M49 19Q57 32 49 45"/>
+  </g>
+  <rect x="20.5" y="19" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="26.5" y="19" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="32.5" y="19" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="20.5" y="25" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="26.5" y="25" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="20.5" y="33" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+</svg><h1>Reach</h1><p class="line">Sends messages from agents to your phone by notification, iMessage or Hark.</p></div>
+      <figure class="shot">
+      <picture>
+        <source media="(max-width: 44rem) and (prefers-color-scheme: dark)" srcset="../../assets/screenshots/reach-phone-dark.webp" width="702" height="1368"/>
+        <source media="(max-width: 44rem)" srcset="../../assets/screenshots/reach-phone-light.webp" width="702" height="1368"/>
+        <source media="(prefers-color-scheme: dark)" srcset="../../assets/screenshots/reach-wide-dark.webp" width="1984" height="1280"/>
+        <img src="../../assets/screenshots/reach-wide-light.webp" width="1984" height="1280" alt="Notification settings: quiet hours from 10 pm to 7 am, and a message an agent sent"/>
+      </picture>
+    </figure>
+      <dl class="facts"><div><dt>Needs</dt><dd>A device that allows notifications. iMessage needs a Mac and a separate Apple Account.</dd></div><div><dt>Version</dt><dd>0.4.3</dd></div><div><dt>Pi Roam</dt><dd>1.12.0 or newer</dd></div><div><dt>Source</dt><dd><a href="https://github.com/ronsanzone/pi-roam-plugins/tree/main/plugins/reach">GitHub</a>, <a href="https://github.com/ronsanzone/pi-roam-plugins/blob/main/plugins/reach/THIRD-PARTY.md">third-party licenses</a></dd></div></dl>
+      <div class="get"><div class="cmd"><pre><code>pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes
+pi-roam plugin on ronsanzone.reach</code></pre><button type="button" data-copy="pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes &amp;&amp; pi-roam plugin on ronsanzone.reach">Copy</button></div></div>
+    </div>
+    <article class="prose">
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Way</th>
+<th>Used for</th>
+<th>Reply</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Notifications</td>
+<td>Everything</td>
+<td>In Pi</td>
+</tr>
+<tr>
+<td>iMessage</td>
+<td>Everything, for one session</td>
+<td>By text</td>
+</tr>
+<tr>
+<td><a href="https://sidetone.page">Hark</a></td>
+<td>Questions only</td>
+<td>Approve or Deny, Yes or No, on the lock screen</td>
+</tr>
+</tbody></table></div>
+<p>Questions go to Hark first, then iMessage, then notifications. Everything else goes to iMessage, then notifications. If one fails, the next is tried.</p>
+<p>An agent sends a message when you ask for one, such as &quot;tell me on my phone when the build passes&quot;.</p>
+<h2>Notifications</h2>
+<ol>
+<li>On an iPhone or iPad, open Pi from its home screen icon.</li>
+<li>In your settings, choose <strong>Notifications → Allow notifications here</strong>.</li>
+<li>Choose <strong>Send a test in 10 seconds</strong> and lock the phone.</li>
+</ol>
+<p>Each device is allowed separately. Quiet hours and sent messages are in Global&#39;s settings under <strong>Notifications</strong>. Quiet hours start as 22:00 to 07:00; only messages marked urgent ignore them.</p>
+<h2>iMessage</h2>
+<ol>
+<li>Install <a href="https://github.com/openclaw/imsg">imsg</a>: <code>brew install steipete/tap/imsg</code>.</li>
+<li>In Messages on the Mac, sign in with the bot&#39;s Apple Account.</li>
+<li>Give Pi Roam <strong>Full Disk Access</strong> in Privacy &amp; Security.</li>
+<li>In the session that should get your texts, choose <strong>⋯ → New in… → Way to reach you</strong>. Under <strong>iMessage</strong>, enter your number and email.</li>
+<li>Text the bot. At its first answer, allow Pi Roam to control Messages on the Mac&#39;s screen.</li>
+</ol>
+<p>Anyone who can text from an address you list can give the session instructions. Texts from others, group chats and SMS are ignored.</p>
+<h2>Hark</h2>
+<ol>
+<li>Install <a href="https://apps.apple.com/us/app/id6794121509">Sidetone</a>, sign in at <a href="https://sidetone.page">sidetone.page</a> and make a service.</li>
+<li>In the place whose sessions may ask, choose <strong>⋯ → New in… → Way to reach you</strong>. Under <strong>Hark</strong>, paste the service&#39;s secret address.</li>
+</ol>
+<p>Questions can be answered for a day.</p>
+<h2>Privacy</h2>
+<ul>
+<li>Notifications are encrypted for your device; Apple, Google or Mozilla carry them.</li>
+<li>iMessage is encrypted end to end.</li>
+<li>Hark&#39;s server can read and keeps what passes through it.</li>
+</ul>
+<h2>Limits</h2>
+<ul>
+<li>Notifications go to the Pi&#39;s owner only, at most 10 an hour per session.</li>
+<li>An undelivered notification is retried for about two and a half hours.</li>
+<li>iMessage works only on the Mac that runs Pi, while you are logged in.</li>
+</ul>
+<p>To add another way, see <code>provider.ts</code>.</p>
+
+      <details><summary>Changelog</summary>
+<h2>[0.4.3]</h2>
+<h3>Fixed</h3>
+<ul>
+<li>In Pi&#39;s app on an Android home screen, notifications keep coming after the next Pi Roam release, which gives the app new addresses. Open the app once after that update, and the device moves over by itself.</li>
+</ul>
+<h2>[0.4.2]</h2>
+<h3>Changed</h3>
+<ul>
+<li>A plainer description.</li>
+</ul>
+<h2>[0.4.1]</h2>
+<h3>Changed</h3>
+<ul>
+<li>The icon takes the colors of your theme, light and dark.</li>
+<li>The README is shorter.</li>
+<li>Needs Pi Roam 1.12 or newer.</li>
+</ul>
+<h2>[0.4.0]</h2>
+<h3>Added</h3>
+<ul>
+<li>When a text takes more than a few seconds to answer, 👀 comes back first, so you know it arrived and is being worked on.</li>
+</ul>
+<h2>[0.3.0]</h2>
+<h3>Changed</h3>
+<ul>
+<li>Hark gets questions a press answers, and nothing else: what a session answers afterwards comes by iMessage or a
+notification, and only a press comes back from Hark, never words. A question for a written answer goes by iMessage.</li>
+<li>A text is yours only if its sender is letter for letter the one you saved.</li>
+<li>Texting goes on by itself after Messages on the Mac was cleared.</li>
+</ul>
+<h2>[0.2.1]</h2>
+<h3>Fixed</h3>
+<ul>
+<li>A text that hangs, as while the Mac asks to allow control of Messages, comes as a notification instead of counting as
+sent, and the settings say why.</li>
+</ul>
+<h2>[0.2.0]</h2>
+<h3>Added</h3>
+<ul>
+<li>iMessage: text a session from your phone, and its answers come back as texts. It works through Messages on this Mac,
+signed in as the bot, and <code>imsg</code>.</li>
+<li>Hark, now named Sidetone: an agent&#39;s question comes with Approve and Deny, Yes and No, or a reply on the lock screen,
+and your answer goes back to the session that asked, with its question.</li>
+<li>Each way is a provider, a file of its own. One that fails is followed by the next, and notifications come last.</li>
+</ul>
+<h2>[0.1.0]</h2>
+<h3>Added</h3>
+<ul>
+<li>Notifications in your settings: allow a device, send it a test, and turn it off.</li>
+<li>Agents send you notifications, with quiet hours and a log of what they sent.</li>
+</ul>
+
+      </details>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div>
+      <p><a href="https://github.com/ronsanzone">Ron Sanzone</a>. <a href="https://github.com/ronsanzone/pi-roam-plugins/blob/main/LICENSE">MIT License</a>. Not affiliated with Earendil.</p>
+      <p>Icon style and first version of this site: <a href="https://github.com/rcarmo/pi-roam-plugins">Rui Carmo</a>. Screenshots use sample data.</p>
+    </div>
+    <nav aria-label="More"><a href="../../design/">Design</a><a href="../../catalog.json">Catalog as JSON</a></nav>
+  </footer>
+  <script>
+    for (const button of document.querySelectorAll("[data-copy]")) button.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(button.dataset.copy); button.textContent = "Copied"; } catch { button.textContent = "Select it"; }
+      setTimeout(() => { button.textContent = "Copy"; }, 1600);
+    });
+  </script>
+</body>
+</html>

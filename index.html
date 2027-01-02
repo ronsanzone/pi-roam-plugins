@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Plugins for Pi Roam</title>
+  <meta name="description" content="13 plugins by Ron Sanzone. MIT License."/>
+  <link rel="canonical" href="https://ronsanzone.github.io/pi-roam-plugins/"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:site_name" content="pi-roam-plugins"/>
+  <meta property="og:url" content="https://ronsanzone.github.io/pi-roam-plugins/"/>
+  <meta property="og:title" content="Plugins for Pi Roam"/>
+  <meta property="og:description" content="13 plugins by Ron Sanzone. MIT License."/>
+  <meta property="og:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/index.png"/>
+  <meta property="og:image:type" content="image/png"/>
+  <meta property="og:image:width" content="1280"/>
+  <meta property="og:image:height" content="640"/>
+  <meta property="og:image:alt" content="Plugins for Pi Roam: 13 plugins by Ron Sanzone. MIT License."/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <meta name="twitter:title" content="Plugins for Pi Roam"/>
+  <meta name="twitter:description" content="13 plugins by Ron Sanzone. MIT License."/>
+  <meta name="twitter:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/index.png"/>
+  <meta name="twitter:image:alt" content="Plugins for Pi Roam: 13 plugins by Ron Sanzone. MIT License."/>
+  <link rel="icon" type="image/svg+xml" href="assets/icons/brand.svg"/>
+  <link rel="stylesheet" href="assets/style.css?v=d90d3fdac6"/>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="./"><svg viewBox="0 0 64 64" width="32" height="32" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="14" y="14" width="36" height="36" rx="6"/>
+    <path d="M26 14V10M38 14V10M50 26H54M50 38H54"/>
+  </g>
+  <rect x="20" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="26" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="32" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="20" y="26" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="32" y="26" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="20" y="32" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="26" y="32" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="38" y="32" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="20" y="38" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="38" y="38" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+</svg>pi-roam-plugins</a>
+    <nav aria-label="Site">
+      <a href="./#install">Install</a>
+      <a class="extra" href="design/">Design</a>
+      <a href="https://github.com/ronsanzone/pi-roam-plugins">GitHub</a>
+    </nav>
+  </header>
+  <main id="main">
+    <section class="wide hero">
+      <div>
+        <h1>Plugins for Pi Roam</h1>
+        <p>13 plugins for <a href="https://pi.dev/roam">Pi Roam</a>. All are off until you turn them on.</p>
+        <div class="actions"><a class="button" href="#install">Install</a><a href="https://github.com/ronsanzone/pi-roam-plugins">GitHub</a></div>
+      </div>
+      <svg class="mark" viewBox="0 0 64 64" width="208" height="208" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="14" y="14" width="36" height="36" rx="6"/>
+    <path d="M26 14V10M38 14V10M50 26H54M50 38H54"/>
+  </g>
+  <rect x="20" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="26" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="32" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="20" y="26" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="32" y="26" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="20" y="32" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="26" y="32" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="38" y="32" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="20" y="38" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="38" y="38" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+</svg>
+    </section>
+    <section class="wide groups" id="plugins" aria-label="Plugins">
+      <div>
+        <h2>Agents</h2>
+        <ul class="plugins">
+          <li class="plugin">
+            <svg viewBox="0 0 64 64" width="52" height="52" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="24" y="13" width="16" height="14" rx="3"/>
+    <path d="M32 27V32M18 38V35Q18 32 21 32H43Q46 32 46 35V38M32 32V38"/>
+  </g>
+  <rect x="26.5" y="17.5" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="32.5" y="17.5" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="12.5" y="40" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="18.5" y="40" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="12.5" y="46" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="26.5" y="40" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="32.5" y="40" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="26.5" y="46" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="32.5" y="46" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="40.5" y="40" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="46.5" y="40" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+</svg>
+            <div><h3><a href="plugins/projects/">Project coordinator</a></h3><p>A session that starts worker sessions for a project's goals and is woken when one finishes, fails or stops.</p></div>
+          </li>
+          <li class="plugin">
+            <svg viewBox="0 0 64 64" width="52" height="52" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M21 13H41L52 27L48 47L36 51H19L12 38V24Z"/>
+    <path d="M12.5 28C22 24 30 33 51.5 28M12.5 39C24 35 34 44 49 40"/>
+  </g>
+  <rect x="23" y="17.5" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="29" y="17.5" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="35" y="17.5" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="19" y="31.5" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="37" y="31.5" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="24" y="43" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="30" y="43" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+</svg>
+            <div><h3><a href="plugins/gneiss/">Gneiss</a></h3><p>Shows a large code change as a map: its layers, the flows through it, and the code behind each part.</p><p class="needs">Needs node 22 or newer and git on the session's machine. Pull requests also need the GitHub command gh, signed in.</p></div>
+          </li>
+          <li class="plugin">
+            <svg viewBox="0 0 64 64" width="52" height="52" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <circle cx="32" cy="34" r="17"/>
+    <path d="M32 23V34L39 38M17 16L12 21M47 16L52 21"/>
+  </g>
+  <rect x="21.5" y="36" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="27.5" y="36" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="27.5" y="42" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="34.5" y="24" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="33.5" y="41" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+</svg>
+            <div><h3><a href="plugins/wake/">Automations</a></h3><p>Runs prompts, shell commands or code on a schedule and lists past runs.</p></div>
+          </li>
+          <li class="plugin">
+            <svg viewBox="0 0 64 64" width="52" height="52" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="17" y="13" width="22" height="38" rx="5"/>
+    <path d="M25 46H31M44 24Q49 32 44 40M49 19Q57 32 49 45"/>
+  </g>
+  <rect x="20.5" y="19" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="26.5" y="19" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="32.5" y="19" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="20.5" y="25" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="26.5" y="25" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="20.5" y="33" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+</svg>
+            <div><h3><a href="plugins/reach/">Reach</a></h3><p>Sends messages from agents to your phone by notification, iMessage or Hark.</p><p class="needs">Needs a device that allows notifications. iMessage needs a Mac and a separate Apple Account.</p></div>
+          </li>
+        </ul>
+      </div>
+      <div>
+        <h2>Status and cost</h2>
+        <ul class="plugins">
+          <li class="plugin">
+            <svg viewBox="0 0 64 64" width="52" height="52" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M15 24H49M21 24V21Q21 12.5 32 12.5Q43 12.5 43 21V24"/>
+  </g>
+  <rect x="17.5" y="27.5" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="23.5" y="27.5" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="29.5" y="27.5" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="35.5" y="27.5" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="41.5" y="27.5" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="23.5" y="33.5" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="23.5" y="39.5" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="23.5" y="45.5" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="35.5" y="33.5" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="35.5" y="39.5" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="35.5" y="45.5" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+</svg>
+            <div><h3><a href="plugins/bots/">Bots</a></h3><p>Shows a project in the sidebar as a figure with its status and the latest line it wrote.</p></div>
+          </li>
+          <li class="plugin">
+            <svg viewBox="0 0 64 64" width="52" height="52" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M15 16V48H49"/>
+    <path d="M18 24L29 19L44 15" stroke-dasharray="2 3"/>
+  </g>
+  <rect x="19" y="40" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="25" y="34" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="25" y="40" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="31" y="28" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="31" y="34" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="31" y="40" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="37" y="22" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="37" y="28" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="37" y="34" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="37" y="40" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+</svg>
+            <div><h3><a href="plugins/usage/">Usage</a></h3><p>Charts tokens, estimated cost and prompt caching by model for the last 7 or 30 days.</p></div>
+          </li>
+          <li class="plugin">
+            <svg viewBox="0 0 64 64" width="52" height="52" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="14" y="15" width="36" height="34" rx="4"/>
+    <path d="M25 15V49M29 25H46M29 35H46M29 45H46"/>
+  </g>
+  <rect x="17.5" y="20" width="4.5" height="4.5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="17.5" y="25.5" width="4.5" height="4.5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="29" y="18.5" width="4.4" height="4.4" rx="0.8" fill="var(--icon-green, #508275)"/>
+  <rect x="34.4" y="18.5" width="4.4" height="4.4" rx="0.8" fill="var(--icon-green, #508275)"/>
+  <rect x="39.8" y="18.5" width="4.4" height="4.4" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="29" y="28.5" width="4.4" height="4.4" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="34.4" y="28.5" width="4.4" height="4.4" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="39.8" y="28.5" width="4.4" height="4.4" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="29" y="38.5" width="4.4" height="4.4" rx="0.8" fill="var(--icon-green, #508275)"/>
+  <rect x="34.4" y="38.5" width="4.4" height="4.4" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+</svg>
+            <div><h3><a href="plugins/subscriptions/">Subscriptions</a></h3><p>Shows used quota, reset times and prepaid credit for each AI provider.</p><p class="needs">Needs an account with a supported provider, such as OpenAI Codex, Anthropic or OpenRouter.</p></div>
+          </li>
+        </ul>
+      </div>
+      <div>
+        <h2>Panes</h2>
+        <ul class="plugins">
+          <li class="plugin">
+            <svg viewBox="0 0 64 64" width="52" height="52" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="12" y="15" width="40" height="34" rx="5"/>
+    <path d="M28 15V49M28 35H52"/>
+  </g>
+  <rect x="34.5" y="19.5" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="40.5" y="19.5" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="34.5" y="25.5" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="40.5" y="25.5" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="17.5" y="20.5" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+</svg>
+            <div><h3><a href="plugins/panes/">Panes</a></h3><p>Adds icons to split and zoom a pane at the end of its tabs, and a zoom that covers the sidebar too.</p></div>
+          </li>
+        </ul>
+      </div>
+      <div>
+        <h2>Themes, boards and reminders</h2>
+        <ul class="plugins">
+          <li class="plugin">
+            <svg viewBox="0 0 64 64" width="52" height="52" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="14" y="15" width="36" height="34" rx="5"/>
+    <path d="M14 23H50"/>
+    <circle cx="19" cy="19" r="1.2"/>
+  </g>
+  <rect x="20" y="26.5" width="6.2" height="6.2" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="27.2" y="26.5" width="6.2" height="6.2" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="34.4" y="26.5" width="6.2" height="6.2" rx="0.8" fill="var(--icon-green, #508275)"/>
+  <rect x="20" y="33.7" width="6.2" height="6.2" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="27.2" y="33.7" width="6.2" height="6.2" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="34.4" y="33.7" width="6.2" height="6.2" rx="0.8" fill="var(--icon-violet, #464a6e)"/>
+  <rect x="20" y="40.9" width="6.2" height="6.2" rx="0.8" fill="var(--icon-claw, #6d2961)"/>
+  <rect x="27.2" y="40.9" width="6.2" height="6.2" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="34.4" y="40.9" width="6.2" height="6.2" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+</svg>
+            <div><h3><a href="plugins/themes/">Roam Themes</a></h3><p>Color themes Yuki-akari, Yama-budo and Waffle Cat, layout styles and a theme editor.</p></div>
+          </li>
+          <li class="plugin">
+            <svg viewBox="0 0 64 64" width="52" height="52" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="14" y="13" width="36" height="38" rx="5"/>
+    <path d="M30 23H43M30 32H43M30 41H38"/>
+  </g>
+  <rect x="19" y="20.5" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="19" y="29.5" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="19" y="38.5" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+</svg>
+            <div><h3><a href="plugins/apple/">Apple</a></h3><p>Shows this Mac's Reminders in a project and lets its agents add, change and tick them off.</p><p class="needs">Needs pi running on a Mac that has your reminders, and Apple's command line tools.</p></div>
+          </li>
+          <li class="plugin">
+            <svg viewBox="0 0 64 64" width="52" height="52" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="13" y="15" width="38" height="34" rx="4"/>
+    <path d="M18 42C22 34 26 46 30 38S36 34 38 36"/>
+  </g>
+  <rect x="18" y="20" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="24" y="20" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="18" y="26" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="24" y="26" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="40" y="20" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="40" y="38" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+</svg>
+            <div><h3><a href="plugins/tldraw/">tldraw boards</a></h3><p>Opens .tldraw files beside a session. Agents can read and edit them.</p><p class="needs">Needs a Mac with the tldraw desktop app, and Tailscale.</p></div>
+          </li>
+        </ul>
+      </div>
+      <div>
+        <h2>iPhone</h2>
+        <ul class="plugins">
+          <li class="plugin">
+            <svg viewBox="0 0 64 64" width="52" height="52" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="12" y="16" width="40" height="32" rx="5"/>
+    <path d="M32 16V48M46.5 21V27"/>
+  </g>
+  <rect x="17" y="22" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="17" y="28" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="23" y="28" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="35.5" y="34" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="41.5" y="34" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+</svg>
+            <div><h3><a href="plugins/duo/">Duo</a></h3><p>Fits Pi to the iPhone Duo's screen, closed and open.</p><p class="needs">Needs an iPhone Duo. The buttons beside the clock need iOS 27.3 and Pi on the home screen.</p></div>
+          </li>
+          <li class="plugin">
+            <svg viewBox="0 0 64 64" width="52" height="52" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="19" y="12" width="26" height="40" rx="5"/>
+    <path d="M28.5 16.5H35.5M24 44H40"/>
+  </g>
+  <rect x="23.5" y="22" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="29.5" y="22" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="35.5" y="22" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="23.5" y="28" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="29.5" y="28" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="29.5" y="34" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+</svg>
+            <div><h3><a href="plugins/homescreen/">Home screen sign-in</a></h3><p>Adds a field for a sign-in link to Pi's signed-out page.</p><p class="needs">Needs an iPhone or iPad.</p></div>
+          </li>
+        </ul>
+      </div>
+    </section>
+    <section class="wide show">
+      <h2><a href="plugins/projects/">Project coordinator</a></h2>
+      <figure class="shot">
+      <picture>
+        <source media="(max-width: 44rem) and (prefers-color-scheme: dark)" srcset="assets/screenshots/projects-phone-dark.webp" width="702" height="1368"/>
+        <source media="(max-width: 44rem)" srcset="assets/screenshots/projects-phone-light.webp" width="702" height="1368"/>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/projects-wide-dark.webp" width="1984" height="1280"/>
+        <img src="assets/screenshots/projects-wide-light.webp" width="1984" height="1280" alt="A coordinator's chat beside its Overview, which lists two questions for you, one failure and the goals in progress" loading="lazy"/>
+      </picture>
+    </figure>
+    </section>
+    <section class="wide show">
+      <h2><a href="plugins/wake/">Automations</a></h2>
+      <figure class="shot">
+      <picture>
+        <source media="(max-width: 44rem) and (prefers-color-scheme: dark)" srcset="assets/screenshots/wake-phone-dark.webp" width="702" height="1368"/>
+        <source media="(max-width: 44rem)" srcset="assets/screenshots/wake-phone-light.webp" width="702" height="1368"/>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/wake-wide-dark.webp" width="1984" height="1024"/>
+        <img src="assets/screenshots/wake-wide-light.webp" width="1984" height="1024" alt="The Automations page: six automations, and one that backs up a folder every night, with its last runs" loading="lazy"/>
+      </picture>
+    </figure>
+    </section>
+    <section class="wide show">
+      <h2><a href="plugins/themes/">Roam Themes</a></h2>
+      <figure class="shot">
+      <picture>
+        <source media="(max-width: 44rem) and (prefers-color-scheme: dark)" srcset="assets/screenshots/themes-phone-dark.webp" width="702" height="1368"/>
+        <source media="(max-width: 44rem)" srcset="assets/screenshots/themes-phone-light.webp" width="702" height="1368"/>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/themes-wide-dark.webp" width="1683" height="1138"/>
+        <img src="assets/screenshots/themes-wide-light.webp" width="1683" height="1138" alt="Theme settings: the pairs Yuki-akari and Yama-budo, seven papers and the color scheme" loading="lazy"/>
+      </picture>
+    </figure>
+    </section>
+    <section class="wide show">
+      <h2><a href="plugins/duo/">Duo</a></h2>
+      <figure class="shot">
+      <picture>
+        <source media="(max-width: 44rem) and (prefers-color-scheme: dark)" srcset="assets/screenshots/duo-phone-dark.webp" width="839" height="1220"/>
+        <source media="(max-width: 44rem)" srcset="assets/screenshots/duo-phone-light.webp" width="839" height="1220"/>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/duo-wide-dark.webp" width="1522" height="1070"/>
+        <img src="assets/screenshots/duo-wide-light.webp" width="1522" height="1070" alt="Pi on an open iPhone Duo: a chat on the left half, code changes on the right half" loading="lazy"/>
+      </picture>
+      <figcaption>Emulated screen. iOS draws the clock in the empty strip.</figcaption>
+    </figure>
+    </section>
+    <section class="wide install" id="install">
+      <h2>Install</h2>
+      <div class="steps">
+        <p>Needs Pi Roam 1.12.0 or newer. With Pi running, on the same computer:</p>
+        <div class="cmd"><pre><code>pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes</code></pre><button type="button" data-copy="pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes">Copy</button></div>
+        <p>Then turn plugins on under <b>Settings → This Pi → Plugins → Yours</b>.</p>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div>
+      <p><a href="https://github.com/ronsanzone">Ron Sanzone</a>. <a href="https://github.com/ronsanzone/pi-roam-plugins/blob/main/LICENSE">MIT License</a>. Not affiliated with Earendil.</p>
+      <p>Icon style and first version of this site: <a href="https://github.com/rcarmo/pi-roam-plugins">Rui Carmo</a>. Screenshots use sample data.</p>
+    </div>
+    <nav aria-label="More"><a href="design/">Design</a><a href="catalog.json">Catalog as JSON</a></nav>
+  </footer>
+  <script>
+    for (const button of document.querySelectorAll("[data-copy]")) button.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(button.dataset.copy); button.textContent = "Copied"; } catch { button.textContent = "Select it"; }
+      setTimeout(() => { button.textContent = "Copy"; }, 1600);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,129 @@
+{
+  "version": 4,
+  "colors": {
+    "light": {
+      "tile": "#f3f5f4",
+      "frame": "#a0bebf",
+      "wire": "#262128",
+      "coral": "#844c79",
+      "blue": "#245e76",
+      "yellow": "#54597a",
+      "cyan": "#4d798d",
+      "green": "#508275",
+      "violet": "#464a6e",
+      "claw": "#6d2961"
+    },
+    "dark": {
+      "tile": "#312d40",
+      "frame": "#423d47",
+      "wire": "#ece5d5",
+      "coral": "#bf93c2",
+      "blue": "#83bfcd",
+      "yellow": "#9ea3d4",
+      "cyan": "#6e9ba8",
+      "green": "#74a996",
+      "violet": "#aeb4ea",
+      "claw": "#e7b0e9"
+    }
+  },
+  "icons": [
+    {
+      "slug": "brand",
+      "title": "pi-roam-plugins",
+      "pluginName": null,
+      "roamManifestIcon": null,
+      "summary": "The repository, its catalog and its site."
+    },
+    {
+      "slug": "projects",
+      "title": "Project coordinator",
+      "pluginName": "ronsanzone.projects",
+      "roamManifestIcon": "group",
+      "summary": "A coordinator session that starts workers and is woken when one finishes, fails or is stopped."
+    },
+    {
+      "slug": "wake",
+      "title": "Automations",
+      "pluginName": "ronsanzone.wake",
+      "roamManifestIcon": "calendar_month",
+      "summary": "Prompts, commands and code that run at set times, with a page for all of them."
+    },
+    {
+      "slug": "reach",
+      "title": "Reach",
+      "pluginName": "ronsanzone.reach",
+      "roamManifestIcon": "bolt",
+      "summary": "Notifications, iMessage and Hark on the lock screen, with quiet hours."
+    },
+    {
+      "slug": "bots",
+      "title": "Bots",
+      "pluginName": "ronsanzone.bots",
+      "roamManifestIcon": "smart_toy",
+      "summary": "Shows a project as a bot: a small π with a mood, a bubble of what it is doing, and its chats behind it."
+    },
+    {
+      "slug": "apple",
+      "title": "Apple",
+      "pluginName": "ronsanzone.apple",
+      "roamManifestIcon": "task_alt",
+      "summary": "Apple Reminders in a project: lists on the phone, and an agent that adds and ticks off."
+    },
+    {
+      "slug": "themes",
+      "title": "Roam Themes",
+      "pluginName": "ronsanzone.themes",
+      "roamManifestIcon": "visibility",
+      "summary": "Color themes for light and dark, looks that reshape Pi, and a studio to make themes in."
+    },
+    {
+      "slug": "usage",
+      "title": "Usage",
+      "pluginName": "ronsanzone.usage",
+      "roamManifestIcon": "monitoring",
+      "summary": "Token, cost and prompt cache charts of the last 30 days."
+    },
+    {
+      "slug": "subscriptions",
+      "title": "Subscriptions",
+      "pluginName": "ronsanzone.subscriptions",
+      "roamManifestIcon": "dock_to_right",
+      "summary": "How much of each subscription's allowance is left, and whether it will last."
+    },
+    {
+      "slug": "tldraw",
+      "title": "tldraw boards",
+      "pluginName": "ronsanzone.tldraw",
+      "roamManifestIcon": "draw",
+      "summary": "A tldraw canvas beside a session, which its agents read and draw on."
+    },
+    {
+      "slug": "gneiss",
+      "title": "Gneiss",
+      "pluginName": "ronsanzone.gneiss",
+      "roamManifestIcon": "layers",
+      "summary": "A map of a large code change: its layers, flows, contracts and diffs, with notes and tours."
+    },
+    {
+      "slug": "duo",
+      "title": "Duo",
+      "pluginName": "ronsanzone.duo",
+      "roamManifestIcon": "dock_to_right",
+      "summary": "Fits Pi to the iPhone Duo, closed and open."
+    },
+    {
+      "slug": "panes",
+      "title": "Panes",
+      "pluginName": "ronsanzone.panes",
+      "roamManifestIcon": "dock_to_right",
+      "summary": "Icons and keys to split and zoom Pi's panes, on a computer, a phone and an iPhone Duo."
+    },
+    {
+      "slug": "homescreen",
+      "title": "Home screen sign-in",
+      "pluginName": "ronsanzone.homescreen",
+      "roamManifestIcon": "key",
+      "summary": "A box to paste a sign-in link into, for Pi on a phone's home screen."
+    }
+  ]
+}

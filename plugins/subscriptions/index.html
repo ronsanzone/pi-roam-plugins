@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Subscriptions · Pi Roam plugin</title>
+  <meta name="description" content="Shows used quota, reset times and prepaid credit for each AI provider."/>
+  <link rel="canonical" href="https://ronsanzone.github.io/pi-roam-plugins/plugins/subscriptions/"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:site_name" content="pi-roam-plugins"/>
+  <meta property="og:url" content="https://ronsanzone.github.io/pi-roam-plugins/plugins/subscriptions/"/>
+  <meta property="og:title" content="Subscriptions · Pi Roam plugin"/>
+  <meta property="og:description" content="Shows used quota, reset times and prepaid credit for each AI provider."/>
+  <meta property="og:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/subscriptions.png"/>
+  <meta property="og:image:type" content="image/png"/>
+  <meta property="og:image:width" content="1280"/>
+  <meta property="og:image:height" content="640"/>
+  <meta property="og:image:alt" content="Subscriptions: Shows used quota, reset times and prepaid credit for each AI provider."/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <meta name="twitter:title" content="Subscriptions · Pi Roam plugin"/>
+  <meta name="twitter:description" content="Shows used quota, reset times and prepaid credit for each AI provider."/>
+  <meta name="twitter:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/subscriptions.png"/>
+  <meta name="twitter:image:alt" content="Subscriptions: Shows used quota, reset times and prepaid credit for each AI provider."/>
+  <link rel="icon" type="image/svg+xml" href="../../assets/icons/brand.svg"/>
+  <link rel="stylesheet" href="../../assets/style.css?v=d90d3fdac6"/>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="../../"><svg viewBox="0 0 64 64" width="32" height="32" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="14" y="14" width="36" height="36" rx="6"/>
+    <path d="M26 14V10M38 14V10M50 26H54M50 38H54"/>
+  </g>
+  <rect x="20" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="26" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="32" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="20" y="26" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="32" y="26" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="20" y="32" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="26" y="32" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="38" y="32" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="20" y="38" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="38" y="38" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+</svg>pi-roam-plugins</a>
+    <nav aria-label="Site">
+      <a href="../../#install">Install</a>
+      <a class="extra" href="../../design/">Design</a>
+      <a href="https://github.com/ronsanzone/pi-roam-plugins">GitHub</a>
+    </nav>
+  </header>
+  <main id="main">
+    <div class="wide">
+      <p class="back"><a href="../../">All plugins</a></p>
+      <div class="head"><svg viewBox="0 0 64 64" width="84" height="84" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="14" y="15" width="36" height="34" rx="4"/>
+    <path d="M25 15V49M29 25H46M29 35H46M29 45H46"/>
+  </g>
+  <rect x="17.5" y="20" width="4.5" height="4.5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="17.5" y="25.5" width="4.5" height="4.5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="29" y="18.5" width="4.4" height="4.4" rx="0.8" fill="var(--icon-green, #508275)"/>
+  <rect x="34.4" y="18.5" width="4.4" height="4.4" rx="0.8" fill="var(--icon-green, #508275)"/>
+  <rect x="39.8" y="18.5" width="4.4" height="4.4" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="29" y="28.5" width="4.4" height="4.4" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="34.4" y="28.5" width="4.4" height="4.4" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="39.8" y="28.5" width="4.4" height="4.4" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="29" y="38.5" width="4.4" height="4.4" rx="0.8" fill="var(--icon-green, #508275)"/>
+  <rect x="34.4" y="38.5" width="4.4" height="4.4" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+</svg><h1>Subscriptions</h1><p class="line">Shows used quota, reset times and prepaid credit for each AI provider.</p></div>
+      <figure class="shot">
+      <picture>
+        <source media="(max-width: 44rem) and (prefers-color-scheme: dark)" srcset="../../assets/screenshots/subscriptions-phone-dark.webp" width="702" height="1368"/>
+        <source media="(max-width: 44rem)" srcset="../../assets/screenshots/subscriptions-phone-light.webp" width="702" height="1368"/>
+        <source media="(prefers-color-scheme: dark)" srcset="../../assets/screenshots/subscriptions-wide-dark.webp" width="1984" height="1280"/>
+        <img src="../../assets/screenshots/subscriptions-wide-light.webp" width="1984" height="1280" alt="The Subscriptions pane: five-hour and weekly limits, with how far ahead of or behind a steady pace each one is"/>
+      </picture>
+    </figure>
+      <dl class="facts"><div><dt>Needs</dt><dd>An account with a supported provider, such as OpenAI Codex, Anthropic or OpenRouter.</dd></div><div><dt>Fork of</dt><dd>Rui Carmo's subscriptions 0.1.12</dd></div><div><dt>Version</dt><dd>0.1.2</dd></div><div><dt>Pi Roam</dt><dd>1.12.0 or newer</dd></div><div><dt>Source</dt><dd><a href="https://github.com/ronsanzone/pi-roam-plugins/tree/main/plugins/subscriptions">GitHub</a>, <a href="https://github.com/ronsanzone/pi-roam-plugins/blob/main/plugins/subscriptions/THIRD-PARTY.md">third-party licenses</a></dd></div></dl>
+      <div class="get"><div class="cmd"><pre><code>pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes
+pi-roam plugin on ronsanzone.subscriptions</code></pre><button type="button" data-copy="pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes &amp;&amp; pi-roam plugin on ronsanzone.subscriptions">Copy</button></div></div>
+    </div>
+    <article class="prose">
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Provider</th>
+<th>Shows</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>OpenAI Codex, GitHub Copilot, OpenCode Go</td>
+<td>Quota</td>
+</tr>
+<tr>
+<td>Anthropic, xAI</td>
+<td>Quota, with a subscription sign-in</td>
+</tr>
+<tr>
+<td>Radius, OpenRouter, DeepSeek, Moonshot AI</td>
+<td>Balance</td>
+</tr>
+<tr>
+<td>OpenAI with ChatGPT sign-in</td>
+<td>A link to ChatGPT&#39;s usage page</td>
+</tr>
+</tbody></table></div>
+<p>API key accounts of OpenAI and OpenAI Codex are skipped.</p>
+<h2>Use</h2>
+<ul>
+<li><strong>Pane:</strong> <strong>+ → Subscriptions</strong>, or <strong>Open subscriptions pane</strong> in the command menu. It compares quota used with time elapsed. <strong>Forecast</strong> estimates when the limit is reached at the average rate so far.</li>
+<li><strong>Ring beside Inbox:</strong> what is left for the model in use.</li>
+<li><strong>Sidebar list:</strong> off at first. Turn it on with <strong>Show in sidebar</strong>.</li>
+<li><strong>Send to Agent:</strong> sends the active provider&#39;s percentages, without account names, balances or billing details.</li>
+</ul>
+<p><strong>Stale</strong> marks the last reading after a failed check. <strong>Unavailable</strong> means there is none.</p>
+<p>Only the Pi&#39;s owner sees the readings. Keys and tokens stay on the server. Agents read <code>ronsanzone__subscriptions__status</code> for providers they may use.</p>
+<h2>Credits</h2>
+<p>A fork of <code>subscriptions</code> 0.1.12 by <a href="https://github.com/rcarmo/pi-roam-plugins">Rui Carmo</a> (MIT). Licenses are in <code>THIRD-PARTY.md</code> and <code>KINTSUGI-LICENSE.txt</code>.</p>
+
+      <details><summary>Changelog</summary>
+<h2>[0.1.2]</h2>
+<h3>Changed</h3>
+<ul>
+<li>Plainer words in the settings.</li>
+</ul>
+<h2>[0.1.1]</h2>
+<h3>Changed</h3>
+<ul>
+<li>The icon takes the colors of your theme, light and dark.</li>
+<li>Small text uses Pi&#39;s own text size. Most of it is half a pixel larger.</li>
+<li>The README is shorter.</li>
+<li>Needs Pi Roam 1.12 or newer.</li>
+</ul>
+<h2>[0.1.0] - 2026-12-26</h2>
+<ul>
+<li>Forked from Rui Carmo’s <code>rcarmo.subscriptions</code> 0.1.12.</li>
+<li>The account list in the sidebar starts hidden. The ring beside <strong>Inbox</strong> is always there and can show it.</li>
+</ul>
+
+      </details>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div>
+      <p><a href="https://github.com/ronsanzone">Ron Sanzone</a>. <a href="https://github.com/ronsanzone/pi-roam-plugins/blob/main/LICENSE">MIT License</a>. Not affiliated with Earendil.</p>
+      <p>Icon style and first version of this site: <a href="https://github.com/rcarmo/pi-roam-plugins">Rui Carmo</a>. Screenshots use sample data.</p>
+    </div>
+    <nav aria-label="More"><a href="../../design/">Design</a><a href="../../catalog.json">Catalog as JSON</a></nav>
+  </footer>
+  <script>
+    for (const button of document.querySelectorAll("[data-copy]")) button.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(button.dataset.copy); button.textContent = "Copied"; } catch { button.textContent = "Select it"; }
+      setTimeout(() => { button.textContent = "Copy"; }, 1600);
+    });
+  </script>
+</body>
+</html>

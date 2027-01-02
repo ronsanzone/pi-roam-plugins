@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>tldraw boards · Pi Roam plugin</title>
+  <meta name="description" content="Opens .tldraw files beside a session. Agents can read and edit them."/>
+  <link rel="canonical" href="https://ronsanzone.github.io/pi-roam-plugins/plugins/tldraw/"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:site_name" content="pi-roam-plugins"/>
+  <meta property="og:url" content="https://ronsanzone.github.io/pi-roam-plugins/plugins/tldraw/"/>
+  <meta property="og:title" content="tldraw boards · Pi Roam plugin"/>
+  <meta property="og:description" content="Opens .tldraw files beside a session. Agents can read and edit them."/>
+  <meta property="og:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/tldraw.png"/>
+  <meta property="og:image:type" content="image/png"/>
+  <meta property="og:image:width" content="1280"/>
+  <meta property="og:image:height" content="640"/>
+  <meta property="og:image:alt" content="tldraw boards: Opens .tldraw files beside a session. Agents can read and edit them."/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <meta name="twitter:title" content="tldraw boards · Pi Roam plugin"/>
+  <meta name="twitter:description" content="Opens .tldraw files beside a session. Agents can read and edit them."/>
+  <meta name="twitter:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/tldraw.png"/>
+  <meta name="twitter:image:alt" content="tldraw boards: Opens .tldraw files beside a session. Agents can read and edit them."/>
+  <link rel="icon" type="image/svg+xml" href="../../assets/icons/brand.svg"/>
+  <link rel="stylesheet" href="../../assets/style.css?v=d90d3fdac6"/>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="../../"><svg viewBox="0 0 64 64" width="32" height="32" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="14" y="14" width="36" height="36" rx="6"/>
+    <path d="M26 14V10M38 14V10M50 26H54M50 38H54"/>
+  </g>
+  <rect x="20" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="26" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="32" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="20" y="26" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="32" y="26" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="20" y="32" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="26" y="32" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="38" y="32" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="20" y="38" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="38" y="38" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+</svg>pi-roam-plugins</a>
+    <nav aria-label="Site">
+      <a href="../../#install">Install</a>
+      <a class="extra" href="../../design/">Design</a>
+      <a href="https://github.com/ronsanzone/pi-roam-plugins">GitHub</a>
+    </nav>
+  </header>
+  <main id="main">
+    <div class="wide">
+      <p class="back"><a href="../../">All plugins</a></p>
+      <div class="head"><svg viewBox="0 0 64 64" width="84" height="84" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="13" y="15" width="38" height="34" rx="4"/>
+    <path d="M18 42C22 34 26 46 30 38S36 34 38 36"/>
+  </g>
+  <rect x="18" y="20" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="24" y="20" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="18" y="26" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="24" y="26" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="40" y="20" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="40" y="38" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+</svg><h1>tldraw boards</h1><p class="line">Opens .tldraw files beside a session. Agents can read and edit them.</p></div>
+      
+      <dl class="facts"><div><dt>Needs</dt><dd>A Mac with the tldraw desktop app, and Tailscale.</dd></div><div><dt>Version</dt><dd>0.1.1</dd></div><div><dt>Pi Roam</dt><dd>1.12.0 or newer</dd></div><div><dt>Source</dt><dd><a href="https://github.com/ronsanzone/pi-roam-plugins/tree/main/plugins/tldraw">GitHub</a></dd></div></dl>
+      <div class="get"><div class="cmd"><pre><code>pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes
+pi-roam plugin on ronsanzone.tldraw</code></pre><button type="button" data-copy="pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes &amp;&amp; pi-roam plugin on ronsanzone.tldraw">Copy</button></div></div>
+    </div>
+    <article class="prose">
+<p>While a board is live, anyone on your network with its link can edit it, over plain HTTP. Quit the app or turn off its Share switch to end this. Removing the board from Pi doesn&#39;t.</p>
+<h2>Set up</h2>
+<ol>
+<li><code>brew install --cask tldraw</code>, and open the app once.</li>
+<li><code>tailscale serve --bg --https=10001 http://127.0.0.1:8537</code>. Any HTTPS port works.</li>
+<li>Reload Pi after a minute.</li>
+</ol>
+<h2>Use</h2>
+<p><strong>+ New → tldraw board</strong> makes a file in <code>~/tldraw</code> or links an existing one. One board is live at a time; the others show their last picture. Changes are saved every few seconds.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Permission</th>
+<th>From</th>
+<th>Allows</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Look</td>
+<td>Viewer</td>
+<td>Picture, shapes, status, the script&#39;s text</td>
+</tr>
+<tr>
+<td>Draw</td>
+<td>Participant</td>
+<td>Editing and saving</td>
+</tr>
+<tr>
+<td>Run code on the canvas</td>
+<td>Editor</td>
+<td>JavaScript in the app, and the board&#39;s script</td>
+</tr>
+</tbody></table></div>
+<p>Scripts run in the app, including those saved in a file. Open only files you trust.</p>
+<h2>Limits</h2>
+<ul>
+<li>Written for tldraw 1.28.0. The app has no API for sharing, so an update can break it; the pane then asks for the link from <strong>Share over network</strong>.</li>
+<li>The tldraw app has to run on the Mac.</li>
+</ul>
+
+      <details><summary>Changelog</summary>
+<h2>[0.1.1]</h2>
+<h3>Changed</h3>
+<ul>
+<li>The icon takes the colors of your theme, light and dark.</li>
+<li>The README is shorter.</li>
+<li>Needs Pi Roam 1.12 or newer.</li>
+</ul>
+<h2>[0.1.0]</h2>
+<h3>Added</h3>
+<ul>
+<li>First version: boards in a live pane; the agents&#39; <code>make</code>, <code>read</code>, <code>screenshot</code>, <code>run</code>, <code>recipes</code>, <code>read_script</code> and
+<code>write_script</code>.</li>
+</ul>
+
+      </details>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div>
+      <p><a href="https://github.com/ronsanzone">Ron Sanzone</a>. <a href="https://github.com/ronsanzone/pi-roam-plugins/blob/main/LICENSE">MIT License</a>. Not affiliated with Earendil.</p>
+      <p>Icon style and first version of this site: <a href="https://github.com/rcarmo/pi-roam-plugins">Rui Carmo</a>. Screenshots use sample data.</p>
+    </div>
+    <nav aria-label="More"><a href="../../design/">Design</a><a href="../../catalog.json">Catalog as JSON</a></nav>
+  </footer>
+  <script>
+    for (const button of document.querySelectorAll("[data-copy]")) button.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(button.dataset.copy); button.textContent = "Copied"; } catch { button.textContent = "Select it"; }
+      setTimeout(() => { button.textContent = "Copy"; }, 1600);
+    });
+  </script>
+</body>
+</html>

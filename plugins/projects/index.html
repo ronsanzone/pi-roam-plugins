@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Project coordinator · Pi Roam plugin</title>
+  <meta name="description" content="A session that starts worker sessions for a project's goals and is woken when one finishes, fails or stops."/>
+  <link rel="canonical" href="https://ronsanzone.github.io/pi-roam-plugins/plugins/projects/"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:site_name" content="pi-roam-plugins"/>
+  <meta property="og:url" content="https://ronsanzone.github.io/pi-roam-plugins/plugins/projects/"/>
+  <meta property="og:title" content="Project coordinator · Pi Roam plugin"/>
+  <meta property="og:description" content="A session that starts worker sessions for a project's goals and is woken when one finishes, fails or stops."/>
+  <meta property="og:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/projects.png"/>
+  <meta property="og:image:type" content="image/png"/>
+  <meta property="og:image:width" content="1280"/>
+  <meta property="og:image:height" content="640"/>
+  <meta property="og:image:alt" content="Project coordinator: A session that starts worker sessions for a project's goals and is woken when one finishes, fails or stops."/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <meta name="twitter:title" content="Project coordinator · Pi Roam plugin"/>
+  <meta name="twitter:description" content="A session that starts worker sessions for a project's goals and is woken when one finishes, fails or stops."/>
+  <meta name="twitter:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/projects.png"/>
+  <meta name="twitter:image:alt" content="Project coordinator: A session that starts worker sessions for a project's goals and is woken when one finishes, fails or stops."/>
+  <link rel="icon" type="image/svg+xml" href="../../assets/icons/brand.svg"/>
+  <link rel="stylesheet" href="../../assets/style.css?v=d90d3fdac6"/>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="../../"><svg viewBox="0 0 64 64" width="32" height="32" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="14" y="14" width="36" height="36" rx="6"/>
+    <path d="M26 14V10M38 14V10M50 26H54M50 38H54"/>
+  </g>
+  <rect x="20" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="26" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="32" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="20" y="26" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="32" y="26" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="20" y="32" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="26" y="32" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="38" y="32" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="20" y="38" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="38" y="38" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+</svg>pi-roam-plugins</a>
+    <nav aria-label="Site">
+      <a href="../../#install">Install</a>
+      <a class="extra" href="../../design/">Design</a>
+      <a href="https://github.com/ronsanzone/pi-roam-plugins">GitHub</a>
+    </nav>
+  </header>
+  <main id="main">
+    <div class="wide">
+      <p class="back"><a href="../../">All plugins</a></p>
+      <div class="head"><svg viewBox="0 0 64 64" width="84" height="84" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="24" y="13" width="16" height="14" rx="3"/>
+    <path d="M32 27V32M18 38V35Q18 32 21 32H43Q46 32 46 35V38M32 32V38"/>
+  </g>
+  <rect x="26.5" y="17.5" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="32.5" y="17.5" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="12.5" y="40" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="18.5" y="40" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="12.5" y="46" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="26.5" y="40" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="32.5" y="40" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="26.5" y="46" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="32.5" y="46" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="40.5" y="40" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="46.5" y="40" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+</svg><h1>Project coordinator</h1><p class="line">A session that starts worker sessions for a project's goals and is woken when one finishes, fails or stops.</p></div>
+      <figure class="shot">
+      <picture>
+        <source media="(max-width: 44rem) and (prefers-color-scheme: dark)" srcset="../../assets/screenshots/projects-phone-dark.webp" width="702" height="1368"/>
+        <source media="(max-width: 44rem)" srcset="../../assets/screenshots/projects-phone-light.webp" width="702" height="1368"/>
+        <source media="(prefers-color-scheme: dark)" srcset="../../assets/screenshots/projects-wide-dark.webp" width="1984" height="1280"/>
+        <img src="../../assets/screenshots/projects-wide-light.webp" width="1984" height="1280" alt="A coordinator's chat beside its Overview, which lists two questions for you, one failure and the goals in progress"/>
+      </picture>
+    </figure>
+      <dl class="facts"><div><dt>Version</dt><dd>0.7.1</dd></div><div><dt>Pi Roam</dt><dd>1.12.0 or newer</dd></div><div><dt>Source</dt><dd><a href="https://github.com/ronsanzone/pi-roam-plugins/tree/main/plugins/projects">GitHub</a></dd></div></dl>
+      <div class="get"><div class="cmd"><pre><code>pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes
+pi-roam plugin on ronsanzone.projects</code></pre><button type="button" data-copy="pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes &amp;&amp; pi-roam plugin on ronsanzone.projects">Copy</button></div></div>
+    </div>
+    <article class="prose">
+<h2>Use</h2>
+<p>In a project, choose <strong>⋯ → New in… → Coordinator</strong>. Tell the coordinator what you want done.</p>
+<p>The <strong>Overview</strong> beside its chat lists questions for you, work in progress, suggestions and finished goals. A press on a worker opens its chat. Questions can be answered in the chat, the Overview or the Inbox.</p>
+<p>You can write to a worker directly; the coordinator is told what it answered you. Archiving or deleting a worker frees its place. Removing the coordinator keeps its sessions.</p>
+<p>With <a href="../reach/">Reach</a> on, the coordinator can send notifications to your phone.</p>
+<h2>Project icons</h2>
+<p><strong>⋯ → Change icon…</strong> gives a project one of 32 icons in one of six theme colors. Only you see it. It works without a coordinator.</p>
+<h2>How the wake-up works</h2>
+<figure class="diagram-wrap pele-diagram" style="--diagram-min: 792px"><svg xmlns="http://www.w3.org/2000/svg" class="pele pele-flowchart" viewBox="0 0 924 146" width="924" height="146" style="max-width:100%;height:auto;--_bg:var(--pele-bg,#fff);--_fg:var(--pele-fg,#1f1f1f);--_m:var(--pele-muted,#6e6e6e);--_l:var(--pele-line,#1f1f1f);--_s:var(--pele-surface,#f3f3f3);--_a:var(--pele-surface-alt,#e6e6e6);--_b:var(--pele-border,#8a8a8a);--_c:var(--pele-accent,#5b7bd5);color:var(--_fg);--_r:var(--pele-radius,4px);--_fm:var(--pele-font-mono,monospace);font:14px sans-serif;letter-spacing:normal;word-spacing:normal;text-transform:none;direction:ltr;font-family:var(--pele-font,sans-serif)" fill="var(--_fg)" role="graphics-document document" aria-roledescription="flowchart"><g class="pele-clusters"><g class="pele-cluster" data-id="Server"><rect x="345.6" y="13.5" width="429.54" height="102" fill="var(--_a)" fill-opacity="0.5" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-cluster-label" fill="var(--_m)" x="387.21" y="36.9" text-anchor="middle">Pi server</text></g></g><g class="pele-edges" fill="none" stroke="var(--_l)" stroke-linecap="round"><g class="pele-edge" data-id="L_Chat_W1_0"><path d="M117.14,65L129.14,65Q141.14,65 141.14,53L141.14,42.5Q141.14,30.5 153.14,30.5L158.14,30.5"/><path class="pele-marker" d="M165.14,30.5L157.14,33.86L157.14,27.14Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_Chat_W2_0"><path d="M117.14,81L129.14,81Q141.14,81 141.14,93L141.14,103.5Q141.14,115.5 153.14,115.5L158.14,115.5"/><path class="pele-marker" d="M165.14,115.5L157.14,118.86L157.14,112.14Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_W1_Watch_0"><path d="M297.6,30.5L309.6,30.5Q321.6,30.5 321.6,42.5L321.6,53Q321.6,65 333.6,65L378.6,65"/><path class="pele-marker" d="M385.6,65L377.6,68.36L377.6,61.64Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_W2_Watch_0"><path d="M297.6,115.5L309.6,115.5Q321.6,115.5 321.6,103.5L321.6,93Q321.6,81 333.6,81L378.6,81"/><path class="pele-marker" d="M385.6,81L377.6,84.36L377.6,77.64Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_Watch_Batch_0"><path d="M541.42,73L582.42,73"/><path class="pele-marker" d="M589.42,73L581.42,76.36L581.42,69.64Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_Batch_Wake_0"><path d="M735.14,73L816.14,73"/><path class="pele-marker" d="M823.14,73L815.14,76.36L815.14,69.64Z" fill="var(--_l)" stroke="none"/></g></g><g class="pele-nodes"><g class="pele-node pele-shape-rect" data-id="Chat" transform="translate(62.57,73)"><rect x="-54.57" y="-22.5" width="109.14" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">Coordinator</text></g><g class="pele-node pele-shape-rect" data-id="W1" transform="translate(231.37,30.5)"><rect x="-66.23" y="-22.5" width="132.46" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">Worker session</text></g><g class="pele-node pele-shape-rect" data-id="W2" transform="translate(231.37,115.5)"><rect x="-66.23" y="-22.5" width="132.46" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">Worker session</text></g><g class="pele-node pele-shape-rect" data-id="Watch" transform="translate(463.51,73)"><rect x="-77.91" y="-22.5" width="155.83" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">Watches run states</text></g><g class="pele-node pele-shape-rect" data-id="Batch" transform="translate(662.28,73)"><rect x="-72.86" y="-22.5" width="145.72" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">Gathers the news</text></g><g class="pele-node pele-shape-rect" data-id="Wake" transform="translate(869.15,73)"><rect x="-46.01" y="-22.5" width="92.01" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">Wake-up</text></g></g></svg></figure>
+<ul>
+<li>The server checks workers every 3 seconds, without a model.</li>
+<li>News is gathered for 5 seconds and sent at most once a minute. Failures and stops are sent at once.</li>
+<li>Nothing is sent during a coordinator&#39;s turn, or after you stopped it until you write again.</li>
+<li>A goal without a worker is raised after 3 minutes, silent work after 1, 2, 4, 8 and 16 hours, then daily.</li>
+</ul>
+<h2>Limits</h2>
+<ul>
+<li>No project memory. Existing sessions can&#39;t be adopted. For schedules, use <a href="../wake/">Automations</a>.</li>
+<li>The coordinator learns of a question a worker asks you only from the worker&#39;s answer or the check on silent work.</li>
+<li>It doesn&#39;t create or check Git worktrees itself; its instructions tell the model when to.</li>
+</ul>
+<p>More in <a href="https://github.com/ronsanzone/pi-roam-plugins/blob/main/plugins/projects/NOTES.md">NOTES.md</a>.</p>
+<h2>Credits</h2>
+<ul>
+<li>Pacing after <a href="https://github.com/backnotprop/plannotator">Plannotator</a>&#39;s coordinator (Apache-2.0), rewritten.</li>
+<li>Ideas from Mario Zechner&#39;s <a href="https://github.com/badlogic/pi-roam-coordinator">Coordinator</a> (MIT), rewritten.</li>
+<li>Questions shown where you are, and project icons, after Claude Projects.</li>
+</ul>
+
+      <details><summary>Changelog</summary>
+<h2>[0.7.1]</h2>
+<h3>Fixed</h3>
+<ul>
+<li>A coral project icon is a little darker on light themes, so it stands out on the open project&#39;s row too.</li>
+</ul>
+<h2>[0.7.0]</h2>
+<h3>Changed</h3>
+<ul>
+<li>A worker at work reads the coordinator&#39;s message at its next step, instead of after its whole turn. A change of plan
+used to wait for the work it was to change.</li>
+<li>The rules ask for speed and judgement: something you can react to in minutes, and how much to check is the worker&#39;s call.
+Rigor comes from you, your project&#39;s instructions or a real risk.</li>
+<li>One yes to trying something covers its rounds, until you say otherwise.</li>
+<li>Coordinators that still have the rules as shipped get the new ones; rules you edited stay yours.</li>
+</ul>
+<h2>[0.6.1]</h2>
+<h3>Changed</h3>
+<ul>
+<li>The icon takes the colors of your theme, light and dark.</li>
+<li>The README is shorter.</li>
+</ul>
+<h2>[0.6.0]</h2>
+<h3>Changed</h3>
+<ul>
+<li>The coordinator&#39;s rules are half as long and ask for more: for something open, it asks a worker for the version you
+would be delighted by and leaves the way there open. A small fix stays a small fix, without a goal.</li>
+<li>What is made to be looked at, the worker improves once itself. A second worker reviews only what is hard to undo, or
+what you want reviewed.</li>
+<li>A worker that misses something only you can give finishes the rest first, then says what it needs.</li>
+<li>The rules no longer say when to send a notice to your phone. If you count on them, say so in the coordinator&#39;s
+instructions.</li>
+<li>Coordinators that still have the rules as shipped get the new ones; rules you edited stay yours.</li>
+<li>Needs Pi Roam 1.12 or newer.</li>
+</ul>
+<h2>[0.5.0]</h2>
+<h3>Added</h3>
+<ul>
+<li>A project can have its own icon in the sidebar, in place of the folder: open the project&#39;s <strong>⋯</strong>, choose
+<strong>Change icon…</strong>, and pick one of 32 small pictures and one of six colours of your theme. The choice is kept at once and
+is yours alone; <strong>Use the folder</strong> takes it away again. A project shown as a bot keeps its figure.</li>
+</ul>
+<h2>[0.4.0]</h2>
+<h3>Added</h3>
+<ul>
+<li>A question a worker asks you itself shows under <strong>Needs you</strong> in the Overview, where you can answer it, and counts in
+the line under the message box.</li>
+<li>Asked how things stand, the coordinator begins with whether anything needs you. Woken by reports with nothing for you
+yet, it answers &quot;✓&quot;. Coordinators that still have the rules as shipped get the new ones; rules you edited stay yours.</li>
+<li>With Reach on, the coordinator sends one notice to your phone when something needs you and you didn&#39;t just write to
+it: a goal waiting for your answer, a worker waiting for one, or a failure it can&#39;t get around. Never for progress.</li>
+<li>A worker is told to say what is missing and stop instead of inventing it, and that what you write to it outranks the
+coordinator. The coordinator is told which answers a worker gave you directly, and not to undo what you decided there.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>A worker whose session you archive or delete no longer counts as at work: it frees its place under the limit and no
+longer keeps its goal open. The Overview shows it as archived or deleted. The coordinator is told once if the worker was
+at work, had a message waiting or had news it hadn&#39;t heard; a finished one goes without a word. An archived worker gets
+what was waiting for it when you restore it.</li>
+<li>Every answer of a worker reaches the coordinator, in order, as far back as a session lets them be read. Before, a
+worker told something while it worked lost its first answer. <code>report</code> reads several of the newest answers with <code>last</code>.</li>
+<li>A worker that is at work because you wrote to it counts against the limit, and gives its place back when it rests.</li>
+<li>A coordinator session you delete is made anew, with the rules as shipped and the model of the first, or the project&#39;s
+if that one is no longer offered. It takes over the goals, the workers and the news that waited, and asks again what
+you had not answered. Rules you had edited go with the deleted session. An archived one is left for you to restore.</li>
+<li>A worker whose first run fails at once shows under Needs you, not under Done.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>The coordinator hears a worker&#39;s answer while that worker is already at work on a later message.</li>
+<li>Refused at the limit, the coordinator is told to keep the work as its goal&#39;s next step.</li>
+</ul>
+<h2>[0.3.1]</h2>
+<h3>Fixed</h3>
+<ul>
+<li>A message to a worker of more than about 100 characters arrives, once. Before, it never did, and the coordinator heard
+of no worker any more. Messages stuck that way are sent after the update.</li>
+<li>A worker that can&#39;t be reached no longer keeps the others&#39; news from the coordinator.</li>
+</ul>
+<h2>[0.3.0]</h2>
+<h3>Added</h3>
+<ul>
+<li>The coordinator is woken to check on open work nothing is heard of: after an hour, then ever less often, then daily.
+A worker that hangs, or waits in your Inbox, is noticed, and a goal it was reminded of once is no longer forgotten.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>A worker&#39;s time at work counts from its current work, not from its first.</li>
+</ul>
+<h2>[0.2.0]</h2>
+<h3>Added</h3>
+<ul>
+<li>First release in this catalog: a coordinator session for a project, its workers, goals, suggestions and Overview.</li>
+</ul>
+
+      </details>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div>
+      <p><a href="https://github.com/ronsanzone">Ron Sanzone</a>. <a href="https://github.com/ronsanzone/pi-roam-plugins/blob/main/LICENSE">MIT License</a>. Not affiliated with Earendil.</p>
+      <p>Icon style and first version of this site: <a href="https://github.com/rcarmo/pi-roam-plugins">Rui Carmo</a>. Screenshots use sample data.</p>
+    </div>
+    <nav aria-label="More"><a href="../../design/">Design</a><a href="../../catalog.json">Catalog as JSON</a></nav>
+  </footer>
+  <script>
+    for (const button of document.querySelectorAll("[data-copy]")) button.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(button.dataset.copy); button.textContent = "Copied"; } catch { button.textContent = "Select it"; }
+      setTimeout(() => { button.textContent = "Copy"; }, 1600);
+    });
+  </script>
+</body>
+</html>

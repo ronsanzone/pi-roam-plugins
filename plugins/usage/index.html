@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Usage · Pi Roam plugin</title>
+  <meta name="description" content="Charts tokens, estimated cost and prompt caching by model for the last 7 or 30 days."/>
+  <link rel="canonical" href="https://ronsanzone.github.io/pi-roam-plugins/plugins/usage/"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:site_name" content="pi-roam-plugins"/>
+  <meta property="og:url" content="https://ronsanzone.github.io/pi-roam-plugins/plugins/usage/"/>
+  <meta property="og:title" content="Usage · Pi Roam plugin"/>
+  <meta property="og:description" content="Charts tokens, estimated cost and prompt caching by model for the last 7 or 30 days."/>
+  <meta property="og:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/usage.png"/>
+  <meta property="og:image:type" content="image/png"/>
+  <meta property="og:image:width" content="1280"/>
+  <meta property="og:image:height" content="640"/>
+  <meta property="og:image:alt" content="Usage: Charts tokens, estimated cost and prompt caching by model for the last 7 or 30 days."/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <meta name="twitter:title" content="Usage · Pi Roam plugin"/>
+  <meta name="twitter:description" content="Charts tokens, estimated cost and prompt caching by model for the last 7 or 30 days."/>
+  <meta name="twitter:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/usage.png"/>
+  <meta name="twitter:image:alt" content="Usage: Charts tokens, estimated cost and prompt caching by model for the last 7 or 30 days."/>
+  <link rel="icon" type="image/svg+xml" href="../../assets/icons/brand.svg"/>
+  <link rel="stylesheet" href="../../assets/style.css?v=d90d3fdac6"/>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="../../"><svg viewBox="0 0 64 64" width="32" height="32" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="14" y="14" width="36" height="36" rx="6"/>
+    <path d="M26 14V10M38 14V10M50 26H54M50 38H54"/>
+  </g>
+  <rect x="20" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="26" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="32" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="20" y="26" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="32" y="26" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="20" y="32" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="26" y="32" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="38" y="32" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="20" y="38" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="38" y="38" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+</svg>pi-roam-plugins</a>
+    <nav aria-label="Site">
+      <a href="../../#install">Install</a>
+      <a class="extra" href="../../design/">Design</a>
+      <a href="https://github.com/ronsanzone/pi-roam-plugins">GitHub</a>
+    </nav>
+  </header>
+  <main id="main">
+    <div class="wide">
+      <p class="back"><a href="../../">All plugins</a></p>
+      <div class="head"><svg viewBox="0 0 64 64" width="84" height="84" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M15 16V48H49"/>
+    <path d="M18 24L29 19L44 15" stroke-dasharray="2 3"/>
+  </g>
+  <rect x="19" y="40" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="25" y="34" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="25" y="40" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="31" y="28" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="31" y="34" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="31" y="40" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="37" y="22" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="37" y="28" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="37" y="34" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="37" y="40" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+</svg><h1>Usage</h1><p class="line">Charts tokens, estimated cost and prompt caching by model for the last 7 or 30 days.</p></div>
+      <figure class="shot">
+      <picture>
+        <source media="(max-width: 44rem) and (prefers-color-scheme: dark)" srcset="../../assets/screenshots/usage-phone-dark.webp" width="702" height="1368"/>
+        <source media="(max-width: 44rem)" srcset="../../assets/screenshots/usage-phone-light.webp" width="702" height="1368"/>
+        <source media="(prefers-color-scheme: dark)" srcset="../../assets/screenshots/usage-wide-dark.webp" width="1984" height="1280"/>
+        <img src="../../assets/screenshots/usage-wide-light.webp" width="1984" height="1280" alt="The Usage pane beside a chat: a bar for each of seven days, colored by model"/>
+      </picture>
+    </figure>
+      <dl class="facts"><div><dt>Fork of</dt><dd>Rui Carmo's usage 0.1.8</dd></div><div><dt>Version</dt><dd>0.1.2</dd></div><div><dt>Pi Roam</dt><dd>1.12.0 or newer</dd></div><div><dt>Source</dt><dd><a href="https://github.com/ronsanzone/pi-roam-plugins/tree/main/plugins/usage">GitHub</a>, <a href="https://github.com/ronsanzone/pi-roam-plugins/blob/main/plugins/usage/THIRD-PARTY.md">third-party licenses</a></dd></div></dl>
+      <div class="get"><div class="cmd"><pre><code>pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes
+pi-roam plugin on ronsanzone.usage</code></pre><button type="button" data-copy="pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes &amp;&amp; pi-roam plugin on ronsanzone.usage">Copy</button></div></div>
+    </div>
+    <article class="prose">
+<p>Open it with <strong>+ → Usage</strong>, or <strong>Open usage pane</strong> in the command menu. It covers all sessions on this Pi. Each bar is one UTC day; an asterisk marks today.</p>
+<ul>
+<li><strong>Token usage:</strong> tokens and estimated cost in US dollars by provider and model.</li>
+<li><strong>Prompt caching:</strong> cache reads, cache writes and uncached input. The hit rate is the share of prompt tokens read from cache.</li>
+<li><strong>Re-bill diagnostics:</strong> requests that probably missed the cache. Only the provider can confirm the charge.</li>
+<li><strong>Send to Agent:</strong> sends totals, without models or single requests.</li>
+</ul>
+<p>To hide the pane, clear <strong>Enable usage pane</strong> in your settings. Usage is still recorded.</p>
+<h2>Re-bill rule</h2>
+<p>Two requests to the same model in a conversation, at most 5 minutes apart, the first with at least 4,096 prompt tokens. The second is flagged when, relative to the first prompt, it has at least 60% as many tokens, at least 50% uncached or written to cache, and under 25% read from cache. The cost estimate assumes a 90% cache discount.</p>
+<h2>Data</h2>
+<p>The server keeps 30 days of daily totals in <code>usage/ledger.sqlite</code>. Signed-in readers see the charts, only owners the re-bill events. Agents read their own session&#39;s report with <code>ronsanzone__usage__ledger__read</code>.</p>
+<h2>Credits</h2>
+<p>A fork of <code>usage</code> 0.1.8 by <a href="https://github.com/rcarmo/pi-roam-plugins">Rui Carmo</a> (MIT). See <code>THIRD-PARTY.md</code>.</p>
+
+      <details><summary>Changelog</summary>
+<h2>[0.1.2]</h2>
+<h3>Changed</h3>
+<ul>
+<li>The charts are drawn at the size they have, so their text is as large as Pi&#39;s small text everywhere. It was smaller on a
+phone and larger in a wide pane.</li>
+<li>Text sizes and weights are Pi&#39;s own.</li>
+<li>Plainer words in the settings and under the charts.</li>
+</ul>
+<h2>[0.1.1]</h2>
+<h3>Changed</h3>
+<ul>
+<li>The icon takes the colors of your theme, light and dark.</li>
+<li>The README is shorter.</li>
+<li>Needs Pi Roam 1.12 or newer.</li>
+</ul>
+<h2>[0.1.0] - 2026-12-26</h2>
+<ul>
+<li>Forked from Rui Carmo’s <code>rcarmo.usage</code> 0.1.8.</li>
+<li>Existing usage history carries over: the ledger stays in <code>usage/ledger.sqlite</code>.</li>
+</ul>
+
+      </details>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div>
+      <p><a href="https://github.com/ronsanzone">Ron Sanzone</a>. <a href="https://github.com/ronsanzone/pi-roam-plugins/blob/main/LICENSE">MIT License</a>. Not affiliated with Earendil.</p>
+      <p>Icon style and first version of this site: <a href="https://github.com/rcarmo/pi-roam-plugins">Rui Carmo</a>. Screenshots use sample data.</p>
+    </div>
+    <nav aria-label="More"><a href="../../design/">Design</a><a href="../../catalog.json">Catalog as JSON</a></nav>
+  </footer>
+  <script>
+    for (const button of document.querySelectorAll("[data-copy]")) button.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(button.dataset.copy); button.textContent = "Copied"; } catch { button.textContent = "Select it"; }
+      setTimeout(() => { button.textContent = "Copy"; }, 1600);
+    });
+  </script>
+</body>
+</html>

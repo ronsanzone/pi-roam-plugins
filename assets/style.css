@@ -1,0 +1,280 @@
+/*
+ * Niphra Sans (github.com/earendil-works/niphra), weights 200-800: made from Atkinson Hyperlegible Next (Braille Institute).
+ * Arabic comes from Niphra Sans Arabic (from Noto Sans Arabic). Each file covers its unicode-range only, and the
+ * browser downloads it only when a page uses one of those characters.
+ */
+
+@font-face {
+  font-family: 'Niphra Sans';
+  src: url('./fonts/niphra-0.3.0/files/NiphraSans-latin.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+  unicode-range:
+    U+0020-007E, U+00A0-00AC, U+00AE-00B4, U+00B6-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+2009, U+2013-2014, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030,
+    U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+
+@font-face {
+  font-family: 'Niphra Sans';
+  src: url('./fonts/niphra-0.3.0/files/NiphraSans-latin-ext.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+  unicode-range:
+    U+0100-0107, U+010A-0113, U+0116-011B, U+011E-0123, U+0126-0127, U+012A-012B, U+012E-0130,
+    U+0132-0133, U+0136-0137, U+0139-013E, U+0141-0148, U+0150-0151, U+0154-0155, U+0158-015B,
+    U+015E-0165, U+016A-016B, U+016E-017E, U+0192, U+0218-021B, U+0237, U+02C7, U+02C9, U+02DD,
+    U+0300-0303, U+0306-0307, U+030A-030C, U+0312, U+0326-0328, U+0394, U+03A9, U+03BC, U+03C0,
+    U+1E80-1E85, U+1E9E, U+1EF2-1EF3, U+20B9, U+2113;
+}
+
+@font-face {
+  font-family: 'Niphra Sans';
+  src: url('./fonts/niphra-0.3.0/files/NiphraSans-Italic-latin.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: italic;
+  font-display: swap;
+  unicode-range:
+    U+0020-007E, U+00A0-00AC, U+00AE-00B4, U+00B6-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+2009, U+2013-2014, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030,
+    U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+
+@font-face {
+  font-family: 'Niphra Sans';
+  src: url('./fonts/niphra-0.3.0/files/NiphraSans-Italic-latin-ext.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: italic;
+  font-display: swap;
+  unicode-range:
+    U+0100-0107, U+010A-0113, U+0116-011B, U+011E-0123, U+0126-0127, U+012A-012B, U+012E-0130,
+    U+0132-0133, U+0136-0137, U+0139-013E, U+0141-0148, U+0150-0151, U+0154-0155, U+0158-015B,
+    U+015E-0165, U+016A-016B, U+016E-017E, U+0192, U+0218-021B, U+0237, U+02C7, U+02C9, U+02DD,
+    U+0300-0303, U+0306-0307, U+030A-030C, U+0312, U+0326-0328, U+0394, U+03A9, U+03BC, U+03C0,
+    U+1E80-1E85, U+1E9E, U+1EF2-1EF3, U+20B9, U+2113;
+}
+
+@font-face {
+  font-family: 'Niphra Sans';
+  src: url('./fonts/niphra-0.3.0/files/NiphraSansArabic.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0898-08FF, U+25CC, U+FB50-FBC2,
+    U+FBD3-FD8F, U+FD92-FDC7, U+FDCF, U+FDF0-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+
+@font-face {
+  font-family: 'Niphra Sans';
+  src: url('./fonts/niphra-0.3.0/files/NiphraSansArabic.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: italic;
+  font-display: swap;
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0898-08FF, U+25CC, U+FB50-FBC2,
+    U+FBD3-FD8F, U+FD92-FDC7, U+FDCF, U+FDF0-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+
+/*
+ * Niphra Mono (github.com/earendil-works/niphra), weights 200-700: Commit Mono drawn at Niphra Serif's x-height, its regular weight a little
+ * heavier so code sits evenly in Niphra Serif text. Each file covers its unicode-range only, and the browser
+ * downloads it only when a page uses one of those characters.
+ */
+
+@font-face {
+  font-family: 'Niphra Mono';
+  src: url('./fonts/niphra-0.3.0/files/NiphraMono-latin.woff2') format('woff2');
+  font-weight: 200 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range:
+    U+0000, U+0009, U+000D, U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC,
+    U+0308, U+2010-201E, U+2020-2022, U+2026, U+2030, U+2032-2033, U+2039-203A, U+203C, U+203E,
+    U+2044, U+204A, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Niphra Mono';
+  src: url('./fonts/niphra-0.3.0/files/NiphraMono-latin-ext.woff2') format('woff2');
+  font-weight: 200 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range:
+    U+0100-0130, U+0132-0151, U+0154-017F, U+0192, U+01FA-01FF, U+0218-021B, U+0237, U+02C7, U+02C9,
+    U+02DD, U+0300-0301, U+030A, U+0326, U+1E80-1E85, U+1EF2-1EF3, U+20A3-20A4, U+20A7, U+2113,
+    U+2116;
+}
+
+@font-face {
+  font-family: 'Niphra Mono';
+  src: url('./fonts/niphra-0.3.0/files/NiphraMono-greek.woff2') format('woff2');
+  font-weight: 200 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0384-0386, U+0388-038A, U+038C, U+038E-03A1, U+03A3-03CE, U+03D5;
+}
+
+@font-face {
+  font-family: 'Niphra Mono';
+  src: url('./fonts/niphra-0.3.0/files/NiphraMono-Italic-latin.woff2') format('woff2');
+  font-weight: 200 700;
+  font-style: italic;
+  font-display: swap;
+  unicode-range:
+    U+0000, U+0009, U+000D, U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC,
+    U+0308, U+2010-201E, U+2020-2022, U+2026, U+2030, U+2032-2033, U+2039-203A, U+203C, U+203E,
+    U+2044, U+204A, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Niphra Mono';
+  src: url('./fonts/niphra-0.3.0/files/NiphraMono-Italic-latin-ext.woff2') format('woff2');
+  font-weight: 200 700;
+  font-style: italic;
+  font-display: swap;
+  unicode-range:
+    U+0100-0130, U+0132-0151, U+0154-017F, U+0192, U+01FA-01FF, U+0218-021B, U+0237, U+02C7, U+02C9,
+    U+02DD, U+0300-0301, U+030A, U+0326, U+1E80-1E85, U+1EF2-1EF3, U+20A3-20A4, U+20A7, U+2113,
+    U+2116;
+}
+
+@font-face {
+  font-family: 'Niphra Mono';
+  src: url('./fonts/niphra-0.3.0/files/NiphraMono-Italic-greek.woff2') format('woff2');
+  font-weight: 200 700;
+  font-style: italic;
+  font-display: swap;
+  unicode-range: U+0384-0386, U+0388-038A, U+038C, U+038E-03A1, U+03A3-03CE, U+03D5;
+}
+
+
+:root {
+  color-scheme: light dark;
+  --paper: #e8ecea; --shade: #dae1df; --raised: #f3f5f4; --hairline: #a0bebf;
+    --fg: #262128; --muted: #4f4751; --link: #004f6a; --solid: #464a6e; --on-solid: #fbfaf6; --selection: #afd8e2;
+    --icon-tile:#f3f5f4;--icon-frame:#a0bebf;--icon-wire:#262128;--icon-coral:#844c79;--icon-blue:#245e76;--icon-yellow:#54597a;--icon-cyan:#4d798d;--icon-green:#508275;--icon-violet:#464a6e;--icon-claw:#6d2961;
+  --font-sans: "Niphra Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Niphra Mono", "SFMono-Regular", ui-monospace, Menlo, Monaco, Consolas, monospace;
+  --gutter: clamp(1.25rem, 5vw, 3.5rem);
+  --col-prose: 40rem;
+  --col-wide: 70rem;
+}
+@media (prefers-color-scheme: dark) { :root { --paper: #211e25; --shade: #19171c; --raised: #312d40; --hairline: #423d47;
+    --fg: #ece5d5; --muted: #cebfb3; --link: #8ed3e2; --solid: #aeb4ea; --on-solid: #1b1c2e; --selection: #2c5663;
+    --icon-tile:#312d40;--icon-frame:#423d47;--icon-wire:#ece5d5;--icon-coral:#bf93c2;--icon-blue:#83bfcd;--icon-yellow:#9ea3d4;--icon-cyan:#6e9ba8;--icon-green:#74a996;--icon-violet:#aeb4ea;--icon-claw:#e7b0e9; } }
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--paper); color: var(--fg); font: 400 1.0625rem/1.55 var(--font-sans); font-kerning: normal; }
+::selection { background: var(--selection); }
+img, svg { display: block; max-width: 100%; }
+a { color: var(--link); text-decoration-thickness: 1px; text-underline-offset: .2em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; border-radius: 4px; }
+h1, h2, h3, h4 { margin: 0; font-weight: 600; line-height: 1.2; text-wrap: balance; }
+p { margin: 0; text-wrap: pretty; }
+.wide, .topbar, .site-footer { width: 100%; max-width: calc(var(--col-wide) + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
+
+.skip { position: absolute; left: -999px; } .skip:focus { left: 1rem; top: 1rem; }
+.topbar { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.75rem; padding-block: 1.25rem; }
+.brand { display: flex; align-items: center; gap: .6rem; margin-right: auto; color: var(--fg); font-weight: 600; text-decoration: none; }
+.topbar nav { display: flex; gap: 1.5rem; }
+.topbar nav a { padding-block: .6rem; color: var(--muted); text-decoration: none; }
+.topbar nav a:hover, .topbar nav [aria-current] { color: var(--fg); text-decoration: underline; }
+
+/* The home page */
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3rem 5rem; padding-block: clamp(1.5rem, 5vw, 3.5rem) clamp(2.5rem, 6vw, 4.5rem); }
+.hero h1 { max-width: 14em; font-size: clamp(2.1rem, 1.2rem + 3.4vw, 3.6rem); line-height: 1.08; letter-spacing: -.022em; }
+.hero p { max-width: 34em; margin-top: 1.25rem; font-size: 1.1875rem; color: var(--muted); }
+.hero .mark { width: clamp(9rem, 17vw, 13rem); height: auto; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; margin-top: 1.75rem; }
+.button { display: inline-block; padding: .7rem 1.25rem; border-radius: 8px; background: var(--solid); color: var(--on-solid); font-weight: 600; text-decoration: none; }
+.button:hover { text-decoration: underline; }
+
+.groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3.25rem 5rem; }
+.groups h2 { margin-bottom: 1.1rem; font-size: 1rem; color: var(--muted); }
+.plugins { display: grid; gap: 1.5rem; margin: 0; padding: 0; list-style: none; }
+.plugin { position: relative; display: grid; grid-template-columns: 3.25rem minmax(0, 1fr); gap: 0 1.1rem; }
+.plugin h3 { font-size: 1.1875rem; }
+.plugin h3 a { color: var(--fg); text-decoration: none; }
+.plugin h3 a::after { content: ""; position: absolute; inset: -.6rem; border-radius: 12px; }
+.plugin:hover h3 a { text-decoration: underline; text-decoration-thickness: 2px; text-decoration-color: var(--link); }
+.plugin h3 a:focus-visible { outline: none; } .plugin h3 a:focus-visible::after { outline: 2px solid var(--link); }
+.plugin p { margin-top: .25rem; color: var(--muted); }
+.plugin .needs { font-size: .9375rem; color: var(--fg); }
+
+.show { padding-top: clamp(4.5rem, 10vw, 8rem); }
+.show h2, .install h2 { font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.25rem); letter-spacing: -.015em; }
+.show h2 a { color: inherit; text-decoration: none; } .show h2 a:hover { text-decoration: underline; }
+.show .shot { margin-top: 1.5rem; }
+
+.shot { margin: 0; }
+.shot img { width: 100%; height: auto; border-radius: 12px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--hairline) 60%, transparent), 0 24px 60px -30px color-mix(in srgb, var(--fg) 45%, transparent); }
+.shot.phone { max-width: 22rem; }
+.shot figcaption { margin-top: .9rem; font-size: .9375rem; color: var(--muted); }
+@media (prefers-color-scheme: dark) { .shot img { box-shadow: 0 0 0 1px var(--hairline); } }
+
+.install { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 1.5rem 5rem; padding-top: clamp(4.5rem, 10vw, 8rem); }
+.steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+
+.cmd { display: flex; align-items: flex-start; background: var(--shade); border-radius: 10px; }
+.cmd pre { flex: 1; min-width: 0; margin: 0; padding: .95rem 1.1rem; overflow-x: auto; font: 400 .9375rem/1.6 var(--font-mono); }
+.cmd button { flex: none; min-height: 2.75rem; margin: .35rem; padding: 0 .9rem; border: 0; border-radius: 7px; background: transparent; color: var(--link); font: 600 .9375rem var(--font-sans); cursor: pointer; }
+.cmd button:hover { background: var(--paper); }
+
+/* A plugin's page, and the design page */
+.back { padding-top: 1rem; font-size: .9375rem; }
+.head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.25rem 1.75rem; align-items: center; padding-block: 1.75rem 2.25rem; }
+.head h1 { font-size: clamp(2rem, 1.3rem + 2.6vw, 3rem); letter-spacing: -.02em; line-height: 1.1; }
+.head .line { grid-column: 1 / -1; max-width: 34em; font-size: 1.1875rem; color: var(--muted); }
+.facts { display: grid; gap: .35rem; max-width: 46rem; margin: 2.25rem 0 0; }
+.facts div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); }
+.facts dt { color: var(--muted); } .facts dd { margin: 0; }
+.get { max-width: 46rem; margin-top: 2rem; }
+
+.prose { max-width: calc(var(--col-wide) + 2 * var(--gutter)); margin-inline: auto; padding: clamp(2.5rem, 7vw, 4.5rem) var(--gutter) 0; overflow-wrap: break-word; }
+.prose > * { max-width: var(--col-prose); } .prose > :is(.table-wrap, .diagram-wrap) { max-width: 54rem; }
+.prose > * + * { margin-top: 1rem; }
+.prose h2 { margin-top: 3rem; font-size: 1.625rem; letter-spacing: -.01em; }
+.prose h3 { margin-top: 2.25rem; font-size: 1.1875rem; }
+.prose > :first-child { margin-top: 0; }
+.prose ul, .prose ol { padding-left: 1.35rem; } .prose li + li { margin-top: .4rem; } .prose li > ul { margin-top: .4rem; }
+.prose li::marker { color: var(--link); }
+.prose blockquote { margin-inline: 0; padding-left: 1.25rem; color: var(--muted); }
+code { padding: .12em .35em; border-radius: 5px; background: var(--shade); font: .9em var(--font-mono); }
+.prose pre { padding: .95rem 1.1rem; overflow-x: auto; border-radius: 10px; background: var(--shade); font: .9375rem/1.6 var(--font-mono); }
+pre code { padding: 0; background: none; font-size: 1em; }
+.table-wrap { overflow-x: auto; } table { width: 100%; border-collapse: collapse; font-size: 1rem; line-height: 1.45; }
+th, td { padding: .6rem 1.25rem .6rem 0; border-bottom: 1px solid var(--hairline); text-align: left; vertical-align: top; } th { font-weight: 600; }
+.prose details summary { cursor: pointer; font-size: 1.1875rem; font-weight: 600; padding-block: .5rem; }
+.prose details { margin-top: 3rem; } .prose details > * + * { margin-top: 1rem; } .prose details h2 { margin-top: 1.75rem; font-size: 1.0625rem; } .prose details h3 { margin-top: 1rem; font-size: 1rem; }
+
+.diagram-wrap {
+  margin-inline: 0; overflow-x: auto;
+  --pele-bg: var(--paper); --pele-fg: var(--fg); --pele-fg-on-light: #262128; --pele-fg-on-dark: #ece5d5;
+  --pele-muted: var(--muted); --pele-line: var(--muted); --pele-surface: var(--raised); --pele-surface-alt: var(--shade); --pele-border: var(--hairline);
+  --pele-accent: var(--link); --pele-critical: var(--solid); --pele-error: var(--solid); --pele-series-1: var(--link); --pele-series-2: var(--solid); --pele-series-3: var(--fg);
+  --pele-font: var(--font-sans); --pele-font-mono: var(--font-mono); --pele-radius: 8px; --pele-title-weight: 600; --pele-heading-weight: 600; --pele-bold-weight: 600;
+}
+.diagram-wrap > svg.pele { width: 100%; max-width: none; height: auto; min-width: var(--diagram-min); }
+
+.specimen { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 2.25rem 1.5rem; }
+.specimen figure { margin: 0; } .specimen div { display: flex; align-items: flex-end; gap: .9rem; } .specimen figcaption { margin-top: .6rem; font-size: .9375rem; }
+
+.site-footer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem 4rem; margin-top: clamp(5rem, 11vw, 9rem); padding-block: 2.5rem 3.5rem; font-size: .9375rem; color: var(--muted); }
+.site-footer p + p { margin-top: .5rem; } .site-footer nav { display: flex; gap: 1.5rem; }
+
+@media (max-width: 52rem) {
+  .hero { gap: 2rem; } .hero .mark { width: 9rem; }
+  .groups { gap: 3rem 2.5rem; } .install { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 44rem) {
+  .hero { grid-template-columns: minmax(0, 1fr); } .hero { gap: 1.5rem; padding-top: .75rem; } .hero .mark { display: none; } .hero p { font-size: 1.125rem; }
+  .groups, .site-footer { grid-template-columns: minmax(0, 1fr); } .plugin { gap: 0 .9rem; }
+  .shot { max-width: 24rem; margin-inline: auto; } .shot.whole { max-width: none; }
+  .topbar nav { gap: 1.25rem; } .topbar .extra { display: none; } .facts div { grid-template-columns: 6rem minmax(0, 1fr); } .cmd pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+}

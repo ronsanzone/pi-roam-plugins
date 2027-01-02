@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Gneiss · Pi Roam plugin</title>
+  <meta name="description" content="Shows a large code change as a map: its layers, the flows through it, and the code behind each part."/>
+  <link rel="canonical" href="https://ronsanzone.github.io/pi-roam-plugins/plugins/gneiss/"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:site_name" content="pi-roam-plugins"/>
+  <meta property="og:url" content="https://ronsanzone.github.io/pi-roam-plugins/plugins/gneiss/"/>
+  <meta property="og:title" content="Gneiss · Pi Roam plugin"/>
+  <meta property="og:description" content="Shows a large code change as a map: its layers, the flows through it, and the code behind each part."/>
+  <meta property="og:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/gneiss.png"/>
+  <meta property="og:image:type" content="image/png"/>
+  <meta property="og:image:width" content="1280"/>
+  <meta property="og:image:height" content="640"/>
+  <meta property="og:image:alt" content="Gneiss: Shows a large code change as a map: its layers, the flows through it, and the code behind each part."/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <meta name="twitter:title" content="Gneiss · Pi Roam plugin"/>
+  <meta name="twitter:description" content="Shows a large code change as a map: its layers, the flows through it, and the code behind each part."/>
+  <meta name="twitter:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/gneiss.png"/>
+  <meta name="twitter:image:alt" content="Gneiss: Shows a large code change as a map: its layers, the flows through it, and the code behind each part."/>
+  <link rel="icon" type="image/svg+xml" href="../../assets/icons/brand.svg"/>
+  <link rel="stylesheet" href="../../assets/style.css?v=d90d3fdac6"/>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="../../"><svg viewBox="0 0 64 64" width="32" height="32" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="14" y="14" width="36" height="36" rx="6"/>
+    <path d="M26 14V10M38 14V10M50 26H54M50 38H54"/>
+  </g>
+  <rect x="20" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="26" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="32" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="20" y="26" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="32" y="26" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="20" y="32" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="26" y="32" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="38" y="32" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="20" y="38" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="38" y="38" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+</svg>pi-roam-plugins</a>
+    <nav aria-label="Site">
+      <a href="../../#install">Install</a>
+      <a class="extra" href="../../design/">Design</a>
+      <a href="https://github.com/ronsanzone/pi-roam-plugins">GitHub</a>
+    </nav>
+  </header>
+  <main id="main">
+    <div class="wide">
+      <p class="back"><a href="../../">All plugins</a></p>
+      <div class="head"><svg viewBox="0 0 64 64" width="84" height="84" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M21 13H41L52 27L48 47L36 51H19L12 38V24Z"/>
+    <path d="M12.5 28C22 24 30 33 51.5 28M12.5 39C24 35 34 44 49 40"/>
+  </g>
+  <rect x="23" y="17.5" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="29" y="17.5" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="35" y="17.5" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="19" y="31.5" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="37" y="31.5" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="24" y="43" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="30" y="43" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+</svg><h1>Gneiss</h1><p class="line">Shows a large code change as a map: its layers, the flows through it, and the code behind each part.</p></div>
+      <figure class="shot">
+      <picture>
+        <source media="(max-width: 44rem) and (prefers-color-scheme: dark)" srcset="../../assets/screenshots/gneiss-phone-dark.webp" width="702" height="1368"/>
+        <source media="(max-width: 44rem)" srcset="../../assets/screenshots/gneiss-phone-light.webp" width="702" height="1368"/>
+        <source media="(prefers-color-scheme: dark)" srcset="../../assets/screenshots/gneiss-wide-dark.webp" width="1984" height="1280"/>
+        <img src="../../assets/screenshots/gneiss-wide-light.webp" width="1984" height="1280" alt="A map beside a chat: a change that lets parcels go to lockers, in numbered steps from taking the order to delivering it"/>
+      </picture>
+    </figure>
+      <dl class="facts"><div><dt>Needs</dt><dd>Node 22 or newer and git on the session's machine. Pull requests also need the GitHub command gh, signed in.</dd></div><div><dt>Version</dt><dd>0.6.0</dd></div><div><dt>Pi Roam</dt><dd>1.12.0 or newer</dd></div><div><dt>Source</dt><dd><a href="https://github.com/ronsanzone/pi-roam-plugins/tree/main/plugins/gneiss">GitHub</a>, <a href="https://github.com/ronsanzone/pi-roam-plugins/blob/main/plugins/gneiss/THIRD-PARTY.md">third-party licenses</a></dd></div></dl>
+      <div class="get"><div class="cmd"><pre><code>pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes
+pi-roam plugin on ronsanzone.gneiss</code></pre><button type="button" data-copy="pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes &amp;&amp; pi-roam plugin on ronsanzone.gneiss">Copy</button></div></div>
+    </div>
+    <article class="prose">
+<p>Gneiss is a rock you know by its layers. It is said &quot;nice&quot;.</p>
+<p><img src="https://raw.githubusercontent.com/ronsanzone/pi-roam-plugins/main/assets/screenshots/gneiss-launch.webp" alt="Gneiss: big code changes, as a map you can read. Numbered steps from taking an order to sending a pickup code, each with its parts and changed functions"></p>
+<h2>Use</h2>
+<p>Open <strong>+ → Map</strong> beside a session&#39;s chat. It shows all of the branch in the session&#39;s folder, committed or not. Beside the branch&#39;s name you choose one commit or only the uncommitted work. Press <code>/</code> for another commit, <code>a..b</code> or a pull request&#39;s address.</p>
+<ul>
+<li><strong>The map.</strong> The first one is made of folders and calls, without a model. <strong>Have a model draw the real one</strong> asks the session&#39;s model once for layers, parts, links and flows. New, changed and gone come from git; a link that no call in the code shows is dotted.</li>
+<li><strong>Read this first.</strong> A short list of what to read, each with a reason and a tick. What changed since you read it comes first, then files with something you kept of the findings or an effect, then the files of the tour. Without a tour it is the files whose changed lines do something that wants care, such as deleting things or converting stored data, and it names the function. That is read from the code, without a model, and is no word on where the faults are: in trials the order found no more of them than beginning with the largest file. One opens as its files alone; <strong>All read</strong> ticks it and opens the next. <strong>Not covered</strong> holds all the rest. <strong>Next</strong> at the bottom and the last page of the tour go by the same list.</li>
+<li><strong>The code.</strong> A part opens its contracts, before and after, and its diffs. A function on a card opens at its lines.</li>
+<li><strong>Documents.</strong> Markdown opens as you read it, with the changed words marked. Select words, or tap a paragraph, to write about them. Nothing in a document runs or is loaded: HTML shows as written, a picture as its name, and a link shows its address before you open it. <strong>Source</strong> shows the diff.</li>
+<li><strong>What is read.</strong> Tick a file when you are done with it. When it changes later, it says so and opens as only the new edits. A rebase that brings nothing but the main branch&#39;s edits changes no mark. When the code changes while you read, the page waits until you press <strong>Show</strong>.</li>
+<li><strong>Flows.</strong> Walk one step by step with the arrow keys.</li>
+<li><strong>Notes.</strong> Point at a part, a link, a step, a function or lines; on a phone tap a line&#39;s number, and another to take all between. Notes wait until you press <strong>Finish</strong>, and follow their lines when the code changes. <strong>Ask now</strong> sends one as a question at once, and the agent changes nothing for it.</li>
+<li><strong>Finish.</strong> Choose <strong>Changes requested</strong> or <strong>Approved</strong>, and all your notes go as one message to the conversation the review belongs to: the one that asked for it, or else the one you opened it from. Approved ends the review and permits nothing: no merge, no push.</li>
+<li><strong>The next round.</strong> When the agent says it is ready, the map shows what became of each note and only the code that is new to you. What it says is checked against git: a note called fixed where nothing changed is marked, and edits no note asked for stand apart. Only you settle a note.</li>
+<li><strong>Fresh eyes.</strong> <strong>Fresh eyes</strong> sends the change, once you press <strong>Start</strong>, to two models that did not write it, chosen from those of the session. They look for faults, and a third agent tries to refute each. You keep a finding, which makes it a note of your round, or say it is not a problem. When the code goes on, <strong>Read what is new</strong> says what is fixed and what is still there. They miss things, and the map says what they did not read: finding none is no proof. The check errs too, so what it refused stays in the list with its reason.</li>
+<li><strong>Blast radius.</strong> Beside the findings: what the change reaches, and what people or other programs notice. The places that use what changed, on lines that did not, are listed without a model: by name and import, leaving out method calls, as no one can tell from the code alone whose <code>x.list()</code> is. Start it with the findings or alone, and one agent follows each changed line to who meets it: when, before, now, and the code on the way. Each effect is <strong>Proven in the code</strong>, <strong>Likely</strong> or <strong>Can&#39;t tell from here</strong>, and says &quot;not checked yet&quot; until another agent has tried to refute it. An effect you meant needs nothing; one you did not becomes a note. <strong>Stays the same</strong> and <strong>Not searched</strong> stand beside them. In the code, a line that causes an effect has its name below it.</li>
+<li><strong>Asking you for a review.</strong> Tell an agent to ask for a review when it is done. A card in the chat then opens the map. Without being told, none asks.</li>
+<li><strong>More</strong> holds what you need once in a while: making an explainer, drawing the map or writing the tour again, and on a phone also the flows and <strong>Find</strong>.</li>
+<li><strong>Tours and explainers.</strong> The session&#39;s agent reads the repository and writes a tour for someone new to it, or a short animated explainer.</li>
+</ul>
+<p>Functions and calls are read from TypeScript, JavaScript, Python, Go, Rust and Java. Files in other languages are on the map without them. Calls are found by name, not by running the code.</p>
+<h2>What goes where</h2>
+<ul>
+<li>Nothing calls a model until you press a button. Drawing a map sends up to 300,000 characters of the change to the session&#39;s model, new files that git does not ignore included. A question, a finished round, a tour or an explainer goes to the session&#39;s agent as your message, with what comes from the change marked as quoted.</li>
+<li>Fresh eyes, for findings and for the blast radius, get the change and what they open of the repository, from git alone. They run nothing, change nothing and can open nothing outside the repository, whatever the code tells them. Files that git ignores, <code>.env</code> files and the usual key files are never sent; a secret in any other file goes along, as do new files that git does not ignore. The map says which models it goes to, how much and between what it may cost before you press <strong>Start</strong>, and that a large change can cost more; the cost counts in the session&#39;s. A model that no conversation of the session uses gets an empty one of its own, in the archive, named &quot;Reader&quot;.</li>
+<li>Maps, tours and what was read from the code are in <code>~/.cache/gneiss</code> on the session&#39;s machine. What can be read again goes after a week unused; clones of pull requests&#39; repositories stay.</li>
+<li>The text of files you marked as read, and uncommitted work as it was looked at, is in <code>~/.local/share/gneiss</code> on that machine: it shows what changed since. 90 days after you last opened a review, its text goes the next time Gneiss tidies up: once a week, when you open any review. The marks stay. Your repository is only read.</li>
+<li>Notes, findings, effects, rounds and read marks are in Pi&#39;s database, one set per branch. What you type and have not added is kept in your browser. A pull request from a branch of the same repository shares the branch&#39;s. Everyone who may use the machine shares them.</li>
+</ul>
+<h2>Limits</h2>
+<ul>
+<li>New files over 10 MB are named and not shown.</li>
+<li>A branch in a shallow clone needs the commit it began at: fetch more when the page says so.</li>
+<li>Pictures and drawn diagrams in a document are not drawn. One over 2 MB is shown as source only.</li>
+<li>Another branch is another review, with its own notes.</li>
+<li>Fresh eyes see the change and git&#39;s files, not installed packages, and run no test. They can&#39;t know how many people an effect concerns, what is in the stored data, or what programs elsewhere do.</li>
+<li>Only tried on a Mac so far.</li>
+</ul>
+<h2>Work on it</h2>
+<p>Pi&#39;s own build can&#39;t make the page, its worker and the engine, so <code>dist/</code>, <code>engine-version.ts</code> and <code>THIRD-PARTY.md</code> are in git, written by <code>bun run build</code> in this folder. Run it after a change in <code>src/</code>, <code>view.tsx</code> or <code>sheets.ts</code>. A test fails when they are out of date.</p>
+
+      <details><summary>Changelog</summary>
+<h2>[0.6.0]</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Read this first.</strong> A short list of what to read, with a reason for each, there as soon as the map opens and without a model. Without a tour the reasons come from the changed lines, such as &quot;Deletes things&quot; with the function that does. With a tour it goes by the tour, and what you keep of the findings and what the change reaches comes before both. The reasons say where care is due, not where the faults are.</li>
+<li>Each opens as its files alone. <strong>All read</strong> ticks it and opens the next. <strong>Not covered</strong> always says what the list leaves out.</li>
+<li>There is one answer to what comes next: the list, <strong>Next</strong> at the bottom and the end of the tour agree, and what changed since you read it comes first.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>Less on a phone. The map page has three links where it had up to six: the tour, <strong>Fresh eyes</strong>, and <strong>More</strong> for what you need once in a while, such as the flows and <strong>Find</strong>. The map begins higher.</li>
+<li><strong>Fresh eyes</strong> is one way in to the findings and the blast radius. The list of notes and the page of a round no longer repeat it.</li>
+<li>On a phone and beside a chat, what a part is about takes one line, and <strong>More</strong> shows the rest with its question.</li>
+<li>What fresh eyes cost is a range, and says that a change that reaches far can cost more.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>Turning a phone no longer closes the list of notes or forgets that you chose <strong>Approved</strong>.</li>
+</ul>
+<h2>[0.5.0]</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Blast radius.</strong> See what a change does to the people and programs around it. An agent that did not write it follows each changed line to who meets it, and says when, what happened before and what happens now, with the code on the way. Another agent checks it. Each effect is proven in the code, likely, or not to be told from here.</li>
+<li><strong>Uses that did not change.</strong> Before you press anything, Gneiss lists the places that use what changed on lines the change did not touch. When a list lost one entry, you see who uses that entry, not everybody who uses the list.</li>
+<li><strong>Stays the same</strong> names what you might fear the change does and it does not. <strong>Not searched</strong> says where an effect would be missing.</li>
+<li>From an effect you go to the lines that cause it, and from those lines back. One you did not mean becomes a note of your round; one you meant needs nothing. When the code goes on, <strong>Read what is new</strong> says which are still so.</li>
+<li>Findings and blast radius start together, at one price. The readers share what they are sent, so together they cost less than one after the other.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>Findings say how many files were read, and that none found is not all clear. A reading that broke off says so too.</li>
+</ul>
+<h2>[0.4.0]</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Have it read by fresh eyes.</strong> Agents that did not write the change look for what goes wrong in it. Two models read side by side, as each finds faults the other misses, and a third agent tries to refute what they found. Before you start, the map says what is sent, to which models, and about how long and how much it takes.</li>
+<li><strong>Findings, one at a time.</strong> Each has the lines, how it happens and the fix, the heaviest first. <strong>Keep as note</strong> puts it in your round, and you can edit it there. <strong>Not a problem</strong> sets it aside for good. Nothing you have not kept is ever sent.</li>
+<li>They show as they come, marked &quot;Not checked yet&quot; until the check is through. Close the page or lose the connection: they read on, also when Pi restarts. <strong>Stop</strong> keeps what was found.</li>
+<li><strong>Read what is new.</strong> When the code goes on, a reader looks at the new edits alone and says of each finding whether it is fixed or still there.</li>
+<li><strong>What was not read</strong> is always said: files with no room, tests, what git ignores, and what the readers say they left out. A very large change is shared by several readers, and you can have the rest read after.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>What a model drew a map for now counts in the session&#39;s cost.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>A file where your version was kept over main&#39;s unfolds with the right old side.</li>
+<li>An answer to a note no longer ends &quot;is writing it again&quot; while a tour is still being written.</li>
+</ul>
+<h2>[0.3.0]</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Finish.</strong> Notes now wait until you are done. Then all go as one message to the agent that made the change: changes requested, or approved. Approved only ends the review; it lets no agent merge or push. Notes from before this version stay, and go along only if you add them.</li>
+<li><strong>The next round.</strong> The agent says what became of each note, and git is asked whether that is so. &quot;Fixed&quot; where nothing changed is marked, edits no note asked for stand apart, and the map opens on only the new edits. You settle the notes.</li>
+<li><strong>An agent can ask for your review</strong> when you tell it to. A card in the chat opens the map.</li>
+<li><strong>Documents as you read them.</strong> Markdown opens rendered, with the words that changed marked, or only those that are new since you read it. Select words to write about them; on a phone a tap takes the paragraph, item, row or line, and a second tap all up to there. When the sentence is rewritten, the note says so and shows what it was. <strong>Source</strong> is a tap away.</li>
+<li><strong>Ask now</strong> sends one note as a question, and nothing is changed for it.</li>
+<li>Notes follow their lines as the code changes. One whose lines are gone shows what they were.</li>
+<li>On a phone, tap a line&#39;s number and then another to write about all between.</li>
+<li>If the agent stops without a word, or a review may not have arrived, the map says so and has the button for it.</li>
+<li><strong>Make it again</strong> for an explainer of earlier code.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li><strong>Notes</strong> and <strong>Finish</strong> are at the bottom, in reach of a thumb.</li>
+<li>What you type is kept when you reload or leave, until it is added.</li>
+<li>During a tour the map also says when the code changed. A concern whose code changed since says that it may be settled.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>Trouble with one file no longer keeps a review from opening.</li>
+<li>Commits read newest first count as read in full.</li>
+<li>A new repository with only a file too large to show names it.</li>
+<li><strong>Show</strong> without a connection leaves the review and your words as they are.</li>
+</ul>
+<h2>[0.2.0]</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Changed since you read it.</strong> A file or part is unread, read, or changed since you read it. What changed opens as only the new edits, and <strong>All code</strong> is one tap away. A rebase that brings only the main branch&#39;s edits leaves your marks alone.</li>
+<li><strong>Everything, one commit, or only uncommitted work.</strong> Choose it beside the branch&#39;s name. Notes and read marks are shared between them: commits read one by one add up.</li>
+<li>When the code changes while you read, a bar says so. Nothing moves until you press <strong>Show</strong>.</li>
+<li>A file that is too large or can&#39;t be read is named, where it was left out without a word.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>An open note can be as large as the whole pane. On a phone or tablet one with something to read opens that way. The newest answer starts at the top, and the field for your words takes one line until you use it.</li>
+<li>What you wrote and haven&#39;t sent stays when you close a note or turn the phone, and so does your place in it.</li>
+<li>On a low screen the map&#39;s header takes one line or two.</li>
+<li>The map opens on the whole branch with its uncommitted work. One uncommitted edit no longer hides the commits.</li>
+<li>A tour or an explainer stays when its code changes. The stops concerned say &quot;code moved on&quot;.</li>
+<li>Folding a file no longer marks it as read.</li>
+<li>How far you are and what to read next stand at the bottom, also while you read.</li>
+<li>Your notes and read marks come along. A file whose mark can&#39;t be matched with today&#39;s code shows as changed, never as read.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>Tours and explainers of a pull request tell the agent where its code is.</li>
+<li>File names with quotes show as they are.</li>
+</ul>
+<h2>[0.1.0]</h2>
+<h3>Added</h3>
+<ul>
+<li>First version: a Map tab beside a chat, with the change in layers that explain it, the flows through it, and each
+part&#39;s contracts and code.</li>
+<li>Notes on a part, a link, a function or lines, which the session&#39;s agent answers where they stand.</li>
+<li>Tours and explainers, written by the session&#39;s agent.</li>
+</ul>
+
+      </details>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div>
+      <p><a href="https://github.com/ronsanzone">Ron Sanzone</a>. <a href="https://github.com/ronsanzone/pi-roam-plugins/blob/main/LICENSE">MIT License</a>. Not affiliated with Earendil.</p>
+      <p>Icon style and first version of this site: <a href="https://github.com/rcarmo/pi-roam-plugins">Rui Carmo</a>. Screenshots use sample data.</p>
+    </div>
+    <nav aria-label="More"><a href="../../design/">Design</a><a href="../../catalog.json">Catalog as JSON</a></nav>
+  </footer>
+  <script>
+    for (const button of document.querySelectorAll("[data-copy]")) button.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(button.dataset.copy); button.textContent = "Copied"; } catch { button.textContent = "Select it"; }
+      setTimeout(() => { button.textContent = "Copy"; }, 1600);
+    });
+  </script>
+</body>
+</html>

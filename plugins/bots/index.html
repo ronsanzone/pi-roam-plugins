@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Bots · Pi Roam plugin</title>
+  <meta name="description" content="Shows a project in the sidebar as a figure with its status and the latest line it wrote."/>
+  <link rel="canonical" href="https://ronsanzone.github.io/pi-roam-plugins/plugins/bots/"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:site_name" content="pi-roam-plugins"/>
+  <meta property="og:url" content="https://ronsanzone.github.io/pi-roam-plugins/plugins/bots/"/>
+  <meta property="og:title" content="Bots · Pi Roam plugin"/>
+  <meta property="og:description" content="Shows a project in the sidebar as a figure with its status and the latest line it wrote."/>
+  <meta property="og:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/bots.png"/>
+  <meta property="og:image:type" content="image/png"/>
+  <meta property="og:image:width" content="1280"/>
+  <meta property="og:image:height" content="640"/>
+  <meta property="og:image:alt" content="Bots: Shows a project in the sidebar as a figure with its status and the latest line it wrote."/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <meta name="twitter:title" content="Bots · Pi Roam plugin"/>
+  <meta name="twitter:description" content="Shows a project in the sidebar as a figure with its status and the latest line it wrote."/>
+  <meta name="twitter:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/bots.png"/>
+  <meta name="twitter:image:alt" content="Bots: Shows a project in the sidebar as a figure with its status and the latest line it wrote."/>
+  <link rel="icon" type="image/svg+xml" href="../../assets/icons/brand.svg"/>
+  <link rel="stylesheet" href="../../assets/style.css?v=d90d3fdac6"/>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="../../"><svg viewBox="0 0 64 64" width="32" height="32" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="14" y="14" width="36" height="36" rx="6"/>
+    <path d="M26 14V10M38 14V10M50 26H54M50 38H54"/>
+  </g>
+  <rect x="20" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="26" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="32" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="20" y="26" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="32" y="26" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="20" y="32" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="26" y="32" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="38" y="32" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="20" y="38" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="38" y="38" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+</svg>pi-roam-plugins</a>
+    <nav aria-label="Site">
+      <a href="../../#install">Install</a>
+      <a class="extra" href="../../design/">Design</a>
+      <a href="https://github.com/ronsanzone/pi-roam-plugins">GitHub</a>
+    </nav>
+  </header>
+  <main id="main">
+    <div class="wide">
+      <p class="back"><a href="../../">All plugins</a></p>
+      <div class="head"><svg viewBox="0 0 64 64" width="84" height="84" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M15 24H49M21 24V21Q21 12.5 32 12.5Q43 12.5 43 21V24"/>
+  </g>
+  <rect x="17.5" y="27.5" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="23.5" y="27.5" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="29.5" y="27.5" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="35.5" y="27.5" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="41.5" y="27.5" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="23.5" y="33.5" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="23.5" y="39.5" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="23.5" y="45.5" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="35.5" y="33.5" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="35.5" y="39.5" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="35.5" y="45.5" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+</svg><h1>Bots</h1><p class="line">Shows a project in the sidebar as a figure with its status and the latest line it wrote.</p></div>
+      <figure class="shot">
+      <picture>
+        <source media="(max-width: 44rem) and (prefers-color-scheme: dark)" srcset="../../assets/screenshots/bots-phone-dark.webp" width="702" height="1368"/>
+        <source media="(max-width: 44rem)" srcset="../../assets/screenshots/bots-phone-light.webp" width="702" height="1368"/>
+        <source media="(prefers-color-scheme: dark)" srcset="../../assets/screenshots/bots-wide-dark.webp" width="1440" height="960"/>
+        <img src="../../assets/screenshots/bots-wide-light.webp" width="1440" height="960" alt="A sidebar with a small figure in a bowler hat, and a bubble that says what it is working on"/>
+      </picture>
+    </figure>
+      <dl class="facts"><div><dt>Version</dt><dd>0.6.5</dd></div><div><dt>Pi Roam</dt><dd>1.12.0 or newer</dd></div><div><dt>Source</dt><dd><a href="https://github.com/ronsanzone/pi-roam-plugins/tree/main/plugins/bots">GitHub</a></dd></div></dl>
+      <div class="get"><div class="cmd"><pre><code>pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes
+pi-roam plugin on ronsanzone.bots</code></pre><button type="button" data-copy="pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes &amp;&amp; pi-roam plugin on ronsanzone.bots">Copy</button></div></div>
+    </div>
+    <article class="prose">
+<p>To switch it on for a project, open the project&#39;s <strong>⋯</strong> and choose <strong>Show as a bot</strong>. <strong>Show as a project</strong> reverses it. Only you see the bot; the project doesn&#39;t change.</p>
+<p>In the sidebar, a press on the bot opens the chat with the bot&#39;s name, or its first chat. The number beside it opens the others.</p>
+<h2>Apps</h2>
+<p>Widgets, documents and boards that live in the project itself are the bot&#39;s apps. They stand under the bot in the
+sidebar, each with an icon that comes from its name: a To-do gets a checklist. On a phone, or with the sidebar collapsed, a press on the bot opens them, with the way to its chat below.</p>
+<p>To make something in a chat an app, open the chat&#39;s Settings, choose <strong>Move…</strong> in its <strong>⋯</strong>, then the bot&#39;s project. It keeps its data, and
+every chat of the project can use it. <strong>Move…</strong> back to a chat reverses it.</p>
+<h2>Status</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Figure</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Stands and blinks</td>
+<td>Idle</td>
+</tr>
+<tr>
+<td>Walks, smokes a pipe</td>
+<td>Working</td>
+</tr>
+<tr>
+<td>Smiles, lifts its hat</td>
+<td>Unread answer</td>
+</tr>
+<tr>
+<td>Red, one leg missing</td>
+<td>A chat failed. Clears when you open it, or after a day</td>
+</tr>
+<tr>
+<td>Folded under its hat</td>
+<td>Idle for 12 hours</td>
+</tr>
+</tbody></table></div>
+<p>While a chat works, a bubble shows its latest sentence, or the file it is reading or editing. With several chats at work, it shows the one that moved last. No model is used for this.</p>
+<p>On a phone, or with the sidebar collapsed, the bot is in the title bar. With an answer or a failure it comes down to the line over the message box, says what it is for eight seconds, and stands there until you have read it. A press opens that chat. Where that line has no room, it stays in the title bar. On an iPhone Duo with <a href="../duo/">Duo</a> on, the bot is always beside the clock and speaks from there.</p>
+<h2>Limits</h2>
+<ul>
+<li>Only top-level projects can be bots.</li>
+<li>The title bar shows the first bot only.</li>
+<li>To rename, move or share a bot, show it as a project first.</li>
+<li>Conflicts with other plugins that replace Pi Roam&#39;s title bar view or screen title.</li>
+</ul>
+
+      <details><summary>Changelog</summary>
+<h2>[0.6.5]</h2>
+<h3>Changed</h3>
+<ul>
+<li>When you have no bots, the plugin stays out of the sidebar instead of adding extra Projects and Chats headings.</li>
+</ul>
+<h2>[0.6.4]</h2>
+<h3>Changed</h3>
+<ul>
+<li>An app named Reminders has a bell, so it no longer looks like the To-do beside it.</li>
+</ul>
+<h2>[0.6.3]</h2>
+<h3>Fixed</h3>
+<ul>
+<li>In Chrome, a press or hover anywhere no longer makes the browser style the whole page anew: tabs switch sooner.</li>
+</ul>
+<h2>[0.6.2]</h2>
+<h3>Fixed</h3>
+<ul>
+<li>With an app open and the sidebar out of view, the bot&#39;s news no longer pushes the app&#39;s name out of the title bar. It
+lifts its hat there and says nothing.</li>
+</ul>
+<h2>[0.6.1]</h2>
+<h3>Changed</h3>
+<ul>
+<li>A bot&#39;s apps are rows under it, as everything else in the sidebar, with a menu to rename, move or delete them. The
+sheet on a phone has the same rows.</li>
+<li>Each app has an icon, picked by its name: a checklist for a To-do, a player for what you watch. Rename it to change it.</li>
+</ul>
+<h2>[0.6.0]</h2>
+<h3>Added</h3>
+<ul>
+<li>A bot has apps: the widgets, documents and boards that live in its project. On a phone, or with the sidebar collapsed,
+press the bot to see them, with the way to its chat below. In the sidebar they stand under it.</li>
+<li>To make something in a chat an app, use <strong>Move…</strong> on it and pick the bot&#39;s project. It keeps its data, and every chat of
+the project can use it.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>With apps, a press on the bot in the title bar opens them instead of its chat. With an answer or a failure waiting, it
+still opens that chat.</li>
+</ul>
+<h2>[0.5.1]</h2>
+<h3>Fixed</h3>
+<ul>
+<li>With the sidebar out of view, the bot no longer covers the subagents&#39; button or anything else over the message box. It
+stands beside the lock and the people, and speaks in one line, only where there is room.</li>
+<li>On the closed iPhone Duo, what the bot says no longer covers the subagents&#39; button.</li>
+</ul>
+<h2>[0.5.0]</h2>
+<h3>Added</h3>
+<ul>
+<li>With the new Duo, the bot has a fixed place beside the iPhone Duo&#39;s clock, whatever you have open.</li>
+</ul>
+<h2>[0.4.0]</h2>
+<h3>Changed</h3>
+<ul>
+<li>On a phone, or with the sidebar collapsed, the bot no longer drops its bubble from the top. With an answer or a failure
+it comes down to the message box, says what it is, and stands there until you have read it.</li>
+<li>A press on it then opens the chat with the news.</li>
+</ul>
+<h2>[0.3.1]</h2>
+<h3>Changed</h3>
+<ul>
+<li>The README is shorter.</li>
+<li>Needs Pi Roam 1.12 or newer.</li>
+</ul>
+<h2>[0.3.0]</h2>
+<h3>Changed</h3>
+<ul>
+<li>A bot dresses in your theme&#39;s accent: hat, band and trousers change as you switch themes, its coral face stays. Further bots dress in other colours of the theme.</li>
+</ul>
+<h2>[0.2.0]</h2>
+<h3>Changed</h3>
+<ul>
+<li>A bot is a figure now: the letter π in a bowler with a pipe, made of small squares in Pi&#39;s colours. It walks and smokes at work, lifts its hat with an answer, loses a leg on a failure and folds up to sleep. The title bar shows its head and hat.</li>
+<li>Several bots wear hats of different colours.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>The plugin&#39;s icon no longer spills out of its frame.</li>
+</ul>
+<h2>[0.1.0]</h2>
+<h3>Added</h3>
+<ul>
+<li>Bots, Projects and Chats as groups of the sidebar, and Show as a bot in a project&#39;s menu.</li>
+<li>A face made of dots with five moods, and a bubble with what the bot is doing in its own words.</li>
+<li>The bot&#39;s face in the title bar on a phone and beside a collapsed sidebar.</li>
+</ul>
+
+      </details>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div>
+      <p><a href="https://github.com/ronsanzone">Ron Sanzone</a>. <a href="https://github.com/ronsanzone/pi-roam-plugins/blob/main/LICENSE">MIT License</a>. Not affiliated with Earendil.</p>
+      <p>Icon style and first version of this site: <a href="https://github.com/rcarmo/pi-roam-plugins">Rui Carmo</a>. Screenshots use sample data.</p>
+    </div>
+    <nav aria-label="More"><a href="../../design/">Design</a><a href="../../catalog.json">Catalog as JSON</a></nav>
+  </footer>
+  <script>
+    for (const button of document.querySelectorAll("[data-copy]")) button.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(button.dataset.copy); button.textContent = "Copied"; } catch { button.textContent = "Select it"; }
+      setTimeout(() => { button.textContent = "Copy"; }, 1600);
+    });
+  </script>
+</body>
+</html>

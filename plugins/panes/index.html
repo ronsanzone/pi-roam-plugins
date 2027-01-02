@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Panes · Pi Roam plugin</title>
+  <meta name="description" content="Adds icons to split and zoom a pane at the end of its tabs, and a zoom that covers the sidebar too."/>
+  <link rel="canonical" href="https://ronsanzone.github.io/pi-roam-plugins/plugins/panes/"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:site_name" content="pi-roam-plugins"/>
+  <meta property="og:url" content="https://ronsanzone.github.io/pi-roam-plugins/plugins/panes/"/>
+  <meta property="og:title" content="Panes · Pi Roam plugin"/>
+  <meta property="og:description" content="Adds icons to split and zoom a pane at the end of its tabs, and a zoom that covers the sidebar too."/>
+  <meta property="og:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/panes.png"/>
+  <meta property="og:image:type" content="image/png"/>
+  <meta property="og:image:width" content="1280"/>
+  <meta property="og:image:height" content="640"/>
+  <meta property="og:image:alt" content="Panes: Adds icons to split and zoom a pane at the end of its tabs, and a zoom that covers the sidebar too."/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <meta name="twitter:title" content="Panes · Pi Roam plugin"/>
+  <meta name="twitter:description" content="Adds icons to split and zoom a pane at the end of its tabs, and a zoom that covers the sidebar too."/>
+  <meta name="twitter:image" content="https://ronsanzone.github.io/pi-roam-plugins/assets/og/panes.png"/>
+  <meta name="twitter:image:alt" content="Panes: Adds icons to split and zoom a pane at the end of its tabs, and a zoom that covers the sidebar too."/>
+  <link rel="icon" type="image/svg+xml" href="../../assets/icons/brand.svg"/>
+  <link rel="stylesheet" href="../../assets/style.css?v=d90d3fdac6"/>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="../../"><svg viewBox="0 0 64 64" width="32" height="32" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="14" y="14" width="36" height="36" rx="6"/>
+    <path d="M26 14V10M38 14V10M50 26H54M50 38H54"/>
+  </g>
+  <rect x="20" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="26" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="32" y="20" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="20" y="26" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="32" y="26" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="20" y="32" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="26" y="32" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="38" y="32" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+  <rect x="20" y="38" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="38" y="38" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+</svg>pi-roam-plugins</a>
+    <nav aria-label="Site">
+      <a href="../../#install">Install</a>
+      <a class="extra" href="../../design/">Design</a>
+      <a href="https://github.com/ronsanzone/pi-roam-plugins">GitHub</a>
+    </nav>
+  </header>
+  <main id="main">
+    <div class="wide">
+      <p class="back"><a href="../../">All plugins</a></p>
+      <div class="head"><svg viewBox="0 0 64 64" width="84" height="84" fill="none" aria-hidden="true">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--icon-tile, #f3f5f4)" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.5"/>
+  <path d="M10 13V10H13M54 13V10H51M10 51V54H13M54 51V54H51" stroke="var(--icon-frame, #a0bebf)" stroke-width="1.2" stroke-linecap="round"/>
+  <g stroke="var(--icon-wire, #262128)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <rect x="12" y="15" width="40" height="34" rx="5"/>
+    <path d="M28 15V49M28 35H52"/>
+  </g>
+  <rect x="34.5" y="19.5" width="5" height="5" rx="0.8" fill="var(--icon-blue, #245e76)"/>
+  <rect x="40.5" y="19.5" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="34.5" y="25.5" width="5" height="5" rx="0.8" fill="var(--icon-cyan, #4d798d)"/>
+  <rect x="40.5" y="25.5" width="5" height="5" rx="0.8" fill="var(--icon-coral, #844c79)"/>
+  <rect x="17.5" y="20.5" width="5" height="5" rx="0.8" fill="var(--icon-yellow, #54597a)"/>
+</svg><h1>Panes</h1><p class="line">Adds icons to split and zoom a pane at the end of its tabs, and a zoom that covers the sidebar too.</p></div>
+      
+      <dl class="facts"><div><dt>Version</dt><dd>0.3.6</dd></div><div><dt>Pi Roam</dt><dd>1.12.0 or newer</dd></div><div><dt>Source</dt><dd><a href="https://github.com/ronsanzone/pi-roam-plugins/tree/main/plugins/panes">GitHub</a></dd></div></dl>
+      <div class="get"><div class="cmd"><pre><code>pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes
+pi-roam plugin on ronsanzone.panes</code></pre><button type="button" data-copy="pi-roam plugin install git:github.com/ronsanzone/pi-roam-plugins --yes &amp;&amp; pi-roam plugin on ronsanzone.panes">Copy</button></div></div>
+    </div>
+    <article class="prose">
+<h2>What it does</h2>
+<ul>
+<li><strong>Icons:</strong> split right, split down and zoom, on the pane in use and on the one whose tabs the pointer is over. They do the same as Pi&#39;s own keys, which the tooltips show. A pane narrower than 280 points keeps only zoom.</li>
+<li><strong>Splitting a pane with one tab:</strong> choose what to open beside it. With more tabs, the shown one moves to the new half.</li>
+<li><strong>Zoom:</strong> the pane grows over the others and the sidebar. The lit button, or the same key, leads back. A dot on it means something new opened behind.</li>
+<li><strong>⋯</strong> with the list of tabs is there when some don&#39;t fit.</li>
+</ul>
+<p>On a phone a pane has the screen to itself, so there is no zoom:</p>
+<ul>
+<li><strong>One row on top</strong> has the way to the sidebar, the tabs, <strong>+</strong> and <strong>⋯</strong>. The chat&#39;s name is in the sidebar. The message box is one line until you press it, and the chat&#39;s text is a little smaller.</li>
+<li><strong>iPhone Duo, closed,</strong> with <a href="../duo/">Duo</a> on: no row. Each open pane has a button beside the clock, up to five. Press the shown one again, or hold any, for its name and <strong>Close</strong>.</li>
+</ul>
+<p>While you read, the bars leave: half a screen up from a chat&#39;s end, or down in a view. They come back at the chat&#39;s end or the view&#39;s top. An iPhone then has a small bar with the open panes and a pen to write. On the closed Duo, press the chat&#39;s own button for the message box; on the open one only the box leaves. With words in it, the box stays.</p>
+<p>With &quot;Reduce motion&quot; on, nothing moves.</p>
+<h2>Limits</h2>
+<ul>
+<li>Zoom belongs to a session. It ends when you open something in another pane.</li>
+<li>A session has one Terminals pane, so a split can&#39;t open a second one.</li>
+<li>An update of Pi can break the icons. Turn the plugin off until it is updated.</li>
+</ul>
+
+      <details><summary>Changelog</summary>
+<h2>[0.3.6]</h2>
+<h3>Fixed</h3>
+<ul>
+<li>A growing pane keeps its tab&#39;s name and its left edge all the way. For a moment they were cut off or missing, in the chat and in panes with another one below.</li>
+<li>On the way back its icons no longer cross your name in the window&#39;s corner.</li>
+</ul>
+<h2>[0.3.5]</h2>
+<h3>Fixed</h3>
+<ul>
+<li>What a growing pane covers stays as it is until it is covered. Panes standing over each other vanished at once and left the ground empty, and the tabs and words of one alone jumped down a little.</li>
+</ul>
+<h2>[0.3.4]</h2>
+<h3>Changed</h3>
+<ul>
+<li>The zoom sets off at once, however long the changes beside it are, and is at rest sooner. It moves by itself now while the page is still busy; before, the browser first took a picture of everything. It looks as before, and a press during it still counts.</li>
+</ul>
+<h2>[0.3.3]</h2>
+<h3>Fixed</h3>
+<ul>
+<li>A key for a pane that can&#39;t act, the next tab with one tab for example, writes nothing. Its letter went into the message, or into the terminal.</li>
+<li>A key that leads to the chat puts the caret in the message box. What you typed next was lost.</li>
+<li>A press while a pane still moves counts, and ends the movement. It was lost.</li>
+<li>The chat keeps the line you read as it zooms, and as you come back from another pane&#39;s zoom. It went elsewhere, often to its end.</li>
+<li>A chat&#39;s old and new words no longer stand double as it zooms.</li>
+<li>On a phone the small bar no longer covers the last row of a menu.</li>
+<li>In Chrome, splits and going to another pane start sooner.</li>
+</ul>
+<h2>[0.3.2]</h2>
+<h3>Fixed</h3>
+<ul>
+<li>You can go on writing as a view opens or closes beside you, by an agent for example: the caret and a selection stay where they were, in the message box, a document or a terminal, and no letter is lost. Before, Pi took the focus away and the rest of the word went nowhere.</li>
+</ul>
+<h2>[0.3.1]</h2>
+<h3>Fixed</h3>
+<ul>
+<li>The chat stays where you read as a view opens or closes beside it, by you or by an agent, also while an answer is being written or you scroll. Pi threw it back to the oldest messages it had loaded, or to where you were when the view opened.</li>
+<li>Splitting the chat with the icons or keys keeps it there too. Most splits led to its end.</li>
+<li>In the Mac app and Safari before 27, a long message coming in no longer pushes you up while you read further up.</li>
+</ul>
+<h2>[0.3.0]</h2>
+<h3>Added</h3>
+<ul>
+<li>On phones the bars leave while you read: scroll up in a chat by half a screen, or down in a view. They come back at the chat&#39;s end or the view&#39;s top. They move once, after the scroll has stopped, and the words stay where they are. On the open Duo the message box does the same.</li>
+<li>On an iPhone, a small bar by your thumb then has the open panes and a pen, which brings the message box back.</li>
+</ul>
+<h2>[0.2.0]</h2>
+<h3>Added</h3>
+<ul>
+<li>On a closed iPhone Duo, each open pane has a button beside the clock. Press the shown one again, or hold any, for its name and Close. Needs Duo 0.6.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>On other phones there is one row on top instead of two, and the message box is one line until you press it. The chat&#39;s name is in the sidebar.</li>
+<li>The chat&#39;s text is a little smaller on phones, 15 on 22.</li>
+<li>On the open Duo and a tablet, only the pane in use has the icons. A press on another brings them there.</li>
+</ul>
+<h3>Removed</h3>
+<ul>
+<li>The zoom button on phones: a pane has the whole screen there already. A zoom on the open Duo is still there after you close and open it.</li>
+</ul>
+<h2>[0.1.0]</h2>
+<h3>Added</h3>
+<ul>
+<li>First version: icons to split and zoom each pane, the same movement for Pi&#39;s own keys, and a zoom that covers the sidebar.</li>
+</ul>
+
+      </details>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div>
+      <p><a href="https://github.com/ronsanzone">Ron Sanzone</a>. <a href="https://github.com/ronsanzone/pi-roam-plugins/blob/main/LICENSE">MIT License</a>. Not affiliated with Earendil.</p>
+      <p>Icon style and first version of this site: <a href="https://github.com/rcarmo/pi-roam-plugins">Rui Carmo</a>. Screenshots use sample data.</p>
+    </div>
+    <nav aria-label="More"><a href="../../design/">Design</a><a href="../../catalog.json">Catalog as JSON</a></nav>
+  </footer>
+  <script>
+    for (const button of document.querySelectorAll("[data-copy]")) button.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(button.dataset.copy); button.textContent = "Copied"; } catch { button.textContent = "Select it"; }
+      setTimeout(() => { button.textContent = "Copy"; }, 1600);
+    });
+  </script>
+</body>
+</html>
